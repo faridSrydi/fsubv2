@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fsub v2 — Admin Control Panel</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { background: #090d16; color: #e2e8f0; }
+    .card { background: rgba(15, 23, 42, 0.82); border: 1px solid rgba(148, 163, 184, 0.14); }
+    .nav-btn.active { background: linear-gradient(90deg, rgba(14,165,233,0.22), rgba(99,102,241,0.22)); border-color: rgba(56,189,248,0.45); color: #fff; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinner { border: 4px solid rgba(148,163,184,0.2); border-top-color: #38bdf8; border-radius: 50%; animation: spin 0.9s linear infinite; }
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.25); border-radius: 99px; }
+  </style>
+</head>
+<body class="min-h-screen font-sans">
+  <div class="flex min-h-screen">
+    <!-- Sidebar -->
+    <aside class="w-64 shrink-0 border-r border-slate-800/80 bg-slate-950/70 p-4 hidden md:flex flex-col">
+      <div class="flex items-center gap-3 px-2 mb-6">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center font-bold shadow-lg">F2</div>
+        <div>
+          <div class="font-bold text-sm" id="brandTitle">Fsub v2</div>
+          <div class="text-[11px] text-slate-400" id="mainBotBadge">@fsubbot</div>
+        </div>
+      </div>
+
+      <nav class="space-y-1.5 flex-1">
+        <button data-tab="overview" onclick="switchTab('overview')" class="nav-btn active w-full text-left px-3.5 py-2.5 rounded-xl border border-transparent text-sm text-slate-300 hover:bg-slate-800/60 transition">📊 Overview</button>
+        <button data-tab="bots" onclick="switchTab('bots')" class="nav-btn w-full text-left px-3.5 py-2.5 rounded-xl border border-transparent text-sm text-slate-300 hover:bg-slate-800/60 transition">🤖 Kelola Bot Fsub</button>
+        <button data-tab="akses" onclick="switchTab('akses')" class="nav-btn w-full text-left px-3.5 py-2.5 rounded-xl border border-transparent text-sm text-slate-300 hover:bg-slate-800/60 transition">🔑 Akses Deploy</button>
+        <button data-tab="sales" onclick="switchTab('sales')" class="nav-btn w-full text-left px-3.5 py-2.5 rounded-xl border border-transparent text-sm text-slate-300 hover:bg-slate-800/60 transition">💰 Sales &amp; Seller</button>
+        <button data-tab="broadcast" onclick="switchTab('broadcast')" class="nav-btn w-full text-left px-3.5 py-2.5 rounded-xl border border-transparent text-sm text-slate-300 hover:bg-slate-800/60 transition">📢 Broadcast</button>
+        <button data-tab="logs" onclick="switchTab('logs')" class="nav-btn w-full text-left px-3.5 py-2.5 rounded-xl border border-transparent text-sm text-slate-300 hover:bg-slate-800/60 transition">🖥️ Live Logs</button>
+      </nav>
+
+      <form action="/api/auth/logout" method="POST" class="mt-4">
+        <button class="w-full px-3.5 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-xs font-semibold transition">🚪 Keluar</button>
+      </form>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="flex-1 min-w-0 p-4 md:p-6 space-y-6">
+      <!-- Mobile Nav -->
+      <div class="flex md:hidden items-center justify-between gap-2 pb-2 border-b border-slate-800 overflow-x-auto">
+        <button onclick="switchTab('overview')" class="px-3 py-1.5 rounded-lg bg-slate-800 text-xs shrink-0">📊 Overview</button>
+        <button onclick="switchTab('bots')" class="px-3 py-1.5 rounded-lg bg-slate-800 text-xs shrink-0">🤖 Bots</button>
+        <button onclick="switchTab('akses')" class="px-3 py-1.5 rounded-lg bg-slate-800 text-xs shrink-0">🔑 Akses</button>
+        <button onclick="switchTab('sales')" class="px-3 py-1.5 rounded-lg bg-slate-800 text-xs shrink-0">💰 Sales</button>
+        <button onclick="switchTab('broadcast')" class="px-3 py-1.5 rounded-lg bg-slate-800 text-xs shrink-0">📢 Broadcast</button>
+        <button onclick="switchTab('logs')" class="px-3 py-1.5 rounded-lg bg-slate-800 text-xs shrink-0">🖥️ Logs</button>
+      </div>
+
+      <div id="toast" class="hidden fixed bottom-5 right-5 z-50 max-w-sm rounded-xl px-4 py-3 text-sm shadow-2xl border"></div>
+
+      <!-- TAB: OVERVIEW -->
+      <section id="tab-overview" class="space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 class="text-xl font-bold">System Overview</h1>
+            <p class="text-xs text-slate-400" id="hostOsInfo">Memuat info server...</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="badgeMongo" class="px-2.5 py-1 rounded-full text-xs bg-slate-800 text-slate-300">MongoDB: ...</span>
+            <span id="badgeRedis" class="px-2.5 py-1 rounded-full text-xs bg-slate-800 text-slate-300">Redis: ...</span>
+            <button onclick="refreshOverview()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-medium">🔄 Refresh</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="card rounded-2xl p-4">
+            <div class="text-xs text-slate-400">Bot Fsub Aktif</div>
+            <div class="text-2xl font-bold text-emerald-400 mt-1" id="statBotsOnline">0 / 0</div>
+            <div class="text-[11px] text-slate-400 mt-1" id="statBotsPlan">Fsub: 0 · Pro: 0</div>
+          </div>
+          <div class="card rounded-2xl p-4">
+            <div class="text-xs text-slate-400">Total End-User</div>
+            <div class="text-2xl font-bold text-sky-400 mt-1" id="statEndUsers">0</div>
+            <div class="text-[11px] text-slate-400 mt-1" id="statMainUsers">Main Bot: 0 · Akses: 0</div>
+          </div>
+          <div class="card rounded-2xl p-4">
+            <div class="text-xs text-slate-400">Process RSS RAM (Rust)</div>
+            <div class="text-2xl font-bold text-indigo-400 mt-1" id="statRss">0 MB</div>
+            <div class="text-[11px] text-slate-400 mt-1" id="statRamHost">Host RAM: 0%</div>
+          </div>
+          <div class="card rounded-2xl p-4">
+            <div class="text-xs text-slate-400">Omset Bulan Ini</div>
+            <div class="text-2xl font-bold text-amber-400 mt-1" id="statMonthRev">Rp 0</div>
+            <div class="text-[11px] text-slate-400 mt-1" id="statTodayRev">Hari ini: Rp 0</div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div class="card rounded-2xl p-4 space-y-3">
+            <h2 class="text-sm font-semibold">⚡ Resource Server</h2>
+            <div class="space-y-2 text-xs">
+              <div class="flex justify-between"><span class="text-slate-400">CPU Load</span><span id="statCpu">-</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">Host RAM</span><span id="statRamDetail">-</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">Disk Root</span><span id="statDiskDetail">-</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">Engine Uptime</span><span id="statUptime">-</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">Seller WebApp URL</span><span id="statWebappUrl" class="truncate max-w-[180px] text-sky-400">-</span></div>
+            </div>
+          </div>
+
+          <div class="card rounded-2xl p-4 space-y-3">
+            <h2 class="text-sm font-semibold">📅 Status Masa Aktif Bot</h2>
+            <div class="grid grid-cols-3 gap-2 text-center">
+              <div class="rounded-xl bg-emerald-500/10 border border-emerald-500/25 p-3">
+                <div class="text-lg font-bold text-emerald-400" id="statExpActive">0</div>
+                <div class="text-[11px] text-slate-400">Aman</div>
+              </div>
+              <div class="rounded-xl bg-amber-500/10 border border-amber-500/25 p-3">
+                <div class="text-lg font-bold text-amber-400" id="statExpSoon">0</div>
+                <div class="text-[11px] text-slate-400">&le; 3 Hari</div>
+              </div>
+              <div class="rounded-xl bg-rose-500/10 border border-rose-500/25 p-3">
+                <div class="text-lg font-bold text-rose-400" id="statExpDead">0</div>
+                <div class="text-[11px] text-slate-400">Expired</div>
+              </div>
+            </div>
+            <div class="flex gap-2 pt-1">
+              <button onclick="runExpiryCheck()" class="flex-1 px-3 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-200 text-xs font-semibold">🧹 Cek Expired Sekarang</button>
+              <button onclick="bulkRestartBots()" class="flex-1 px-3 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-200 text-xs font-semibold">♻️ Hot-Reload Semua</button>
+            </div>
+          </div>
+
+          <div class="card rounded-2xl p-4 space-y-3">
+            <h2 class="text-sm font-semibold">🏆 Top Seller &amp; Penjualan</h2>
+            <div class="space-y-2 text-xs">
+              <div class="flex justify-between"><span class="text-slate-400">Total Seller</span><span id="ovTotalSellers">0</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">Total Omset All-Time</span><span class="text-emerald-400 font-semibold" id="ovTotalRev">Rp 0</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">Terjual Fsub / Pro</span><span id="ovPlanSold">0 / 0</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">Top Seller</span><span class="text-sky-300 font-semibold" id="ovTopSeller">-</span></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: BOTS -->
+      <section id="tab-bots" class="hidden space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 class="text-xl font-bold">Kelola Bot FileSharing</h1>
+            <p class="text-xs text-slate-400">Hot-start/stop/restart tanpa restart server utama</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <input id="botSearch" oninput="renderBots()" placeholder="Cari username / bot_id / owner..." class="rounded-xl bg-slate-900 border border-slate-700 px-3 py-1.5 text-xs focus:outline-none focus:border-sky-500" />
+            <button onclick="openAddBotModal()" class="px-3.5 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-xs font-semibold">+ Tambah Bot</button>
+            <button onclick="loadBots()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs">🔄 Refresh</button>
+          </div>
+        </div>
+
+        <div class="card rounded-2xl overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-900/90 text-slate-400 uppercase text-[11px]">
+              <tr>
+                <th class="px-4 py-3">Bot</th>
+                <th class="px-4 py-3">Status</th>
+                <th class="px-4 py-3">Owner</th>
+                <th class="px-4 py-3">Plan</th>
+                <th class="px-4 py-3">Expired</th>
+                <th class="px-4 py-3">Users / Fsub</th>
+                <th class="px-4 py-3">Fitur</th>
+                <th class="px-4 py-3 text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="botsTableBody" class="divide-y divide-slate-800/70"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- TAB: AKSES -->
+      <section id="tab-akses" class="hidden space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 class="text-xl font-bold">Akses Deploy Belum Dipakai</h1>
+            <p class="text-xs text-slate-400">Pembeli yang sudah diberi `/fsub` / `/fsubpro` dan belum menjalankan `/buatbot`</p>
+          </div>
+          <div class="flex gap-2">
+            <button onclick="cleanupStaleAkses()" class="px-3.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/30 text-amber-200 text-xs font-semibold">🧹 Bersihkan Akses Expired</button>
+            <button onclick="loadAkses()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs">🔄 Refresh</button>
+          </div>
+        </div>
+        <div class="card rounded-2xl overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-900/90 text-slate-400 uppercase text-[11px]">
+              <tr>
+                <th class="px-4 py-3">User ID</th>
+                <th class="px-4 py-3">Plan</th>
+                <th class="px-4 py-3">Expired</th>
+                <th class="px-4 py-3 text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="aksesTableBody" class="divide-y divide-slate-800/70"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- TAB: SALES & SELLER -->
+      <section id="tab-sales" class="hidden space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 class="text-xl font-bold">Pencatatan Seller &amp; Laporan Penjualan</h1>
+            <p class="text-xs text-slate-400">Transaksi, setoran `/setor`, koreksi `✏️ Koreksi / Batal`, harga paket &amp; ekspor CSV</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <a href="/api/sales/export" class="px-3 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/30 text-emerald-300 text-xs font-semibold">⬇️ Export CSV</a>
+            <button onclick="loadSalesAll()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs">🔄 Refresh</button>
+          </div>
+        </div>
+
+        <!-- Price Config & Monthly Selector -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="card rounded-2xl p-4 space-y-3">
+            <h2 class="text-sm font-semibold">💵 Pengaturan Harga Paket (per Bulan)</h2>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="text-[11px] text-slate-400">Harga Fsub Biasa (Rp)</label>
+                <input id="priceFsub" type="number" class="w-full mt-1 rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs" />
+              </div>
+              <div>
+                <label class="text-[11px] text-slate-400">Harga Fsub Pro (Rp)</label>
+                <input id="priceFsubPro" type="number" class="w-full mt-1 rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs" />
+              </div>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] text-slate-400" id="priceUpdatedAt">-</span>
+              <button onclick="savePrices()" class="px-4 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-xs font-semibold">Simpan Harga</button>
+            </div>
+          </div>
+
+          <div class="card rounded-2xl p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <h2 class="text-sm font-semibold">📈 Ringkasan Bulanan (MoM / YoY)</h2>
+              <div class="flex gap-1.5">
+                <select id="repMonth" onchange="loadMonthly()" class="rounded-lg bg-slate-900 border border-slate-700 px-2 py-1 text-xs"></select>
+                <input id="repYear" type="number" onchange="loadMonthly()" class="w-20 rounded-lg bg-slate-900 border border-slate-700 px-2 py-1 text-xs" />
+              </div>
+            </div>
+            <div class="grid grid-cols-3 gap-2 text-xs" id="monthlyStatsBox"></div>
+          </div>
+        </div>
+
+        <!-- Pending Settlements & Adjustments -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="card rounded-2xl p-4 space-y-3">
+            <h2 class="text-sm font-semibold">💸 Pengajuan Setoran (`/setor`)</h2>
+            <div id="settlementsList" class="space-y-2 max-h-72 overflow-y-auto text-xs"></div>
+          </div>
+          <div class="card rounded-2xl p-4 space-y-3">
+            <h2 class="text-sm font-semibold">✏️ Pengajuan Koreksi / Batal Seller</h2>
+            <div id="adjustmentsList" class="space-y-2 max-h-72 overflow-y-auto text-xs"></div>
+          </div>
+        </div>
+
+        <!-- Sellers Table -->
+        <div class="card rounded-2xl overflow-x-auto">
+          <div class="p-4 border-b border-slate-800/70 flex items-center justify-between">
+            <h2 class="text-sm font-semibold">👥 Daftar Seller &amp; Tagihan</h2>
+          </div>
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-900/90 text-slate-400 uppercase text-[11px]">
+              <tr>
+                <th class="px-4 py-3">Seller</th>
+                <th class="px-4 py-3">Transaksi</th>
+                <th class="px-4 py-3">Total Omset</th>
+                <th class="px-4 py-3">Sudah Setor</th>
+                <th class="px-4 py-3">Belum Setor</th>
+                <th class="px-4 py-3">Status</th>
+                <th class="px-4 py-3 text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="sellersTableBody" class="divide-y divide-slate-800/70"></tbody>
+          </table>
+        </div>
+
+        <!-- Recent Transactions -->
+        <div class="card rounded-2xl overflow-x-auto">
+          <div class="p-4 border-b border-slate-800/70 flex items-center justify-between">
+            <h2 class="text-sm font-semibold">🧾 Transaksi Terbaru</h2>
+          </div>
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-900/90 text-slate-400 uppercase text-[11px]">
+              <tr>
+                <th class="px-4 py-3">ID &amp; Waktu</th>
+                <th class="px-4 py-3">Seller</th>
+                <th class="px-4 py-3">Buyer</th>
+                <th class="px-4 py-3">Paket</th>
+                <th class="px-4 py-3">Nominal</th>
+                <th class="px-4 py-3">Status</th>
+                <th class="px-4 py-3 text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="txTableBody" class="divide-y divide-slate-800/70"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- TAB: BROADCAST -->
+      <section id="tab-broadcast" class="hidden space-y-4">
+        <div>
+          <h1 class="text-xl font-bold">Broadcast Pesan Massal</h1>
+          <p class="text-xs text-slate-400">Kirim pesan ke semua user Main Bot atau ke semua Owner Child Bot dengan progress spinner real-time</p>
+        </div>
+        <div class="card rounded-2xl p-5 max-w-2xl space-y-4">
+          <div>
+            <label class="text-xs text-slate-400 block mb-1.5">Target Penerima</label>
+            <select id="bcTarget" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3.5 py-2.5 text-sm">
+              <option value="main_users">Semua User Main Bot (botuser)</option>
+              <option value="bot_owners">Semua Owner Bot FileSharing</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-xs text-slate-400 block mb-1.5">Isi Pesan (mendukung **bold**, `code`, dan HTML Telegram)</label>
+            <textarea id="bcMessage" rows="6" placeholder="Tulis pesan broadcast..." class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3.5 py-2.5 text-sm focus:outline-none focus:border-sky-500"></textarea>
+          </div>
+          <button onclick="startBroadcast()" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-sm font-semibold shadow-lg">
+            🚀 Kirim Broadcast Sekarang
+          </button>
+        </div>
+      </section>
+
+      <!-- TAB: LIVE LOGS -->
+      <section id="tab-logs" class="hidden space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h1 class="text-xl font-bold">Live Server Logs</h1>
+            <p class="text-xs text-slate-400" id="wsStatus">Menghubungkan WebSocket...</p>
+          </div>
+          <div class="flex gap-2">
+            <button onclick="document.getElementById('logBox').textContent=''" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs">Clear</button>
+            <button onclick="connectLogs()" class="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-xs">Reconnect</button>
+          </div>
+        </div>
+        <pre id="logBox" class="card rounded-2xl p-4 h-[70vh] overflow-auto text-[11px] leading-relaxed font-mono text-slate-300 whitespace-pre-wrap"></pre>
+      </section>
+    </main>
+  </div>
+
+  <!-- BROADCAST SPINNER MODAL -->
+  <div id="bcModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="card w-full max-w-md rounded-2xl p-6 text-center space-y-4 shadow-2xl">
+      <div class="flex justify-center">
+        <div id="bcSpinner" class="spinner w-14 h-14"></div>
+        <div id="bcDoneIcon" class="hidden w-14 h-14 rounded-full bg-emerald-500/20 border border-emerald-400/50 flex items-center justify-center text-2xl">✅</div>
+      </div>
+      <div>
+        <h3 class="text-lg font-bold" id="bcModalTitle">Mengirim Broadcast...</h3>
+        <p class="text-xs text-slate-400 mt-1" id="bcModalSub">Mohon tunggu, pesan sedang dikirim</p>
+      </div>
+      <div class="w-full bg-slate-800 rounded-full h-2.5 overflow-hidden">
+        <div id="bcBar" class="bg-gradient-to-r from-sky-500 to-indigo-500 h-full transition-all duration-300" style="width: 0%"></div>
+      </div>
+      <div class="grid grid-cols-3 gap-2 text-xs">
+        <div class="rounded-xl bg-slate-900 p-2.5"><div class="text-slate-400">Diproses</div><div class="text-base font-bold" id="bcSent">0 / 0</div></div>
+        <div class="rounded-xl bg-emerald-500/10 p-2.5"><div class="text-emerald-300">Berhasil</div><div class="text-base font-bold text-emerald-400" id="bcOk">0</div></div>
+        <div class="rounded-xl bg-rose-500/10 p-2.5"><div class="text-rose-300">Gagal</div><div class="text-base font-bold text-rose-400" id="bcFail">0</div></div>
+      </div>
+      <button id="bcCloseBtn" onclick="closeBcModal()" class="hidden w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-semibold">Tutup</button>
+    </div>
+  </div>
+
+  <!-- ADD BOT MODAL -->
+  <div id="addBotModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="card w-full max-w-md rounded-2xl p-6 space-y-4">
+      <div class="flex justify-between items-center">
+        <h3 class="text-base font-bold">Tambah Bot FileSharing Baru</h3>
+        <button onclick="document.getElementById('addBotModal').classList.add('hidden')" class="text-slate-400 hover:text-white">✕</button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="text-slate-400">Bot Token (dari @BotFather)</label>
+          <input id="newBotToken" class="w-full mt-1 rounded-xl bg-slate-900 border border-slate-700 px-3 py-2" placeholder="123456:ABC..." />
+        </div>
+        <div>
+          <label class="text-slate-400">Owner Telegram User ID</label>
+          <input id="newBotOwner" type="number" class="w-full mt-1 rounded-xl bg-slate-900 border border-slate-700 px-3 py-2" placeholder="123456789" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-slate-400">Plan</label>
+            <select id="newBotPlan" class="w-full mt-1 rounded-xl bg-slate-900 border border-slate-700 px-3 py-2">
+              <option value="fsub">Fsub Biasa</option>
+              <option value="fsubpro">Fsub Pro</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-slate-400">Masa Aktif (Hari)</label>
+            <input id="newBotDays" type="number" value="30" class="w-full mt-1 rounded-xl bg-slate-900 border border-slate-700 px-3 py-2" />
+          </div>
+        </div>
+      </div>
+      <button onclick="submitAddBot()" class="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-sm font-semibold">Simpan &amp; Aktifkan Bot</button>
+    </div>
+  </div>
+
+  <script>
+    const fmtRp = (n) => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    let botsCache = [];
+    let ws = null;
+    let bcTimer = null;
+
+    function toast(msg, ok = true) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.className = 'fixed bottom-5 right-5 z-50 max-w-sm rounded-xl px-4 py-3 text-sm shadow-2xl border ' +
+        (ok ? 'bg-emerald-950/95 border-emerald-500/40 text-emerald-100' : 'bg-rose-950/95 border-rose-500/40 text-rose-100');
+      el.classList.remove('hidden');
+      setTimeout(() => el.classList.add('hidden'), 3800);
+    }
+
+    function fmtUptime(secs) {
+      const d = Math.floor(secs / 86400);
+      const h = Math.floor((secs % 86400) / 3600);
+      const m = Math.floor((secs % 3600) / 60);
+      return `${d}h ${h}j ${m}m`;
+    }
+
+    async function postForm(url, obj) {
+      const res = await fetch(url, { method: 'POST', body: new URLSearchParams(obj) });
+      return res.json();
+    }
+
+    function switchTab(name) {
+      ['overview', 'bots', 'akses', 'sales', 'broadcast', 'logs'].forEach(t => {
+        document.getElementById('tab-' + t).classList.toggle('hidden', t !== name);
+      });
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+      if (name === 'overview') refreshOverview();
+      if (name === 'bots') loadBots();
+      if (name === 'akses') loadAkses();
+      if (name === 'sales') loadSalesAll();
+      if (name === 'logs' && !ws) connectLogs();
+    }
+
+    async function refreshOverview() {
+      const [sysRes, salesRes] = await Promise.all([
+        fetch('/api/system/stats').then(r => r.json()),
+        fetch('/api/sales/overview').then(r => r.json())
+      ]);
+      if (sysRes.success) {
+        document.getElementById('brandTitle').textContent = sysRes.brand || 'Fsub v2';
+        document.getElementById('mainBotBadge').textContent = '@' + (sysRes.main_bot?.username || 'bot');
+        document.getElementById('hostOsInfo').textContent = `${sysRes.host.os_name} · ${sysRes.host.cpu_cores} Core · Load ${sysRes.host.load_avg}`;
+        document.getElementById('badgeMongo').textContent = sysRes.services.mongo ? 'MongoDB: Online' : 'MongoDB: Offline';
+        document.getElementById('badgeMongo').className = 'px-2.5 py-1 rounded-full text-xs ' + (sysRes.services.mongo ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300');
+        document.getElementById('badgeRedis').textContent = sysRes.services.redis ? 'Redis: Online' : 'Redis: RAM Fallback';
+        document.getElementById('badgeRedis').className = 'px-2.5 py-1 rounded-full text-xs ' + (sysRes.services.redis ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300');
+
+        document.getElementById('statBotsOnline').textContent = `${sysRes.bots.online} / ${sysRes.bots.total}`;
+        document.getElementById('statBotsPlan').textContent = `Fsub: ${sysRes.bots.plan_fsub} · Pro: ${sysRes.bots.plan_fsubpro}`;
+        document.getElementById('statEndUsers').textContent = Number(sysRes.users.total_end_users).toLocaleString('id-ID');
+        document.getElementById('statMainUsers').textContent = `Main Bot: ${sysRes.users.main_users} · Akses: ${sysRes.users.pending_akses}`;
+        document.getElementById('statRss').textContent = `${sysRes.host.proc_rss_mb} MB`;
+        document.getElementById('statRamHost').textContent = `Host RAM: ${sysRes.host.ram_pct}%`;
+        document.getElementById('statCpu').textContent = `${sysRes.host.cpu_pct}% (${sysRes.host.load_avg})`;
+        document.getElementById('statRamDetail').textContent = `${sysRes.host.ram_pct}% (Free ${sysRes.host.ram_free_gb}/${sysRes.host.ram_total_gb} GB)`;
+        document.getElementById('statDiskDetail').textContent = `${sysRes.host.disk_pct}% (${sysRes.host.disk_used_gb}/${sysRes.host.disk_total_gb} GB)`;
+        document.getElementById('statUptime').textContent = fmtUptime(sysRes.uptime_secs);
+        document.getElementById('statWebappUrl').textContent = sysRes.webapp_url || '-';
+        document.getElementById('statExpActive').textContent = sysRes.bots.exp_active;
+        document.getElementById('statExpSoon').textContent = sysRes.bots.exp_soon_3d;
+        document.getElementById('statExpDead').textContent = sysRes.bots.exp_expired;
+      }
+      if (salesRes.success && salesRes.overview) {
+        const o = salesRes.overview;
+        document.getElementById('statMonthRev').textContent = fmtRp(o.month_revenue);
+        document.getElementById('statTodayRev').textContent = 'Hari ini: ' + fmtRp(o.today_revenue);
+        document.getElementById('ovTotalSellers').textContent = `${o.active_sellers} aktif / ${o.total_sellers} total`;
+        document.getElementById('ovTotalRev').textContent = fmtRp(o.total_revenue);
+        document.getElementById('ovPlanSold').textContent = `${o.fsub_sold} / ${o.fsubpro_sold}`;
+        document.getElementById('ovTopSeller').textContent = `${o.top_seller_name} (${fmtRp(o.top_seller_revenue)})`;
+      }
+    }
+
+    async function loadBots() {
+      const data = await fetch('/api/bots').then(r => r.json());
+      if (data.success) {
+        botsCache = data.bots || [];
+        renderBots();
+      }
+    }
+
+    function renderBots() {
+      const q = (document.getElementById('botSearch').value || '').toLowerCase().trim();
+      const filtered = botsCache.filter(b =>
+        !q || String(b.username).toLowerCase().includes(q) || String(b.bot_id).includes(q) || String(b.owner_id).includes(q)
+      );
+      document.getElementById('botsTableBody').innerHTML = filtered.map(b => `
+        <tr class="hover:bg-slate-800/35">
+          <td class="px-4 py-3">
+            <div class="font-semibold text-slate-100">@${esc(b.username || b.bot_id)}</div>
+            <div class="text-[11px] text-slate-500 font-mono">${b.bot_id}</div>
+          </td>
+          <td class="px-4 py-3">
+            <span class="px-2 py-0.5 rounded-full text-[11px] ${b.online ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}">${b.online ? 'Online' : 'Offline'}</span>
+          </td>
+          <td class="px-4 py-3 font-mono">${b.owner_id || '-'}</td>
+          <td class="px-4 py-3">
+            <button onclick="togglePlan(${b.bot_id}, '${b.is_pro ? 'fsub' : 'fsubpro'}')" class="px-2 py-0.5 rounded-lg text-[11px] font-semibold ${b.is_pro ? 'bg-indigo-500/25 text-indigo-300' : 'bg-slate-700 text-slate-300'}">${b.is_pro ? 'PRO' : 'FSUB'}</button>
+          </td>
+          <td class="px-4 py-3">
+            <div>${esc(b.expired_at)}</div>
+            <div class="text-[10px] ${b.days_left !== null && b.days_left <= 3 ? 'text-amber-400' : 'text-slate-500'}">${b.days_left !== null ? b.days_left + ' hari' : ''}</div>
+          </td>
+          <td class="px-4 py-3">${b.users_count} user · ${b.fsub_count} fsub</td>
+          <td class="px-4 py-3 text-[11px] text-slate-400">
+            ${b.protect ? '🔒' : ''}${b.listmode ? '📋' : ''}${b.vvip ? '💎' : ''}${b.fake_link ? '🎭' : ''}
+            ${(!b.protect && !b.listmode && !b.vvip && !b.fake_link) ? '-' : ''}
+          </td>
+          <td class="px-4 py-3 text-right space-x-1 whitespace-nowrap">
+            <button onclick="botAction(${b.bot_id}, '${b.online ? 'restart' : 'start'}')" class="px-2 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 text-sky-300">${b.online ? '♻️' : '▶️'}</button>
+            <button onclick="botAction(${b.bot_id}, 'stop')" class="px-2 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300">⏹️</button>
+            <button onclick="editExpiry(${b.bot_id})" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">📅</button>
+            <button onclick="editFake(${b.bot_id}, '${esc(b.fake_link || '')}')" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">🎭</button>
+            <button onclick="dmOwner(${b.owner_id})" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">✉️</button>
+            <button onclick="deleteBot(${b.bot_id})" class="px-2 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-300">🗑️</button>
+          </td>
+        </tr>
+      `).join('') || '<tr><td colspan="8" class="px-4 py-6 text-center text-slate-500">Belum ada bot terdaftar.</td></tr>';
+    }
+
+    async function botAction(botId, action) {
+      const r = await postForm('/api/bots/action', { bot_id: botId, action });
+      toast(r.message, r.success);
+      loadBots();
+    }
+    async function deleteBot(botId) {
+      if (!confirm(`Hapus permanen bot ${botId}?`)) return;
+      await botAction(botId, 'delete');
+    }
+    async function togglePlan(botId, plan) {
+      if (!confirm(`Ubah plan bot ${botId} ke ${plan.toUpperCase()}?`)) return;
+      const r = await postForm('/api/bots/plan', { bot_id: botId, plan });
+      toast(r.message, r.success);
+      loadBots();
+    }
+    async function editExpiry(botId) {
+      const val = prompt('Masukkan tanggal expired (YYYY-MM-DD) atau +30 untuk tambah hari:', '+30');
+      if (!val) return;
+      const payload = val.startsWith('+') || val.startsWith('-')
+        ? { bot_id: botId, add_days: parseInt(val, 10) }
+        : { bot_id: botId, date_str: val };
+      const r = await postForm('/api/bots/expiry', payload);
+      toast(r.message, r.success);
+      loadBots();
+    }
+    async function editFake(botId, cur) {
+      const link = prompt('Link Fake Button (kosongkan untuk menonaktifkan):', cur);
+      if (link === null) return;
+      const r = await postForm('/api/bots/fake', { bot_id: botId, link });
+      toast(r.message, r.success);
+      loadBots();
+    }
+    async function dmOwner(uid) {
+      if (!uid) return toast('Owner ID tidak tersedia.', false);
+      const text = prompt(`Kirim DM ke owner ${uid}:`);
+      if (!text) return;
+      const r = await postForm('/api/bots/send_dm', { user_id: uid, text });
+      toast(r.message, r.success);
+    }
+    function openAddBotModal() { document.getElementById('addBotModal').classList.remove('hidden'); }
+    async function submitAddBot() {
+      const r = await postForm('/api/bots/add', {
+        bot_token: document.getElementById('newBotToken').value,
+        owner_id: document.getElementById('newBotOwner').value,
+        plan: document.getElementById('newBotPlan').value,
+        days: document.getElementById('newBotDays').value
+      });
+      toast(r.message, r.success);
+      if (r.success) {
+        document.getElementById('addBotModal').classList.add('hidden');
+        loadBots();
+      }
+    }
+    async function bulkRestartBots() {
+      if (!confirm('Hot-reload semua Child Bot sekarang?')) return;
+      const r = await postForm('/api/bots/bulk_restart', {});
+      toast(r.message, r.success);
+      refreshOverview();
+    }
+    async function runExpiryCheck() {
+      const r = await postForm('/api/bots/run_expiry_check', {});
+      toast(r.message, r.success);
+      refreshOverview();
+    }
+
+    // AKSES
+    async function loadAkses() {
+      const data = await fetch('/api/akses').then(r => r.json());
+      if (!data.success) return;
+      document.getElementById('aksesTableBody').innerHTML = (data.akses || []).map(a => `
+        <tr>
+          <td class="px-4 py-3 font-mono">${a.user_id}</td>
+          <td class="px-4 py-3 uppercase font-semibold">${esc(a.plan)}</td>
+          <td class="px-4 py-3">${esc(a.expired_at)}</td>
+          <td class="px-4 py-3 text-right">
+            <button onclick="removeAkses(${a.user_id})" class="px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-300 hover:bg-rose-500/30">Hapus</button>
+          </td>
+        </tr>
+      `).join('') || '<tr><td colspan="4" class="px-4 py-6 text-center text-slate-500">Tidak ada akses pending.</td></tr>';
+    }
+    async function removeAkses(uid) {
+      const r = await postForm('/api/akses/remove', { user_id: uid });
+      toast(r.message, r.success);
+      loadAkses();
+    }
+    async function cleanupStaleAkses() {
+      const r = await postForm('/api/akses/cleanup_stale', {});
+      toast(r.message, r.success);
+      loadAkses();
+    }
+
+    // SALES
+    async function loadSalesAll() {
+      const [prices, sellers, stls, adjs, txs] = await Promise.all([
+        fetch('/api/sales/prices').then(r => r.json()),
+        fetch('/api/sales/sellers').then(r => r.json()),
+        fetch('/api/sales/settlements').then(r => r.json()),
+        fetch('/api/sales/adjustments').then(r => r.json()),
+        fetch('/api/sales/transactions?limit=60').then(r => r.json())
+      ]);
+      if (prices.success) {
+        document.getElementById('priceFsub').value = prices.prices.fsub;
+        document.getElementById('priceFsubPro').value = prices.prices.fsubpro;
+        document.getElementById('priceUpdatedAt').textContent = 'Terakhir diubah: ' + prices.prices.updated_at;
+      }
+      if (sellers.success) {
+        document.getElementById('sellersTableBody').innerHTML = (sellers.sellers || []).map(s => `
+          <tr class="hover:bg-slate-800/35">
+            <td class="px-4 py-3"><div class="font-semibold">${esc(s.name)}</div><div class="text-[11px] text-slate-500">${esc(s.seller_id)} · @${esc(s.username || '-')} (${s.telegram_user_id})</div></td>
+            <td class="px-4 py-3">${s.total_transactions}</td>
+            <td class="px-4 py-3 font-semibold text-emerald-400">${fmtRp(s.total_revenue)}</td>
+            <td class="px-4 py-3 text-sky-400">${fmtRp(s.paid_amount)}</td>
+            <td class="px-4 py-3 font-semibold ${s.amount_due > 0 ? 'text-amber-400' : 'text-slate-500'}">${fmtRp(s.amount_due)}</td>
+            <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full text-[11px] ${s.status==='Active'?'bg-emerald-500/20 text-emerald-300':'bg-slate-700 text-slate-300'}">${esc(s.status)}</span></td>
+            <td class="px-4 py-3 text-right space-x-1">
+              <button onclick="paySeller('${esc(s.seller_id)}', ${s.amount_due})" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300">Catat Setor</button>
+            </td>
+          </tr>
+        `).join('') || '<tr><td colspan="7" class="px-4 py-6 text-center text-slate-500">Belum ada seller.</td></tr>';
+      }
+      if (stls.success) {
+        document.getElementById('settlementsList').innerHTML = (stls.settlements || []).map(s => `
+          <div class="rounded-xl bg-slate-900/80 p-3 flex items-center justify-between gap-2">
+            <div>
+              <div class="font-semibold">${esc(s.settlement_id)} · ${esc(s.seller_name)}</div>
+              <div class="text-slate-400">${fmtRp(s.amount)} (${s.tx_count} trx) · ${esc(s.period_start)} s/d ${esc(s.period_end)}</div>
+            </div>
+            <div class="flex items-center gap-1.5">
+              ${s.status === 'Pending' ? `
+                <button onclick="actSettlement('${esc(s.settlement_id)}','approve')" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-semibold">Terima</button>
+                <button onclick="actSettlement('${esc(s.settlement_id)}','reject')" class="px-2.5 py-1 rounded-lg bg-rose-600/80 text-white">Tolak</button>
+              ` : `<span class="px-2 py-0.5 rounded-full text-[11px] ${s.status==='Approved'?'bg-emerald-500/20 text-emerald-300':'bg-rose-500/20 text-rose-300'}">${esc(s.status)}</span>`}
+            </div>
+          </div>
+        `).join('') || '<div class="text-slate-500">Belum ada pengajuan setoran.</div>';
+      }
+      if (adjs.success) {
+        document.getElementById('adjustmentsList').innerHTML = (adjs.adjustments || []).map(a => `
+          <div class="rounded-xl bg-slate-900/80 p-3 flex items-center justify-between gap-2">
+            <div>
+              <div class="font-semibold">${esc(a.adjustment_id)} · ${esc(a.seller_name)} (${esc(a.kind)})</div>
+              <div class="text-slate-400">${esc(a.transaction_id)}: ${a.old_months}→${a.new_months} bln · ${fmtRp(a.old_price)}→${fmtRp(a.new_price)}</div>
+            </div>
+            <div class="flex items-center gap-1.5">
+              ${a.status === 'Pending' ? `
+                <button onclick="actAdjustment('${esc(a.adjustment_id)}','approve')" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-semibold">Setujui</button>
+                <button onclick="actAdjustment('${esc(a.adjustment_id)}','reject')" class="px-2.5 py-1 rounded-lg bg-rose-600/80 text-white">Tolak</button>
+              ` : `<span class="px-2 py-0.5 rounded-full text-[11px] bg-slate-800 text-slate-300">${esc(a.status)}</span>`}
+            </div>
+          </div>
+        `).join('') || '<div class="text-slate-500">Belum ada pengajuan koreksi.</div>';
+      }
+      if (txs.success) {
+        document.getElementById('txTableBody').innerHTML = (txs.transactions || []).map(t => `
+          <tr class="hover:bg-slate-800/35">
+            <td class="px-4 py-2.5"><div class="font-mono font-semibold">${esc(t.transaction_id)}</div><div class="text-[11px] text-slate-500">${esc(t.date_wib)} ${esc(t.time_wib)}</div></td>
+            <td class="px-4 py-2.5">${esc(t.seller_name)}</td>
+            <td class="px-4 py-2.5 font-mono">${esc(t.target_name || t.target_user_id)}</td>
+            <td class="px-4 py-2.5 uppercase">${esc(t.plan)} · ${t.months} bln</td>
+            <td class="px-4 py-2.5 font-semibold text-emerald-400">${fmtRp(t.price)}</td>
+            <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded-full text-[10px] bg-slate-800">${esc(t.status)} / ${esc(t.settlement_status)}</span></td>
+            <td class="px-4 py-2.5 text-right">
+              <button onclick="editTxMonths('${esc(t.transaction_id)}', ${t.months})" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700">Edit Bln</button>
+            </td>
+          </tr>
+        `).join('') || '<tr><td colspan="7" class="px-4 py-6 text-center text-slate-500">Belum ada transaksi.</td></tr>';
+      }
+      loadMonthly();
+    }
+
+    async function savePrices() {
+      const r = await postForm('/api/sales/prices', {
+        fsub: document.getElementById('priceFsub').value,
+        fsubpro: document.getElementById('priceFsubPro').value
+      });
+      toast(r.message, r.success);
+      loadSalesAll();
+    }
+    async function paySeller(sellerId, due) {
+      const amt = prompt(`Masukkan nominal setor untuk ${sellerId} (tagihan ${fmtRp(due)}):`, due);
+      if (!amt) return;
+      const r = await postForm('/api/sales/sellers/pay', { seller_id: sellerId, amount: parseInt(amt, 10) });
+      toast(r.message, r.success);
+      loadSalesAll();
+    }
+    async function actSettlement(id, action) {
+      const r = await postForm('/api/sales/settlements/action', { settlement_id: id, action });
+      toast(r.message, r.success);
+      loadSalesAll();
+    }
+    async function actAdjustment(id, action) {
+      const r = await postForm('/api/sales/adjustments/action', { adjustment_id: id, action });
+      toast(r.message, r.success);
+      loadSalesAll();
+    }
+    async function editTxMonths(id, cur) {
+      const m = prompt(`Ubah durasi bulan untuk ${id}:`, cur);
+      if (!m) return;
+      const r = await postForm('/api/sales/transactions/edit_months', { transaction_id: id, months: parseInt(m, 10) });
+      toast(r.message, r.success);
+      loadSalesAll();
+    }
+    async function loadMonthly() {
+      const y = document.getElementById('repYear').value;
+      const m = document.getElementById('repMonth').value;
+      const r = await fetch(`/api/sales/monthly?year=${y}&month=${m}`).then(x => x.json());
+      if (!r.success) return;
+      const rep = r.report;
+      const c = rep.comparison;
+      document.getElementById('monthlyStatsBox').innerHTML = `
+        <div class="rounded-xl bg-slate-900 p-2.5"><div class="text-slate-400">Omset ${esc(rep.month_name)}</div><div class="font-bold text-emerald-400 mt-0.5">${fmtRp(rep.total_revenue)}</div></div>
+        <div class="rounded-xl bg-slate-900 p-2.5"><div class="text-slate-400">MoM Growth</div><div class="font-bold ${c.mom_growth_pct>=0?'text-sky-400':'text-rose-400'} mt-0.5">${c.mom_growth_pct.toFixed(1)}%</div></div>
+        <div class="rounded-xl bg-slate-900 p-2.5"><div class="text-slate-400">YTD ${rep.year}</div><div class="font-bold text-amber-400 mt-0.5">${fmtRp(c.ytd_revenue)}</div></div>
+      `;
+    }
+
+    // BROADCAST + ANIMATED SPINNER MODAL
+    async function startBroadcast() {
+      const target = document.getElementById('bcTarget').value;
+      const message = document.getElementById('bcMessage').value.trim();
+      if (!message) return toast('Pesan broadcast wajib diisi.', false);
+      const r = await postForm('/api/broadcast', { target, message });
+      if (!r.success) return toast(r.message, false);
+
+      document.getElementById('bcModal').classList.remove('hidden');
+      document.getElementById('bcSpinner').classList.remove('hidden');
+      document.getElementById('bcDoneIcon').classList.add('hidden');
+      document.getElementById('bcCloseBtn').classList.add('hidden');
+      document.getElementById('bcModalTitle').textContent = 'Mengirim Broadcast...';
+      document.getElementById('bcModalSub').textContent = `Total penerima: ${r.total}`;
+      document.getElementById('bcBar').style.width = '0%';
+      document.getElementById('bcSent').textContent = `0 / ${r.total}`;
+      document.getElementById('bcOk').textContent = '0';
+      document.getElementById('bcFail').textContent = '0';
+
+      if (bcTimer) clearInterval(bcTimer);
+      const poll = async () => {
+        const st = await fetch('/api/broadcast/status/' + r.job_id).then(x => x.json());
+        if (!st.success) return;
+        const j = st.job;
+        const pct = j.total > 0 ? Math.round((j.sent / j.total) * 100) : 100;
+        document.getElementById('bcBar').style.width = pct + '%';
+        document.getElementById('bcSent').textContent = `${j.sent} / ${j.total}`;
+        document.getElementById('bcOk').textContent = j.success;
+        document.getElementById('bcFail').textContent = j.failed;
+        if (j.done) {
+          clearInterval(bcTimer);
+          document.getElementById('bcSpinner').classList.add('hidden');
+          document.getElementById('bcDoneIcon').classList.remove('hidden');
+          document.getElementById('bcCloseBtn').classList.remove('hidden');
+          document.getElementById('bcModalTitle').textContent = 'Broadcast Selesai!';
+          document.getElementById('bcModalSub').textContent = j.message;
+        }
+      };
+      bcTimer = setInterval(poll, 700);
+      poll();
+    }
+    function closeBcModal() {
+      if (bcTimer) clearInterval(bcTimer);
+      document.getElementById('bcModal').classList.add('hidden');
+    }
+
+    // LIVE LOGS WEBSOCKET
+    function connectLogs() {
+      if (ws) { try { ws.close(); } catch (_) {} }
+      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      ws = new WebSocket(`${proto}//${location.host}/ws/logs`);
+      const statusEl = document.getElementById('wsStatus');
+      const box = document.getElementById('logBox');
+      ws.onopen = () => { statusEl.textContent = '🟢 Terhubung ke Live Logs'; };
+      ws.onclose = () => { statusEl.textContent = '🔴 Terputus dari Live Logs'; ws = null; };
+      ws.onmessage = (e) => {
+        box.textContent += e.data + '\n';
+        if (box.textContent.length > 180000) box.textContent = box.textContent.slice(-120000);
+        box.scrollTop = box.scrollHeight;
+      };
+    }
+
+    // Init month/year dropdowns
+    (function initSelectors() {
+      const now = new Date();
+      const sel = document.getElementById('repMonth');
+      ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'].forEach((label, idx) => {
+        const opt = document.createElement('option');
+        opt.value = idx + 1;
+        opt.textContent = label;
+        if (idx === now.getMonth()) opt.selected = true;
+        sel.appendChild(opt);
+      });
+      document.getElementById('repYear').value = now.getFullYear();
+    })();
+
+    refreshOverview();
+    setInterval(() => {
+      if (!document.getElementById('tab-overview').classList.contains('hidden')) refreshOverview();
+    }, 15000);
+  </script>
+</body>
+</html>

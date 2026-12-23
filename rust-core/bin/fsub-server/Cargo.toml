@@ -1,0 +1,20 @@
+[package]
+name = "fsub-server"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "fsub-server"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+dashmap.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+fsub-config.workspace = true
+fsub-db.workspace = true
+fsub-bot.workspace = true
+fsub-web.workspace = true

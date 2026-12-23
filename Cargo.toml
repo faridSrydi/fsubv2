@@ -1,0 +1,67 @@
+[workspace]
+resolver = "2"
+members = [
+    "rust-core/crates/fsub-config",
+    "rust-core/crates/fsub-db",
+    "rust-core/crates/fsub-bot",
+    "rust-core/crates/fsub-web",
+    "rust-core/bin/fsub-server",
+]
+
+[workspace.package]
+version = "2.0.0"
+edition = "2021"
+
+[workspace.dependencies]
+# Async runtime & concurrency
+tokio = { version = "1.43", features = ["full"] }
+tokio-util = { version = "0.7", features = ["rt"] }
+futures = "0.3"
+dashmap = "6.1"
+
+# Web framework & HTTP
+axum = { version = "0.8", features = ["ws", "macros"] }
+tower-http = { version = "0.6", features = ["cors", "trace"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "multipart", "stream"] }
+
+# Databases & Cache
+mongodb = "3.2"
+bson = { version = "2.14", features = ["chrono-0_4"] }
+redis = { version = "0.29", features = ["tokio-comp", "connection-manager"] }
+
+# Serialization, Crypto & Auth
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+base64 = "0.22"
+hmac = "0.12"
+sha2 = "0.10"
+hex = "0.4"
+jsonwebtoken = "9.3"
+rand = "0.9"
+uuid = { version = "1.12", features = ["v4"] }
+
+# Utilities
+anyhow = "1.0"
+dotenvy = "0.15"
+chrono = { version = "0.4", features = ["serde"] }
+chrono-tz = "0.10"
+regex = "1.11"
+url = "2.5"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+
+# Internal workspace crates
+fsub-config = { path = "rust-core/crates/fsub-config" }
+fsub-db = { path = "rust-core/crates/fsub-db" }
+fsub-bot = { path = "rust-core/crates/fsub-bot" }
+fsub-web = { path = "rust-core/crates/fsub-web" }
+
+[profile.dev]
+debug = 0
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+panic = "abort"

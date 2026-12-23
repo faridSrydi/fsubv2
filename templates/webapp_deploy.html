@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Fsub v2 — Deploy &amp; Kelola Bot</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      background: radial-gradient(circle at 15% 10%, rgba(14,165,233,0.14), transparent 45%),
+                  radial-gradient(circle at 85% 90%, rgba(99,102,241,0.16), transparent 45%),
+                  #090d16;
+      color: #e2e8f0;
+    }
+    .card {
+      background: rgba(15, 23, 42, 0.86);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+    }
+    .tab-btn.active {
+      background: linear-gradient(90deg, #0ea5e9, #6366f1);
+      color: #fff;
+    }
+  </style>
+</head>
+<body class="min-h-screen p-4 pb-12 font-sans">
+  <div class="max-w-lg mx-auto space-y-4">
+    <!-- Header -->
+    <div class="card rounded-2xl p-4 flex items-center justify-between gap-3">
+      <div class="min-w-0">
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-sky-400" id="brandLabel">Fsub v2 Mini App</div>
+        <h1 class="text-lg font-bold truncate" id="userName">Memuat akun...</h1>
+        <p class="text-xs text-slate-400" id="userSub">Verifikasi Telegram WebApp...</p>
+      </div>
+      <button onclick="loadStatus()" class="shrink-0 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-medium">
+        🔄 Refresh
+      </button>
+    </div>
+
+    <!-- Alert Banner -->
+    <div id="alertBox" class="hidden rounded-xl px-4 py-3 text-xs leading-relaxed"></div>
+
+    <!-- Main Area -->
+    <div id="mainArea" class="hidden space-y-4">
+      <!-- Tabs -->
+      <div class="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-slate-900/90 border border-slate-800">
+        <button id="tabBtnDeploy" onclick="switchTab('deploy')" class="tab-btn active rounded-xl py-2.5 text-xs font-semibold transition">
+          🚀 Deploy Bot Baru
+        </button>
+        <button id="tabBtnMyBots" onclick="switchTab('mybots')" class="tab-btn rounded-xl py-2.5 text-xs font-semibold text-slate-300 transition">
+          🤖 Bot Saya (<span id="myBotCount">0</span>)
+        </button>
+      </div>
+
+      <!-- TAB 1: DEPLOY BOT BARU -->
+      <section id="secDeploy" class="space-y-4">
+        <!-- Has Access Card -->
+        <div id="aksesReadyCard" class="hidden card rounded-2xl p-4 space-y-4">
+          <div class="rounded-xl bg-emerald-500/10 border border-emerald-500/30 p-3 flex items-center justify-between">
+            <div>
+              <div class="text-xs font-semibold text-emerald-300">✅ Akses Deploy Aktif</div>
+              <div class="text-[11px] text-slate-300 mt-0.5">
+                Paket: <b id="aksesPlan" class="uppercase text-sky-300">-</b> · Expired: <span id="aksesExp">-</span>
+              </div>
+            </div>
+            <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300">SIAP</span>
+          </div>
+
+          <div class="space-y-3">
+            <div>
+              <label class="block text-xs text-slate-300 font-medium mb-1">Bot Token dari @BotFather</label>
+              <div class="flex gap-2">
+                <input id="deployToken" type="text" autocomplete="off" spellcheck="false"
+                       placeholder="1234567890:AAFxxxxxxxxxxxxxx"
+                       class="flex-1 min-w-0 rounded-xl bg-slate-900/90 border border-slate-700 px-3 py-2.5 text-xs font-mono focus:outline-none focus:border-sky-500" />
+                <button id="checkTokenBtn" onclick="checkToken()" class="shrink-0 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold">
+                  🔎 Cek
+                </button>
+              </div>
+              <p class="text-[11px] text-slate-400 mt-1">
+                Buat bot baru di <a href="https://t.me/BotFather" target="_blank" class="text-sky-400 underline">@BotFather</a> (`/newbot`), lalu tempel tokennya di sini.
+              </p>
+            </div>
+
+            <!-- Live Bot Preview -->
+            <div id="tokenPreview" class="hidden rounded-xl bg-sky-500/10 border border-sky-500/30 p-3 text-xs">
+              <div class="font-semibold text-sky-300">🤖 Bot Terdeteksi</div>
+              <div class="mt-1 text-slate-200" id="tokenPreviewText"></div>
+            </div>
+
+            <!-- Optional Advanced API ID / Hash -->
+            <details class="rounded-xl bg-slate-900/60 border border-slate-800 px-3 py-2 text-xs">
+              <summary class="cursor-pointer text-slate-400 select-none">⚙️ Opsi Lanjutan (API ID &amp; API Hash — opsional)</summary>
+              <div class="grid grid-cols-2 gap-2 mt-2.5">
+                <input id="deployApiId" type="number" placeholder="API_ID (opsional)"
+                       class="rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-2 text-xs" />
+                <input id="deployApiHash" type="text" placeholder="API_HASH (opsional)"
+                       class="rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-2 text-xs" />
+              </div>
+            </details>
+
+            <button id="deploySubmitBtn" onclick="submitDeploy()"
+                    class="w-full rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 disabled:opacity-40 py-3 text-sm font-bold shadow-lg transition">
+              🚀 Deploy &amp; Aktifkan Bot Sekarang
+            </button>
+          </div>
+        </div>
+
+        <!-- No Access Card -->
+        <div id="noAksesCard" class="hidden card rounded-2xl p-5 text-center space-y-3">
+          <div class="text-3xl">🔒</div>
+          <h2 class="text-base font-bold">Belum Ada Akses Deploy</h2>
+          <p class="text-xs text-slate-400 leading-relaxed">
+            Untuk membuat bot FileSharing baru, silakan order akses paket <b>Fsub</b> atau <b>Fsub Pro</b> ke admin/seller terlebih dahulu.
+          </p>
+          <div class="flex gap-2 pt-1">
+            <a id="supportLink" href="https://t.me/" target="_blank"
+               class="flex-1 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-xs font-semibold">
+              💬 Hubungi Support
+            </a>
+            <a id="tutorLink" href="https://t.me/" target="_blank"
+               class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold">
+              📙 Tutorial
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: BOT SAYA -->
+      <section id="secMyBots" class="hidden space-y-3">
+        <div id="myBotsList" class="space-y-3"></div>
+      </section>
+    </div>
+  </div>
+
+  <!-- MODAL GANTI BOT (MIGRASI / KOMPENSASI) -->
+  <div id="replaceModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="card w-full max-w-md rounded-2xl p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-bold">🔁 Ganti Bot (Migrasi Pengaturan)</h3>
+        <button onclick="closeReplaceModal()" class="text-slate-400 hover:text-white text-sm">✕</button>
+      </div>
+      <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-3 text-xs text-slate-300" id="replaceInfo"></div>
+      <div>
+        <label class="block text-xs text-slate-300 mb-1">Bot Token Baru dari @BotFather</label>
+        <input id="replaceToken" type="text" autocomplete="off" spellcheck="false"
+               placeholder="1234567890:AAFxxxxxxxxxxxxxx"
+               class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2.5 text-xs font-mono focus:outline-none focus:border-sky-500" />
+        <p class="text-[11px] text-slate-400 mt-1">
+          Semua data (Owner, Plan, Expired, Channel DB, Force-Sub, Admin, Text, VVIP, Konten) akan dipindahkan otomatis ke bot baru.
+        </p>
+      </div>
+      <button id="replaceSubmitBtn" onclick="submitReplace()"
+              class="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-xs font-bold shadow-lg">
+        🔁 Pindahkan &amp; Aktifkan Bot Baru
+      </button>
+    </div>
+  </div>
+
+  <script>
+    const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+    if (tg) { tg.ready(); tg.expand(); }
+
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    let replaceOldBotId = 0;
+
+    function getInitData() {
+      return tg ? (tg.initData || '') : '';
+    }
+
+    function showAlert(msg, ok = true) {
+      const box = document.getElementById('alertBox');
+      box.innerHTML = msg;
+      box.className = 'rounded-xl px-4 py-3 text-xs leading-relaxed border ' + (ok
+        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-200'
+        : 'bg-rose-500/15 border-rose-500/40 text-rose-200');
+      box.classList.remove('hidden');
+    }
+
+    function hideAlert() {
+      document.getElementById('alertBox').classList.add('hidden');
+    }
+
+    function switchTab(tab) {
+      const isDeploy = tab === 'deploy';
+      document.getElementById('secDeploy').classList.toggle('hidden', !isDeploy);
+      document.getElementById('secMyBots').classList.toggle('hidden', isDeploy);
+      document.getElementById('tabBtnDeploy').classList.toggle('active', isDeploy);
+      document.getElementById('tabBtnMyBots').classList.toggle('active', !isDeploy);
+      document.getElementById('tabBtnDeploy').classList.toggle('text-slate-300', !isDeploy);
+      document.getElementById('tabBtnMyBots').classList.toggle('text-slate-300', isDeploy);
+    }
+
+    async function apiPost(url, payload) {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ init_data: getInitData(), ...payload })
+      });
+      return res.json();
+    }
+
+    async function loadStatus() {
+      if (!getInitData()) {
+        showAlert('Buka halaman ini langsung melalui tombol <b>WebApp</b> di dalam chat Telegram bot.', false);
+        return;
+      }
+      try {
+        const data = await apiPost('/api/webapp/status', {});
+        if (!data.success) {
+          showAlert(esc(data.message || 'Gagal memverifikasi sesi Telegram WebApp.'), false);
+          return;
+        }
+        hideAlert();
+        document.getElementById('mainArea').classList.remove('hidden');
+        document.getElementById('brandLabel').textContent = (data.brand || 'Fsub v2') + ' · WebApp';
+        document.getElementById('userName').textContent = data.user.full_name;
+        document.getElementById('userSub').textContent = `ID: ${data.user.id}` + (data.user.username ? ` · @${data.user.username}` : '');
+
+        document.getElementById('supportLink').href = `https://t.me/${encodeURIComponent(data.support_username || '')}`;
+        document.getElementById('tutorLink').href = data.tutorial_url || 'https://t.me/';
+
+        document.getElementById('aksesReadyCard').classList.toggle('hidden', !data.has_akses);
+        document.getElementById('noAksesCard').classList.toggle('hidden', !!data.has_akses);
+        if (data.has_akses) {
+          document.getElementById('aksesPlan').textContent = data.akses_plan || 'fsub';
+          document.getElementById('aksesExp').textContent = data.akses_expired_at || '-';
+        }
+
+        const bots = data.bots || [];
+        document.getElementById('myBotCount').textContent = bots.length;
+        renderMyBots(bots);
+
+        // If user has no pending deploy access but already owns bots, focus "Bot Saya" tab automatically
+        if (!data.has_akses && bots.length > 0) {
+          switchTab('mybots');
+        }
+      } catch (err) {
+        showAlert('Gagal terhubung ke server. Silakan coba lagi.', false);
+      }
+    }
+
+    function renderMyBots(bots) {
+      const el = document.getElementById('myBotsList');
+      if (!bots.length) {
+        el.innerHTML = '<div class="card rounded-2xl p-6 text-center text-xs text-slate-400">Anda belum memiliki bot FileSharing aktif.</div>';
+        return;
+      }
+      el.innerHTML = bots.map(b => `
+        <div class="card rounded-2xl p-4 space-y-3">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="font-bold text-sm text-slate-100">@${esc(b.username || b.bot_id)}</div>
+              <div class="text-[11px] text-slate-400 font-mono">ID: ${b.bot_id}</div>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${b.is_pro ? 'bg-indigo-500/25 text-indigo-300' : 'bg-slate-700 text-slate-300'}">${b.is_pro ? 'PRO' : 'FSUB'}</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${b.online ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}">${b.online ? 'Online' : 'Offline'}</span>
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-2 text-center text-[11px]">
+            <div class="rounded-xl bg-slate-900/80 p-2">
+              <div class="text-slate-400">Expired</div>
+              <div class="font-semibold text-slate-200 mt-0.5">${esc(b.expired_at)}</div>
+            </div>
+            <div class="rounded-xl bg-slate-900/80 p-2">
+              <div class="text-slate-400">Users</div>
+              <div class="font-semibold text-sky-300 mt-0.5">${b.users_count}</div>
+            </div>
+            <div class="rounded-xl bg-slate-900/80 p-2">
+              <div class="text-slate-400">Force-Sub</div>
+              <div class="font-semibold text-indigo-300 mt-0.5">${b.fsub_count} ch</div>
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-2 text-xs">
+            <a href="https://t.me/${encodeURIComponent(b.username || '')}" target="_blank"
+               class="text-center py-2 rounded-xl bg-sky-600/25 hover:bg-sky-600/35 border border-sky-500/30 text-sky-200 font-semibold">
+              🔗 Buka Bot
+            </a>
+            <button onclick="restartMyBot(${b.bot_id})"
+                    class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold">
+              ♻️ Restart
+            </button>
+            <button onclick="openReplaceModal(${b.bot_id}, '${esc(b.username || b.bot_id)}')"
+                    class="py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/30 text-amber-200 font-semibold">
+              🔁 Ganti Bot
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function checkToken() {
+      const token = document.getElementById('deployToken').value.trim();
+      const preview = document.getElementById('tokenPreview');
+      if (!token) return showAlert('Masukkan Bot Token terlebih dahulu.', false);
+      const btn = document.getElementById('checkTokenBtn');
+      btn.disabled = true;
+      btn.textContent = '...';
+      try {
+        const res = await apiPost('/api/webapp/check_token', { bot_token: token });
+        if (res.success) {
+          hideAlert();
+          preview.classList.remove('hidden');
+          document.getElementById('tokenPreviewText').textContent =
+            `${res.bot.first_name} (@${res.bot.username}) · ID: ${res.bot.id}`;
+        } else {
+          preview.classList.add('hidden');
+          showAlert(esc(res.message || 'Token tidak valid.'), false);
+        }
+      } catch (e) {
+        showAlert('Gagal memeriksa token.', false);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '🔎 Cek';
+      }
+    }
+
+    async function submitDeploy() {
+      const token = document.getElementById('deployToken').value.trim();
+      if (!token) return showAlert('Masukkan Bot Token dari @BotFather.', false);
+      const apiIdRaw = document.getElementById('deployApiId').value.trim();
+      const apiHash = document.getElementById('deployApiHash').value.trim();
+
+      const btn = document.getElementById('deploySubmitBtn');
+      btn.disabled = true;
+      btn.textContent = '⏳ Memverifikasi & Mengaktifkan Bot...';
+      try {
+        const res = await apiPost('/api/webapp/deploy', {
+          bot_token: token,
+          api_id: apiIdRaw ? parseInt(apiIdRaw, 10) : 0,
+          api_hash: apiHash
+        });
+        if (res.success) {
+          document.getElementById('deployToken').value = '';
+          document.getElementById('tokenPreview').classList.add('hidden');
+          showAlert(esc(res.message), true);
+          await loadStatus();
+          switchTab('mybots');
+        } else {
+          showAlert(esc(res.message || 'Deploy gagal.'), false);
+        }
+      } catch (e) {
+        showAlert('Terjadi kesalahan jaringan saat deploy.', false);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '🚀 Deploy & Aktifkan Bot Sekarang';
+      }
+    }
+
+    async function restartMyBot(botId) {
+      const res = await apiPost('/api/webapp/restart', { bot_id: botId });
+      showAlert(esc(res.message || (res.success ? 'Bot direstart.' : 'Gagal restart.')), !!res.success);
+      await loadStatus();
+    }
+
+    function openReplaceModal(botId, label) {
+      replaceOldBotId = botId;
+      document.getElementById('replaceToken').value = '';
+      document.getElementById('replaceInfo').innerHTML =
+        `Bot lama yang akan diganti: <b>@${esc(label)}</b> (<code>${botId}</code>)`;
+      document.getElementById('replaceModal').classList.remove('hidden');
+    }
+
+    function closeReplaceModal() {
+      document.getElementById('replaceModal').classList.add('hidden');
+    }
+
+    async function submitReplace() {
+      const newToken = document.getElementById('replaceToken').value.trim();
+      if (!newToken) return showAlert('Masukkan Bot Token baru.', false);
+      const btn = document.getElementById('replaceSubmitBtn');
+      btn.disabled = true;
+      btn.textContent = '⏳ Memindahkan Pengaturan...';
+      try {
+        const res = await apiPost('/api/webapp/replace', {
+          old_bot_id: replaceOldBotId,
+          new_bot_token: newToken
+        });
+        if (res.success) {
+          closeReplaceModal();
+          showAlert(esc(res.message), true);
+          await loadStatus();
+        } else {
+          showAlert(esc(res.message || 'Gagal mengganti bot.'), false);
+        }
+      } catch (e) {
+        showAlert('Gagal menghubungi server.', false);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '🔁 Pindahkan & Aktifkan Bot Baru';
+      }
+    }
+
+    loadStatus();
+  </script>
+</body>
+</html>

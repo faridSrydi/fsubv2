@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Fsub v2 — Seller Portal</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { background: #0b1120; color: #e2e8f0; }
+    .card { background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(148, 163, 184, 0.14); }
+  </style>
+</head>
+<body class="min-h-screen p-4 pb-10 font-sans">
+  <div class="max-w-lg mx-auto space-y-4">
+    <div class="card rounded-2xl p-4 flex items-center justify-between">
+      <div>
+        <div class="text-xs text-sky-400 font-semibold uppercase tracking-wider" id="brandLabel">Fsub v2 Seller</div>
+        <h1 class="text-lg font-bold" id="sellerName">Memuat data seller...</h1>
+        <p class="text-xs text-slate-400" id="sellerSub">Verifikasi Telegram WebApp...</p>
+      </div>
+      <button onclick="loadData()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-medium">
+        🔄 Refresh
+      </button>
+    </div>
+
+    <div id="alertBox" class="hidden rounded-xl px-4 py-3 text-sm"></div>
+
+    <div id="contentArea" class="hidden space-y-4">
+      <div class="grid grid-cols-2 gap-3">
+        <div class="card rounded-2xl p-3.5">
+          <div class="text-[11px] text-slate-400">Omset Hari Ini</div>
+          <div class="text-base font-bold text-emerald-400 mt-1" id="todayRev">Rp 0</div>
+        </div>
+        <div class="card rounded-2xl p-3.5">
+          <div class="text-[11px] text-slate-400">Omset Bulan Ini</div>
+          <div class="text-base font-bold text-sky-400 mt-1" id="monthRev">Rp 0</div>
+          <div class="text-[11px] text-slate-500" id="monthTx">0 trx</div>
+        </div>
+        <div class="card rounded-2xl p-3.5">
+          <div class="text-[11px] text-slate-400">Total Omset</div>
+          <div class="text-base font-bold text-slate-100 mt-1" id="totalRev">Rp 0</div>
+          <div class="text-[11px] text-slate-500" id="planSplit">Fsub 0 · Pro 0</div>
+        </div>
+        <div class="card rounded-2xl p-3.5 border-amber-500/30">
+          <div class="text-[11px] text-amber-300">Belum Disetor</div>
+          <div class="text-base font-bold text-amber-400 mt-1" id="unpaidAmt">Rp 0</div>
+          <div class="text-[11px] text-slate-400" id="unpaidInfo">0 transaksi</div>
+        </div>
+      </div>
+
+      <div id="pendingBox" class="hidden card rounded-2xl p-4 border-sky-500/40 bg-sky-950/30">
+        <div class="text-xs font-semibold text-sky-300">⏳ Setoran Menunggu Konfirmasi Owner</div>
+        <div class="text-sm mt-1" id="pendingText"></div>
+      </div>
+
+      <button id="settleBtn" onclick="submitSettle()"
+              class="w-full rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 disabled:opacity-40 py-3 font-semibold text-sm shadow-lg transition">
+        💸 Ajukan Setoran ke Owner
+      </button>
+
+      <div class="card rounded-2xl p-4">
+        <h2 class="text-sm font-semibold mb-3">🧾 Riwayat Transaksi Terbaru</h2>
+        <div id="txList" class="space-y-2 text-xs"></div>
+      </div>
+
+      <div class="card rounded-2xl p-4">
+        <h2 class="text-sm font-semibold mb-3">💳 Riwayat Setoran</h2>
+        <div id="stlList" class="space-y-2 text-xs"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+    if (tg) { tg.ready(); tg.expand(); }
+
+    const fmtRp = (n) => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
+    const esc = (s) => String(s || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+
+    function showAlert(msg, ok) {
+      const box = document.getElementById('alertBox');
+      box.textContent = msg;
+      box.className = 'rounded-xl px-4 py-3 text-sm ' + (ok
+        ? 'bg-emerald-500/15 border border-emerald-500/40 text-emerald-200'
+        : 'bg-rose-500/15 border border-rose-500/40 text-rose-200');
+      box.classList.remove('hidden');
+    }
+
+    async function loadData() {
+      const initData = tg ? tg.initData : '';
+      if (!initData) {
+        showAlert('Buka halaman ini langsung dari tombol Mini App di Telegram bot.', false);
+        return;
+      }
+      try {
+        const res = await fetch('/api/seller-webapp/me', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ init_data: initData })
+        });
+        const data = await res.json();
+        if (!data.success) {
+          showAlert(data.message || 'Gagal memuat data.', false);
+          return;
+        }
+        document.getElementById('alertBox').classList.add('hidden');
+        document.getElementById('contentArea').classList.remove('hidden');
+        if (data.brand) document.getElementById('brandLabel').textContent = data.brand + ' · Seller Portal';
+
+        const d = data.detail;
+        document.getElementById('sellerName').textContent = d.seller.name;
+        document.getElementById('sellerSub').textContent = `${d.seller.seller_id} · @${d.seller.username || '-'} · Status: ${d.seller.status}`;
+        document.getElementById('todayRev').textContent = fmtRp(d.today_revenue);
+        document.getElementById('monthRev').textContent = fmtRp(d.month_revenue);
+        document.getElementById('monthTx').textContent = `${d.month_transactions} transaksi`;
+        document.getElementById('totalRev').textContent = fmtRp(d.total_revenue);
+        document.getElementById('planSplit').textContent = `Fsub ${d.fsub_sold} · Pro ${d.fsubpro_sold}`;
+        document.getElementById('unpaidAmt').textContent = fmtRp(d.unpaid_amount);
+        document.getElementById('unpaidInfo').textContent = `${d.unpaid_tx_count} transaksi belum setor`;
+
+        const settleBtn = document.getElementById('settleBtn');
+        const pendingBox = document.getElementById('pendingBox');
+        if (d.pending_settlement) {
+          pendingBox.classList.remove('hidden');
+          document.getElementById('pendingText').textContent =
+            `${d.pending_settlement.settlement_id} · ${fmtRp(d.pending_settlement.amount)} (${d.pending_settlement.tx_count} trx)`;
+          settleBtn.disabled = true;
+          settleBtn.textContent = '⏳ Menunggu Konfirmasi Owner';
+        } else {
+          pendingBox.classList.add('hidden');
+          settleBtn.disabled = d.unpaid_amount <= 0;
+          settleBtn.textContent = d.unpaid_amount > 0
+            ? `💸 Ajukan Setoran (${fmtRp(d.unpaid_amount)})`
+            : '✅ Tidak Ada Tagihan Belum Disetor';
+        }
+
+        const txEl = document.getElementById('txList');
+        txEl.innerHTML = (d.transactions || []).slice(0, 25).map(t => `
+          <div class="rounded-xl bg-slate-900/70 p-2.5 flex items-center justify-between gap-2">
+            <div>
+              <div class="font-semibold text-slate-100">${esc(t.transaction_id)} · ${esc(t.plan.toUpperCase())} (${t.months} bln)</div>
+              <div class="text-slate-400">Buyer: ${esc(t.target_name || t.target_user_id)} · ${esc(t.date_wib)} ${esc(t.time_wib)}</div>
+            </div>
+            <div class="text-right">
+              <div class="font-bold text-emerald-400">${fmtRp(t.price)}</div>
+              <div class="text-[10px] text-slate-400">${esc(t.status)} · ${esc(t.settlement_status)}</div>
+            </div>
+          </div>
+        `).join('') || '<div class="text-slate-500">Belum ada transaksi.</div>';
+
+        const stlEl = document.getElementById('stlList');
+        stlEl.innerHTML = (d.settlements || []).slice(0, 15).map(s => `
+          <div class="rounded-xl bg-slate-900/70 p-2.5 flex items-center justify-between">
+            <div>
+              <div class="font-semibold">${esc(s.settlement_id)} · ${s.tx_count} trx</div>
+              <div class="text-slate-400">${esc(s.period_start)} s/d ${esc(s.period_end)}</div>
+            </div>
+            <div class="text-right">
+              <div class="font-bold text-sky-400">${fmtRp(s.amount)}</div>
+              <div class="text-[10px] ${s.status==='Approved'?'text-emerald-400':s.status==='Rejected'?'text-rose-400':'text-amber-300'}">${esc(s.status)}</div>
+            </div>
+          </div>
+        `).join('') || '<div class="text-slate-500">Belum ada riwayat setoran.</div>';
+      } catch (err) {
+        showAlert('Gagal menghubungi server.', false);
+      }
+    }
+
+    async function submitSettle() {
+      const initData = tg ? tg.initData : '';
+      const btn = document.getElementById('settleBtn');
+      btn.disabled = true;
+      btn.textContent = 'Mengirim pengajuan...';
+      try {
+        const res = await fetch('/api/seller-webapp/settle', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ init_data: initData })
+        });
+        const data = await res.json();
+        showAlert(data.message || (data.success ? 'Berhasil!' : 'Gagal'), !!data.success);
+        await loadData();
+      } catch (err) {
+        showAlert('Gagal mengirim pengajuan setoran.', false);
+        btn.disabled = false;
+      }
+    }
+
+    loadData();
+  </script>
+</body>
+</html>

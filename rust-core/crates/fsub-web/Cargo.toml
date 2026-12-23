@@ -1,0 +1,27 @@
+[package]
+name = "fsub-web"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+axum.workspace = true
+tower-http.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+chrono-tz.workspace = true
+hmac.workspace = true
+sha2.workspace = true
+hex.workspace = true
+jsonwebtoken.workspace = true
+regex.workspace = true
+url.workspace = true
+uuid.workspace = true
+anyhow.workspace = true
+tracing.workspace = true
+dashmap.workspace = true
+fsub-config.workspace = true
+fsub-db.workspace = true
+fsub-bot.workspace = true

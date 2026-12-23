@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fsub v2 — Admin Login</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      background: radial-gradient(circle at 20% 20%, rgba(56, 189, 248, 0.14), transparent 45%),
+                  radial-gradient(circle at 80% 80%, rgba(168, 85, 247, 0.16), transparent 45%),
+                  #090d16;
+    }
+    .glass {
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(18px);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4 text-slate-100 font-sans">
+  <div class="glass w-full max-w-md rounded-2xl p-8 shadow-2xl">
+    <div class="flex items-center gap-3 mb-6">
+      <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center font-bold text-lg shadow-lg">
+        F2
+      </div>
+      <div>
+        <h1 class="text-xl font-bold tracking-tight">Fsub v2 Control Panel</h1>
+        <p class="text-xs text-slate-400">Pure Rust Multi-FileSharing &amp; Seller Dashboard</p>
+      </div>
+    </div>
+
+    <div id="errBox" class="hidden mb-4 rounded-xl bg-rose-500/15 border border-rose-500/40 px-4 py-3 text-sm text-rose-200"></div>
+
+    <form id="loginForm" class="space-y-4">
+      <div>
+        <label class="block text-xs uppercase tracking-wider text-slate-400 mb-1.5">Username</label>
+        <input id="username" name="username" type="text" required autocomplete="username"
+               placeholder="admin"
+               class="w-full rounded-xl bg-slate-900/80 border border-slate-700/80 px-4 py-2.5 text-sm focus:outline-none focus:border-sky-500" />
+      </div>
+      <div>
+        <label class="block text-xs uppercase tracking-wider text-slate-400 mb-1.5">Password</label>
+        <input id="password" name="password" type="password" required autocomplete="current-password"
+               placeholder="••••••••"
+               class="w-full rounded-xl bg-slate-900/80 border border-slate-700/80 px-4 py-2.5 text-sm focus:outline-none focus:border-sky-500" />
+      </div>
+      <button id="submitBtn" type="submit"
+              class="w-full rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 py-2.5 text-sm font-semibold shadow-lg transition">
+        Masuk Dashboard
+      </button>
+    </form>
+
+    <p class="mt-6 text-center text-[11px] text-slate-500">
+      Powered by Rust · Axum · MongoDB · HTTP/2 Multi-Bot Engine
+    </p>
+  </div>
+
+  <script>
+    const form = document.getElementById('loginForm');
+    const errBox = document.getElementById('errBox');
+    const btn = document.getElementById('submitBtn');
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      errBox.classList.add('hidden');
+      btn.disabled = true;
+      btn.textContent = 'Memverifikasi...';
+      try {
+        const body = new URLSearchParams(new FormData(form));
+        const res = await fetch('/api/auth/login', { method: 'POST', body });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          window.location.href = '/';
+        } else {
+          errBox.textContent = data.message || 'Login gagal.';
+          errBox.classList.remove('hidden');
+        }
+      } catch (err) {
+        errBox.textContent = 'Koneksi ke server gagal.';
+        errBox.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Masuk Dashboard';
+      }
+    });
+  </script>
+</body>
+</html>

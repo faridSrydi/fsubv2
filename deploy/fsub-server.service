@@ -1,0 +1,19 @@
+[Unit]
+Description=Fsub v2 — Pure Rust Multi-FileSharing Bot & Seller Dashboard
+After=network-online.target redis-server.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/fsub-v2
+EnvironmentFile=/opt/fsub-v2/.env
+ExecStart=/opt/fsub-v2/bin/fsub-server
+Restart=always
+RestartSec=3
+MemoryMax=512M
+LimitNOFILE=65535
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
