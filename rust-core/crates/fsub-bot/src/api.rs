@@ -79,6 +79,13 @@ impl TgBotApi {
         })
     }
 
+    pub async fn delete_webhook(&self) -> Result<()> {
+        let _ = self
+            .call("deleteWebhook", json!({ "drop_pending_updates": false }))
+            .await?;
+        Ok(())
+    }
+
     pub async fn get_updates(&self, offset: i64, timeout_secs: u64) -> Result<Vec<Value>> {
         let resp = self
             .http

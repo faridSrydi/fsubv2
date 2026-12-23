@@ -286,6 +286,9 @@ impl BotManager {
                 .await;
         }
 
+        // Clear any leftover webhook on this child bot token so getUpdates won't hit 409 webhook conflict
+        let _ = api.delete_webhook().await;
+
         // Refresh cached invite links for Force-Sub channels (`reback_fsub`)
         let _ = self.reback_fsub(&api, me.id).await;
 
@@ -582,6 +585,7 @@ impl BotManager {
 
 async fn run_main_bot_loop(mgr: BotManager, cancel: CancellationToken) {
     let mut offset: i64 = 0;
+    let _ = mgr.main_api.delete_webhook().await;
     info!("Main Bot polling loop dimulai");
     loop {
         if cancel.is_cancelled() {
@@ -662,7 +666,10 @@ async fn run_child_bot_loop(
                     }
                     tokio::time::sleep(Duration::from_secs(10)).await;
                 } else if s.contains("409") {
-                    warn!(bot_id = me.id, "Child bot polling conflict (409), retry 5s");
+                    if s.to_ascii_lowercase().contains("webhook") {
+                        let _ = api.delete_webhook().await;
+                    }
+                    warn!(bot_id = me.id, error = %s, "Child bot polling conflict (409), retry 5s");
                     tokio::time::sleep(Duration::from_secs(5)).await;
                 } else {
                     tokio::time::sleep(Duration::from_secs(3)).await;
