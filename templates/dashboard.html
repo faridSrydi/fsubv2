@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Fsub v2 — Admin Portal</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" defer onload="window.__onChartJsReady && window.__onChartJsReady()"></script>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
   <style>
     :root {
@@ -99,6 +100,10 @@
     .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 16px; }
     .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 16px; }
     .grid2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin-bottom: 16px; }
+    .chart-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+    .chart-box { position: relative; height: 235px; width: 100%; }
+    .chart-box-sm { position: relative; height: 215px; width: 100%; }
+    .chart-box-tall { position: relative; height: 265px; width: 100%; }
 
     .row-kv { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; padding: 7px 0; border-bottom: 1px dashed var(--border); }
     .row-kv:last-child { border-bottom: none; }
@@ -325,6 +330,64 @@
             <div class="row-kv"><span class="sub">Top Seller</span><b style="color:var(--primary);" id="ovTopSeller">-</b></div>
           </div>
         </div>
+
+        <!-- Overview Charts Row 1 -->
+        <div class="grid2">
+          <div class="card-panel">
+            <div class="chart-head">
+              <h2 class="h-ic">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg>
+                <span>Distribusi Paket Bot</span>
+              </h2>
+              <span class="pill">Doughnut</span>
+            </div>
+            <div class="chart-box"><canvas id="chartOvPlan"></canvas></div>
+          </div>
+          <div class="card-panel">
+            <div class="chart-head">
+              <h2 class="h-ic">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
+                <span>Penggunaan Resource Server (%)</span>
+              </h2>
+              <span class="pill">Bar</span>
+            </div>
+            <div class="chart-box"><canvas id="chartOvResources"></canvas></div>
+          </div>
+        </div>
+
+        <!-- Overview Charts Row 2 -->
+        <div class="grid3">
+          <div class="card-panel">
+            <div class="chart-head">
+              <h2 class="h-ic">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+                <span>Status Bot Aktif</span>
+              </h2>
+              <span class="pill">Pie</span>
+            </div>
+            <div class="chart-box-sm"><canvas id="chartOvStatus"></canvas></div>
+          </div>
+          <div class="card-panel">
+            <div class="chart-head">
+              <h2 class="h-ic">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><rect width="4" height="7" x="7" y="10" rx="1"/><rect width="4" height="12" x="15" y="5" rx="1"/></svg>
+                <span>Sisa Masa Aktif Bot</span>
+              </h2>
+              <span class="pill">Bar</span>
+            </div>
+            <div class="chart-box-sm"><canvas id="chartOvExpiry"></canvas></div>
+          </div>
+          <div class="card-panel">
+            <div class="chart-head">
+              <h2 class="h-ic">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" x2="2" y1="12" y2="12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><line x1="6" x2="6.01" y1="16" y2="16"/><line x1="10" x2="10.01" y1="16" y2="16"/></svg>
+                <span>Memori RAM VPS (GB)</span>
+              </h2>
+              <span class="pill">Doughnut</span>
+            </div>
+            <div class="chart-box-sm"><canvas id="chartOvRam"></canvas></div>
+          </div>
+        </div>
       </section>
 
       <!-- TAB: BOTS -->
@@ -397,6 +460,54 @@
               <div class="btn-row"><select id="repMonth" onchange="loadMonthly()"></select><input id="repYear" type="number" onchange="loadMonthly()" style="width:84px;" /></div>
             </div>
             <div class="grid3" id="monthlyStatsBox" style="margin-bottom:0;"></div>
+          </div>
+        </div>
+
+        <!-- Sales Analytics Charts Row 1 -->
+        <div class="grid2">
+          <div class="card-panel">
+            <div class="chart-head">
+              <h2 class="h-ic">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
+                <span>Omset Harian (14 Hari Terakhir)</span>
+              </h2>
+              <span class="pill">Bar</span>
+            </div>
+            <div class="chart-box"><canvas id="chartSalesDaily"></canvas></div>
+          </div>
+          <div class="card-panel">
+            <div class="chart-head">
+              <h2 class="h-ic">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg>
+                <span>Komposisi Paket Terjual</span>
+              </h2>
+              <span class="pill">Doughnut</span>
+            </div>
+            <div class="chart-box"><canvas id="chartSalesPlanPie"></canvas></div>
+          </div>
+        </div>
+
+        <!-- Sales Analytics Charts Row 2 -->
+        <div class="grid2">
+          <div class="card-panel">
+            <div class="chart-head">
+              <h2 class="h-ic">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
+                <span id="monthlyChartTitle">Tren Omset &amp; Transaksi (12 Bulan)</span>
+              </h2>
+              <span class="pill">Bar + Line</span>
+            </div>
+            <div class="chart-box-tall"><canvas id="chartSalesMonthly12"></canvas></div>
+          </div>
+          <div class="card-panel">
+            <div class="chart-head">
+              <h2 class="h-ic">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+                <span>Performa Top Seller (Omset)</span>
+              </h2>
+              <span class="pill">Horizontal Bar</span>
+            </div>
+            <div class="chart-box-tall"><canvas id="chartSellerPerf"></canvas></div>
           </div>
         </div>
 
@@ -528,6 +639,7 @@
       if (side) side.innerHTML = dark ? (SVG.sun + '<span>Mode Terang</span>') : (SVG.moon + '<span>Mode Gelap</span>');
       if (mob) mob.innerHTML = dark ? (SVG.sun + '<span>Terang</span>') : (SVG.moon + '<span>Gelap</span>');
       localStorage.setItem('fsub_theme', dark ? 'dark' : 'light');
+      if (typeof rerenderAllCharts === 'function') rerenderAllCharts();
     }
     function toggleTheme() { applyTheme(document.documentElement.classList.contains('dark') ? 'light' : 'dark'); }
     applyTheme(localStorage.getItem('fsub_theme') || 'light');
@@ -541,6 +653,284 @@
     const fmtRp = (n) => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
     let botsCache = [], ws = null, bcTimer = null;
+    const charts = {};
+    let lastSysData = null, lastSalesOv = null, lastMonthlyRep = null;
+
+    function chartColors() {
+      const dark = document.documentElement.classList.contains('dark');
+      return {
+        text: dark ? '#cbd5e1' : '#475569',
+        grid: dark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(148, 163, 184, 0.24)',
+        border: dark ? '#111827' : '#ffffff',
+        empty: dark ? '#1e293b' : '#e2e8f0',
+        ramFree: dark ? '#1e3a5f' : '#bfdbfe'
+      };
+    }
+
+    function upsertChart(key, canvasId, config) {
+      if (typeof Chart === 'undefined') return;
+      const ctx = document.getElementById(canvasId);
+      if (!ctx) return;
+      if (charts[key]) charts[key].destroy();
+      charts[key] = new Chart(ctx, config);
+    }
+
+    function renderOverviewCharts(sys) {
+      if (!sys || typeof Chart === 'undefined') return;
+      const c = chartColors();
+      const b = sys.bots || {};
+      const h = sys.host || {};
+      const fsubN = Number(b.plan_fsub || 0), proN = Number(b.plan_fsubpro || 0);
+      const hasPlan = (fsubN + proN) > 0;
+
+      // 1. Doughnut: Distribusi Paket Bot
+      upsertChart('ovPlan', 'chartOvPlan', {
+        type: 'doughnut',
+        data: {
+          labels: hasPlan ? [`Fsub Biasa (${fsubN})`, `Fsub Pro (${proN})`] : ['Belum ada bot'],
+          datasets: [{
+            data: hasPlan ? [fsubN, proN] : [1],
+            backgroundColor: hasPlan ? ['#38bdf8', '#2563eb'] : [c.empty],
+            borderColor: c.border,
+            borderWidth: 2
+          }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false, cutout: '64%',
+          plugins: { legend: { position: 'bottom', labels: { color: c.text, boxWidth: 12, padding: 14 } } }
+        }
+      });
+
+      // 2. Bar: Resource Server (%)
+      upsertChart('ovRes', 'chartOvResources', {
+        type: 'bar',
+        data: {
+          labels: ['CPU Load (%)', 'RAM VPS (%)', 'Disk Root (%)'],
+          datasets: [{
+            label: 'Penggunaan (%)',
+            data: [Number(h.cpu_pct || 0), Number(h.ram_pct || 0), Number(h.disk_pct || 0)],
+            backgroundColor: ['#0ea5e9', '#2563eb', '#1d4ed8'],
+            borderRadius: 8,
+            maxBarThickness: 54
+          }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { color: c.text }, grid: { display: false } },
+            y: { beginAtZero: true, max: 100, ticks: { color: c.text, callback: v => v + '%' }, grid: { color: c.grid } }
+          }
+        }
+      });
+
+      // 3. Pie: Status Bot (Online vs Offline)
+      const onN = Number(b.online || 0), offN = Number(b.offline || 0);
+      const hasStatus = (onN + offN) > 0;
+      upsertChart('ovStatus', 'chartOvStatus', {
+        type: 'pie',
+        data: {
+          labels: hasStatus ? [`Online (${onN})`, `Offline (${offN})`] : ['Belum ada bot'],
+          datasets: [{
+            data: hasStatus ? [onN, offN] : [1],
+            backgroundColor: hasStatus ? ['#10b981', '#ef4444'] : [c.empty],
+            borderColor: c.border,
+            borderWidth: 2
+          }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom', labels: { color: c.text, boxWidth: 12, padding: 12 } } }
+        }
+      });
+
+      // 4. Bar: Sisa Masa Aktif Bot
+      upsertChart('ovExp', 'chartOvExpiry', {
+        type: 'bar',
+        data: {
+          labels: ['Aman', '≤ 3 Hari', 'Expired'],
+          datasets: [{
+            label: 'Jumlah Bot',
+            data: [Number(b.exp_active || 0), Number(b.exp_soon_3d || 0), Number(b.exp_expired || 0)],
+            backgroundColor: ['#10b981', '#f59e0b', '#ef4444'],
+            borderRadius: 7,
+            maxBarThickness: 44
+          }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { color: c.text }, grid: { display: false } },
+            y: { beginAtZero: true, ticks: { color: c.text, precision: 0 }, grid: { color: c.grid } }
+          }
+        }
+      });
+
+      // 5. Doughnut: Memori RAM VPS (GB)
+      const ramTot = Number(h.ram_total_gb || 0);
+      const ramFree = Number(h.ram_free_gb || 0);
+      const ramUsed = Math.max(0, Number((ramTot - ramFree).toFixed(2)));
+      const hasRam = ramTot > 0;
+      upsertChart('ovRam', 'chartOvRam', {
+        type: 'doughnut',
+        data: {
+          labels: hasRam ? [`Terpakai (${ramUsed} GB)`, `Tersedia (${ramFree} GB)`] : ['Data RAM tidak tersedia'],
+          datasets: [{
+            data: hasRam ? [ramUsed, ramFree] : [1],
+            backgroundColor: hasRam ? ['#2563eb', c.ramFree] : [c.empty],
+            borderColor: c.border,
+            borderWidth: 2
+          }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false, cutout: '62%',
+          plugins: { legend: { position: 'bottom', labels: { color: c.text, boxWidth: 12, padding: 12 } } }
+        }
+      });
+    }
+
+    function renderSalesCharts(o) {
+      if (!o || typeof Chart === 'undefined') return;
+      const c = chartColors();
+
+      // 1. Bar: Omset Harian (14 Hari Terakhir)
+      const daily = o.daily_series || [];
+      upsertChart('salesDaily', 'chartSalesDaily', {
+        type: 'bar',
+        data: {
+          labels: daily.length ? daily.map(d => String(d.date || '').slice(5)) : ['Belum ada data'],
+          datasets: [{
+            label: 'Omset Harian (Rp)',
+            data: daily.length ? daily.map(d => Number(d.revenue || 0)) : [0],
+            backgroundColor: '#2563eb',
+            borderRadius: 6,
+            maxBarThickness: 32
+          }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: { callbacks: { label: ctx => fmtRp(ctx.parsed.y) } }
+          },
+          scales: {
+            x: { ticks: { color: c.text }, grid: { display: false } },
+            y: { beginAtZero: true, ticks: { color: c.text, callback: v => 'Rp ' + Number(v).toLocaleString('id-ID') }, grid: { color: c.grid } }
+          }
+        }
+      });
+
+      // 2. Doughnut: Komposisi Penjualan Paket
+      const fRev = Number(o.fsub_revenue || 0), pRev = Number(o.fsubpro_revenue || 0);
+      const fSold = Number(o.fsub_sold || 0), pSold = Number(o.fsubpro_sold || 0);
+      const hasSales = (fRev + pRev) > 0 || (fSold + pSold) > 0;
+      const pieData = (fRev + pRev) > 0 ? [fRev, pRev] : [fSold, pSold];
+      upsertChart('salesPlanPie', 'chartSalesPlanPie', {
+        type: 'doughnut',
+        data: {
+          labels: hasSales ? [`Fsub Biasa (${fSold} trx)`, `Fsub Pro (${pSold} trx)`] : ['Belum ada transaksi'],
+          datasets: [{
+            data: hasSales ? pieData : [1],
+            backgroundColor: hasSales ? ['#38bdf8', '#2563eb'] : [c.empty],
+            borderColor: c.border,
+            borderWidth: 2
+          }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false, cutout: '62%',
+          plugins: {
+            legend: { position: 'bottom', labels: { color: c.text, boxWidth: 12, padding: 14 } },
+            tooltip: { callbacks: { label: ctx => hasSales ? `${ctx.label}: ${fmtRp(ctx.parsed)}` : 'Belum ada transaksi' } }
+          }
+        }
+      });
+
+      // 3. Horizontal Bar: Performa Top Seller
+      const perf = (o.seller_performance || []).slice(0, 10);
+      upsertChart('sellerPerf', 'chartSellerPerf', {
+        type: 'bar',
+        data: {
+          labels: perf.length ? perf.map(p => `${p.seller_name} (${p.seller_id})`) : ['Belum ada seller'],
+          datasets: [{
+            label: 'Total Omset (Rp)',
+            data: perf.length ? perf.map(p => Number(p.total_revenue || 0)) : [0],
+            backgroundColor: '#2563eb',
+            borderRadius: 6,
+            maxBarThickness: 28
+          }]
+        },
+        options: {
+          indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: { callbacks: { label: ctx => fmtRp(ctx.parsed.x) } }
+          },
+          scales: {
+            x: { beginAtZero: true, ticks: { color: c.text, callback: v => 'Rp ' + Number(v).toLocaleString('id-ID') }, grid: { color: c.grid } },
+            y: { ticks: { color: c.text }, grid: { display: false } }
+          }
+        }
+      });
+
+      // Fallback render 12-month chart from overview if monthly report hasn't loaded yet
+      if (!lastMonthlyRep && Array.isArray(o.monthly_series) && o.monthly_series.length) {
+        renderMonthly12Chart(o.monthly_series, new Date().getFullYear());
+      }
+    }
+
+    function renderMonthly12Chart(series, year) {
+      if (!Array.isArray(series) || typeof Chart === 'undefined') return;
+      const c = chartColors();
+      const titleEl = document.getElementById('monthlyChartTitle');
+      if (titleEl && year) titleEl.textContent = `Tren Omset & Transaksi (${year})`;
+      upsertChart('salesMonthly12', 'chartSalesMonthly12', {
+        type: 'bar',
+        data: {
+          labels: series.map(m => String(m.label || '').slice(0, 3)),
+          datasets: [
+            {
+              label: 'Omset (Rp)',
+              data: series.map(m => Number(m.revenue || 0)),
+              backgroundColor: '#0284c7',
+              borderRadius: 6,
+              maxBarThickness: 28,
+              yAxisID: 'y'
+            },
+            {
+              label: 'Transaksi',
+              data: series.map(m => Number(m.transactions || 0)),
+              type: 'line',
+              borderColor: '#10b981',
+              backgroundColor: '#10b981',
+              tension: 0.32,
+              pointRadius: 3.5,
+              yAxisID: 'y1'
+            }
+          ]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'bottom', labels: { color: c.text, boxWidth: 12, padding: 12 } }
+          },
+          scales: {
+            x: { ticks: { color: c.text }, grid: { display: false } },
+            y: { beginAtZero: true, position: 'left', ticks: { color: c.text, callback: v => 'Rp ' + Number(v).toLocaleString('id-ID') }, grid: { color: c.grid } },
+            y1: { beginAtZero: true, position: 'right', ticks: { color: c.text, precision: 0 }, grid: { drawOnChartArea: false } }
+          }
+        }
+      });
+    }
+
+    function rerenderAllCharts() {
+      const ovVisible = !document.getElementById('tab-overview').classList.contains('hidden');
+      const salesVisible = !document.getElementById('tab-sales').classList.contains('hidden');
+      if (ovVisible && lastSysData) renderOverviewCharts(lastSysData);
+      if (salesVisible && lastSalesOv) renderSalesCharts(lastSalesOv);
+      if (salesVisible && lastMonthlyRep) renderMonthly12Chart(lastMonthlyRep.yearly_series, lastMonthlyRep.year);
+    }
+    window.__onChartJsReady = () => rerenderAllCharts();
 
     function toast(msg, ok = true) {
       const el = document.getElementById('toast');
@@ -594,6 +984,8 @@
         document.getElementById('statExpActive').textContent = sysRes.bots.exp_active;
         document.getElementById('statExpSoon').textContent = sysRes.bots.exp_soon_3d;
         document.getElementById('statExpDead').textContent = sysRes.bots.exp_expired;
+        lastSysData = sysRes;
+        renderOverviewCharts(sysRes);
       }
       if (salesRes.success && salesRes.overview) {
         const o = salesRes.overview;
@@ -603,6 +995,7 @@
         document.getElementById('ovTotalRev').textContent = fmtRp(o.total_revenue);
         document.getElementById('ovPlanSold').textContent = `${o.fsub_sold} / ${o.fsubpro_sold}`;
         document.getElementById('ovTopSeller').textContent = `${o.top_seller_name} (${fmtRp(o.top_seller_revenue)})`;
+        lastSalesOv = o;
       }
     }
 
@@ -665,11 +1058,16 @@
     async function cleanupStaleAkses() { const r = await postForm('/api/akses/cleanup_stale', {}); toast(r.message, r.success); loadAkses(); }
 
     async function loadSalesAll() {
-      const [prices, sellers, stls, adjs, txs] = await Promise.all([
+      const [ov, prices, sellers, stls, adjs, txs] = await Promise.all([
+        fetch('/api/sales/overview').then(r => r.json()),
         fetch('/api/sales/prices').then(r => r.json()), fetch('/api/sales/sellers').then(r => r.json()),
         fetch('/api/sales/settlements').then(r => r.json()), fetch('/api/sales/adjustments').then(r => r.json()),
         fetch('/api/sales/transactions?limit=60').then(r => r.json())
       ]);
+      if (ov.success && ov.overview) {
+        lastSalesOv = ov.overview;
+        renderSalesCharts(ov.overview);
+      }
       if (prices.success) { document.getElementById('priceFsub').value = prices.prices.fsub; document.getElementById('priceFsubPro').value = prices.prices.fsubpro; document.getElementById('priceUpdatedAt').textContent = 'Diubah: ' + prices.prices.updated_at; }
       if (sellers.success) {
         document.getElementById('sellersTableBody').innerHTML = (sellers.sellers || []).map(s => `
@@ -727,6 +1125,8 @@
         <div class="box-stat"><div class="sub">MoM Growth</div><div class="jakarta" style="font-weight:800; color:${c.mom_growth_pct>=0?'var(--primary)':'var(--err)'}; margin-top:2px;">${c.mom_growth_pct.toFixed(1)}%</div></div>
         <div class="box-stat"><div class="sub">YTD ${rep.year}</div><div class="jakarta" style="font-weight:800; color:var(--warn); margin-top:2px;">${fmtRp(c.ytd_revenue)}</div></div>
       `;
+      lastMonthlyRep = rep;
+      renderMonthly12Chart(rep.yearly_series || [], rep.year);
     }
 
     async function startBroadcast() {
