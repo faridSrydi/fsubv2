@@ -146,13 +146,34 @@ pub async fn api_bot_settings_state(
     let users_count = st.db.get_users(bid).await.map(|v| v.len()).unwrap_or(0);
     let protect = st.db.get_protect(bid).await.unwrap_or(false);
     let chdb = st.db.get_chdb(bid).await.ok().flatten();
-    let chdb_title = match (chdb, &child_api) {
-        (Some(cid), Some(api)) => api
-            .get_chat(json!(cid))
-            .await
-            .ok()
-            .and_then(|c| c.get("title").and_then(|v| v.as_str()).map(String::from)),
-        _ => None,
+
+    // Load RAM-cached admin chats FIRST so we avoid sequential Telegram `getChat` roundtrips!
+    let cached_admin_chats = st.db.get_admin_chats(bid).await.unwrap_or_default();
+    let mut title_map: std::collections::HashMap<i64, String> = cached_admin_chats
+        .iter()
+        .map(|ac| (ac.chat_id, ac.title.clone()))
+        .collect();
+
+    let chdb_title = match chdb {
+        Some(cid) => {
+            if let Some(t) = title_map.get(&cid) {
+                Some(t.clone())
+            } else if let Some(api) = &child_api {
+                let fetched = api
+                    .get_chat(json!(cid))
+                    .await
+                    .ok()
+                    .and_then(|c| c.get("title").and_then(|v| v.as_str()).map(String::from));
+                if let Some(ref t) = fetched {
+                    let _ = st.db.upsert_admin_chat(bid, cid, t, "", "channel").await;
+                    title_map.insert(cid, t.clone());
+                }
+                fetched
+            } else {
+                None
+            }
+        }
+        None => None,
     };
 
     let admins = st.db.get_admins(bid).await.unwrap_or_default();
@@ -160,12 +181,18 @@ pub async fn api_bot_settings_state(
     let fsub_links = st.db.get_linkfsub_cache(bid);
     let mut fsub_channels = Vec::with_capacity(fsub_ids.len());
     for (idx, cid) in fsub_ids.iter().copied().enumerate() {
-        let title = if let Some(api) = &child_api {
-            api.get_chat(json!(cid))
+        let title = if let Some(t) = title_map.get(&cid) {
+            t.clone()
+        } else if let Some(api) = &child_api {
+            let fetched = api
+                .get_chat(json!(cid))
                 .await
                 .ok()
                 .and_then(|c| c.get("title").and_then(|v| v.as_str()).map(String::from))
-                .unwrap_or_else(|| format!("Channel {cid}"))
+                .unwrap_or_else(|| format!("Channel {cid}"));
+            let _ = st.db.upsert_admin_chat(bid, cid, &fetched, "", "channel").await;
+            title_map.insert(cid, fetched.clone());
+            fetched
         } else {
             format!("Channel {cid}")
         };
@@ -191,12 +218,18 @@ pub async fn api_bot_settings_state(
     let vvip_ids = st.db.get_channels_vvip(bid).await.unwrap_or_default();
     let mut vvip_channels = Vec::with_capacity(vvip_ids.len());
     for cid in vvip_ids {
-        let title = if let Some(api) = &child_api {
-            api.get_chat(json!(cid))
+        let title = if let Some(t) = title_map.get(&cid) {
+            t.clone()
+        } else if let Some(api) = &child_api {
+            let fetched = api
+                .get_chat(json!(cid))
                 .await
                 .ok()
                 .and_then(|c| c.get("title").and_then(|v| v.as_str()).map(String::from))
-                .unwrap_or_else(|| format!("VVIP {cid}"))
+                .unwrap_or_else(|| format!("VVIP {cid}"));
+            let _ = st.db.upsert_admin_chat(bid, cid, &fetched, "", "channel").await;
+            title_map.insert(cid, fetched.clone());
+            fetched
         } else {
             format!("VVIP {cid}")
         };
@@ -210,7 +243,7 @@ pub async fn api_bot_settings_state(
 
     // Build deduplicated recommendation list of channels/groups where this bot is Admin
     let mut rec_map: std::collections::BTreeMap<i64, Value> = std::collections::BTreeMap::new();
-    for ac in st.db.get_admin_chats(bid).await.unwrap_or_default() {
+    for ac in cached_admin_chats {
         rec_map.insert(
             ac.chat_id,
             json!({
@@ -440,17 +473,20 @@ pub async fn api_bot_settings_update(
             let mut added = 0usize;
             let mut failed: Vec<String> = Vec::new();
             for cid in to_add {
-                if let Some(api) = &child_api {
-                    match api.get_chat(json!(cid)).await {
-                        Ok(chat) => {
-                            let t = chat.get("title").and_then(|v| v.as_str()).unwrap_or("");
-                            let u = chat.get("username").and_then(|v| v.as_str()).unwrap_or("");
-                            let ct = chat.get("type").and_then(|v| v.as_str()).unwrap_or("channel");
-                            let _ = st.db.upsert_admin_chat(bid, cid, t, u, ct).await;
-                        }
-                        Err(e) => {
-                            failed.push(format!("{cid} ({e})"));
-                            continue;
+                let already_verified = st.db.has_cached_admin_chat(bid, cid);
+                if !already_verified {
+                    if let Some(api) = &child_api {
+                        match api.get_chat(json!(cid)).await {
+                            Ok(chat) => {
+                                let t = chat.get("title").and_then(|v| v.as_str()).unwrap_or("");
+                                let u = chat.get("username").and_then(|v| v.as_str()).unwrap_or("");
+                                let ct = chat.get("type").and_then(|v| v.as_str()).unwrap_or("channel");
+                                let _ = st.db.upsert_admin_chat(bid, cid, t, u, ct).await;
+                            }
+                            Err(e) => {
+                                failed.push(format!("{cid} ({e})"));
+                                continue;
+                            }
                         }
                     }
                 }
@@ -459,8 +495,11 @@ pub async fn api_bot_settings_update(
                 }
             }
             if added > 0 {
-                if let Some(api) = &child_api {
-                    let _ = st.bot.reback_fsub(api, bid).await;
+                if let Some(api) = child_api {
+                    let bot_mgr = st.bot.clone();
+                    tokio::spawn(async move {
+                        let _ = bot_mgr.reback_fsub(&api, bid).await;
+                    });
                 }
             }
             if added == 0 && !failed.is_empty() {
@@ -485,7 +524,10 @@ pub async fn api_bot_settings_update(
             };
             let _ = st.db.remove_chfsub(bid, cid).await;
             if let Some(api) = st.bot.get_child_api(bid) {
-                let _ = st.bot.reback_fsub(&api, bid).await;
+                let bot_mgr = st.bot.clone();
+                tokio::spawn(async move {
+                    let _ = bot_mgr.reback_fsub(&api, bid).await;
+                });
             }
             ok_msg(format!("Channel Force-Sub {cid} dihapus."))
         }

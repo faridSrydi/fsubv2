@@ -994,6 +994,7 @@
     }
 
     let pendingConfirmFn = null;
+    let deferredToast = null;
     function openConfirmModal(opts) {
         pendingConfirmFn = opts.onConfirm || null;
         const isWarn = opts.variant === 'warn';
@@ -1017,22 +1018,36 @@
         const okBtn = document.getElementById('confirmOkBtn');
         const cancelBtn = document.getElementById('confirmCancelBtn');
         cancelBtn.disabled = true;
+        deferredToast = null;
         try {
             await withBtnLoading(okBtn, 'Memproses...', fn);
         } finally {
             cancelBtn.disabled = false;
             closeConfirmModal();
+            if (deferredToast) {
+                const t = deferredToast;
+                deferredToast = null;
+                showToast(t.msg, t.ok);
+            }
         }
     }
 
     async function doUpdate(payload, btn, loadingLabel = 'Menyimpan...') {
-        return withBtnLoading(btn, loadingLabel, async () => {
+        let outcome = null;
+        await withBtnLoading(btn, loadingLabel, async () => {
             try {
                 const res = await apiPost('/api/bot-settings/update', payload);
-                showToast(res.message || (res.success ? 'Tersimpan!' : 'Gagal'), !!res.success);
                 if (res.success) await loadState();
-            } catch (_) { showToast('Gagal menghubungi server.', false); }
+                outcome = { msg: res.message || (res.success ? 'Tersimpan!' : 'Gagal'), ok: !!res.success };
+            } catch (_) {
+                outcome = { msg: 'Gagal menghubungi server.', ok: false };
+            }
         });
+        if (outcome) {
+            const modalOpen = !document.getElementById('confirmModal').classList.contains('d-none');
+            if (modalOpen) deferredToast = outcome;
+            else showToast(outcome.msg, outcome.ok);
+        }
     }
 
     function fillRecSelect(selId, chats, excludeIds) {

@@ -1197,6 +1197,7 @@
     }
 
     let pendingConfirmFn = null;
+    let deferredToast = null;
     function openConfirmModal(opts) {
         pendingConfirmFn = opts.onConfirm || null;
         const isWarn = opts.variant === 'warn';
@@ -1220,29 +1221,45 @@
         const okBtn = document.getElementById('confirmOkBtn');
         const cancelBtn = document.getElementById('confirmCancelBtn');
         cancelBtn.disabled = true;
+        deferredToast = null;
         try { await withBtnLoading(okBtn, 'Memproses...', fn); }
-        finally { cancelBtn.disabled = false; closeConfirmModal(); }
+        finally {
+            cancelBtn.disabled = false;
+            closeConfirmModal();
+            if (deferredToast) { const t = deferredToast; deferredToast = null; toast(t.msg, t.ok); }
+        }
+    }
+    function toastAfterModal(msg, ok = true) {
+        const modalOpen = !document.getElementById('confirmModal').classList.contains('d-none');
+        if (modalOpen) deferredToast = { msg, ok };
+        else toast(msg, ok);
     }
 
-    async function botAction(botId, action) { const r = await postForm('/api/bots/action', { bot_id: botId, action }); toast(r.message, r.success); loadBots(); }
+    async function botAction(botId, action) { const r = await postForm('/api/bots/action', { bot_id: botId, action }); await loadBots(); toastAfterModal(r.message, r.success); }
     function deleteBot(botId) { openConfirmModal({ title: 'Hapus Bot Permanen?', message: `Bot ID ${botId} beserta sesi aktifnya akan dihentikan dan dihapus dari database.`, confirmText: 'Ya, Hapus', onConfirm: () => botAction(botId, 'delete') }); }
-    function togglePlan(botId, plan) { openConfirmModal({ title: 'Ubah Paket Bot?', message: `Ubah paket bot ${botId} menjadi ${plan.toUpperCase()}?`, confirmText: 'Ya, Ubah', variant: 'warn', onConfirm: async () => { const r = await postForm('/api/bots/plan', { bot_id: botId, plan }); toast(r.message, r.success); loadBots(); } }); }
+    function togglePlan(botId, plan) { openConfirmModal({ title: 'Ubah Paket Bot?', message: `Ubah paket bot ${botId} menjadi ${plan.toUpperCase()}?`, confirmText: 'Ya, Ubah', variant: 'warn', onConfirm: async () => { const r = await postForm('/api/bots/plan', { bot_id: botId, plan }); await loadBots(); toastAfterModal(r.message, r.success); } }); }
     async function editExpiry(botId) {
         const val = prompt('Masukkan tanggal expired (YYYY-MM-DD) atau +30 untuk tambah hari:', '+30'); if (!val) return;
         const payload = (val.startsWith('+') || val.startsWith('-')) ? { bot_id: botId, add_days: parseInt(val, 10) } : { bot_id: botId, date_str: val };
-        const r = await postForm('/api/bots/expiry', payload); toast(r.message, r.success); loadBots();
+        const r = await postForm('/api/bots/expiry', payload); await loadBots(); toast(r.message, r.success);
     }
-    async function editFake(botId, cur) { const link = prompt('Link Fake Button (kosongkan untuk menonaktifkan):', cur); if (link === null) return; const r = await postForm('/api/bots/fake', { bot_id: botId, link }); toast(r.message, r.success); loadBots(); }
+    async function editFake(botId, cur) { const link = prompt('Link Fake Button (kosongkan untuk menonaktifkan):', cur); if (link === null) return; const r = await postForm('/api/bots/fake', { bot_id: botId, link }); await loadBots(); toast(r.message, r.success); }
     async function dmOwner(uid) { if (!uid) return toast('Owner ID tidak tersedia.', false); const text = prompt(`Kirim DM ke owner ${uid}:`); if (!text) return; const r = await postForm('/api/bots/send_dm', { user_id: uid, text }); toast(r.message, r.success); }
     function openAddBotModal() { document.getElementById('addBotModal').classList.remove('d-none'); }
-    function submitAddBot(btn) {
-        return withBtnLoading(btn, 'Menyimpan...', async () => {
-            const r = await postForm('/api/bots/add', { bot_token: document.getElementById('newBotToken').value, owner_id: document.getElementById('newBotOwner').value, plan: document.getElementById('newBotPlan').value, days: document.getElementById('newBotDays').value });
-            toast(r.message, r.success); if (r.success) { document.getElementById('addBotModal').classList.add('d-none'); loadBots(); }
+    async function submitAddBot(btn) {
+        let r = null;
+        await withBtnLoading(btn, 'Menyimpan...', async () => {
+            r = await postForm('/api/bots/add', { bot_token: document.getElementById('newBotToken').value, owner_id: document.getElementById('newBotOwner').value, plan: document.getElementById('newBotPlan').value, days: document.getElementById('newBotDays').value });
+            if (r.success) { document.getElementById('addBotModal').classList.add('d-none'); await loadBots(); }
         });
+        if (r) toast(r.message, r.success);
     }
-    function bulkRestartBots() { openConfirmModal({ title: 'Hot-Reload Semua Child Bot?', message: 'Seluruh child bot akan dimuat ulang tanpa menghentikan server utama.', confirmText: 'Ya, Reload', variant: 'warn', onConfirm: async () => { const r = await postForm('/api/bots/bulk_restart', {}); toast(r.message, r.success); refreshOverview(); } }); }
-    function runExpiryCheck(btn) { return withBtnLoading(btn, 'Mengecek...', async () => { const r = await postForm('/api/bots/run_expiry_check', {}); toast(r.message, r.success); refreshOverview(); }); }
+    function bulkRestartBots() { openConfirmModal({ title: 'Hot-Reload Semua Child Bot?', message: 'Seluruh child bot akan dimuat ulang tanpa menghentikan server utama.', confirmText: 'Ya, Reload', variant: 'warn', onConfirm: async () => { const r = await postForm('/api/bots/bulk_restart', {}); await refreshOverview(); toastAfterModal(r.message, r.success); } }); }
+    async function runExpiryCheck(btn) {
+        let r = null;
+        await withBtnLoading(btn, 'Mengecek...', async () => { r = await postForm('/api/bots/run_expiry_check', {}); await refreshOverview(); });
+        if (r) toast(r.message, r.success);
+    }
 
     async function loadAkses() {
         const data = await fetch('/api/akses').then(r => r.json()); if (!data.success) return;
@@ -1250,8 +1267,8 @@
             <tr><td class="font-monospace fw-semibold">${a.user_id}</td><td><span class="status-pill ${String(a.plan).includes('pro') ? 'pill-blue' : 'pill-sky'}">${esc(a.plan).toUpperCase()}</span></td><td>${esc(a.expired_at)}</td><td class="text-end"><button onclick="removeAkses(${a.user_id})" class="btn btn-sm btn-outline-danger rounded-3"><i class="bi bi-trash me-1"></i> Hapus</button></td></tr>
         `).join('') || '<tr><td colspan="4" class="text-center text-muted py-4">Tidak ada akses pending.</td></tr>';
     }
-    function removeAkses(uid) { openConfirmModal({ title: 'Hapus Akses Deploy?', message: `Slot akses deploy milik User ID ${uid} akan dihapus.`, confirmText: 'Ya, Hapus', onConfirm: async () => { const r = await postForm('/api/akses/remove', { user_id: uid }); toast(r.message, r.success); loadAkses(); } }); }
-    function cleanupStaleAkses(btn) { openConfirmModal({ title: 'Bersihkan Akses Expired?', message: 'Semua akses deploy yang sudah melewati tanggal expired akan dihapus.', confirmText: 'Ya, Bersihkan', onConfirm: () => withBtnLoading(btn, 'Membersihkan...', async () => { const r = await postForm('/api/akses/cleanup_stale', {}); toast(r.message, r.success); loadAkses(); }) }); }
+    function removeAkses(uid) { openConfirmModal({ title: 'Hapus Akses Deploy?', message: `Slot akses deploy milik User ID ${uid} akan dihapus.`, confirmText: 'Ya, Hapus', onConfirm: async () => { const r = await postForm('/api/akses/remove', { user_id: uid }); await loadAkses(); toastAfterModal(r.message, r.success); } }); }
+    function cleanupStaleAkses(btn) { openConfirmModal({ title: 'Bersihkan Akses Expired?', message: 'Semua akses deploy yang sudah melewati tanggal expired akan dihapus.', confirmText: 'Ya, Bersihkan', onConfirm: async () => { const r = await postForm('/api/akses/cleanup_stale', {}); await loadAkses(); toastAfterModal(r.message, r.success); } }); }
 
     async function loadSalesAll() {
         const [ov, prices, sellers, stls, adjs, txs] = await Promise.all([
@@ -1304,7 +1321,14 @@
         }
         loadMonthly();
     }
-    function savePrices(btn) { return withBtnLoading(btn, 'Menyimpan...', async () => { const r = await postForm('/api/sales/prices', { fsub: document.getElementById('priceFsub').value, fsubpro: document.getElementById('priceFsubPro').value }); toast(r.message, r.success); loadSalesAll(); }); }
+    async function savePrices(btn) {
+        let r = null;
+        await withBtnLoading(btn, 'Menyimpan...', async () => {
+            r = await postForm('/api/sales/prices', { fsub: document.getElementById('priceFsub').value, fsubpro: document.getElementById('priceFsubPro').value });
+            await loadSalesAll();
+        });
+        if (r) toast(r.message, r.success);
+    }
     async function paySeller(sellerId, due) { const amt = prompt(`Nominal setor untuk ${sellerId} (tagihan ${fmtRp(due)}):`, due); if (!amt) return; const r = await postForm('/api/sales/sellers/pay', { seller_id: sellerId, amount: parseInt(amt, 10) }); toast(r.message, r.success); loadSalesAll(); }
     async function actSettlement(id, action) { const r = await postForm('/api/sales/settlements/action', { settlement_id: id, action }); toast(r.message, r.success); loadSalesAll(); }
     async function actAdjustment(id, action) { const r = await postForm('/api/sales/adjustments/action', { adjustment_id: id, action }); toast(r.message, r.success); loadSalesAll(); }
