@@ -554,6 +554,9 @@ async fn handle_main_message(mgr: &BotManager, msg: &Value) {
             let _ = mgr.db().add_expired(bid, exp).await;
             let _ = mgr.db().add_backup_bot(uname, bid).await;
             let _ = mgr.db().add_plan(bid, plan).await;
+            if !fsub_db::is_pro_plan(plan) {
+                let _ = mgr.db().enforce_basic_plan_downgrade(bid).await;
+            }
 
             let rec = ChildBotRecord {
                 bot_id: bid,

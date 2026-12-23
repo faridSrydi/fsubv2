@@ -767,7 +767,18 @@ async fn handle_child_start(
     username: Option<&str>,
     payload: Option<&str>,
 ) {
-    let _ = mgr.db().add_user(me.id, user_id).await;
+    let is_new = mgr.db().add_user(me.id, user_id).await.unwrap_or(false);
+    {
+        let db = mgr.db().clone();
+        let bid = me.id;
+        let fname = first_name.to_string();
+        let uname = username.unwrap_or("").to_string();
+        tokio::spawn(async move {
+            let _ = db
+                .record_bot_start_event(bid, user_id, &fname, &uname, is_new)
+                .await;
+        });
+    }
     let chdb_opt = mgr.db().get_chdb(me.id).await.ok().flatten();
 
     // Check Force-Sub + Fake Button gate
@@ -1351,6 +1362,13 @@ async fn handle_child_callback(mgr: &BotManager, me: &BotMe, api: &TgBotApi, cb:
         match api.create_one_time_invite_link(cid).await {
             Ok(inv) => {
                 api.answer_callback(cb_id, "✅ Disetujui!", false).await;
+                let harga = mgr.db().get_harga_vvip(cid).await.ok().flatten().unwrap_or(0);
+                let ch_title = fetch_chat_title_or_name(api, cid).await;
+                let (bname, buname) = fetch_user_name_and_username(api, buyer_id).await;
+                let _ = mgr
+                    .db()
+                    .record_vvip_sale(me.id, buyer_id, &bname, &buname, cid, &ch_title, harga, "Approved")
+                    .await;
                 let _ = api
                     .send_html(
                         buyer_id,
@@ -1397,6 +1415,22 @@ async fn handle_child_callback(mgr: &BotManager, me: &BotMe, api: &TgBotApi, cb:
         let base_info = extract_vvip_proof_base(cb, api, buyer_id, cid_opt).await;
 
         api.answer_callback(cb_id, "❌ Pembayaran ditolak", false).await;
+        let cid_val = cid_opt.unwrap_or(0);
+        let harga = if cid_val != 0 {
+            mgr.db().get_harga_vvip(cid_val).await.ok().flatten().unwrap_or(0)
+        } else {
+            0
+        };
+        let ch_title = if cid_val != 0 {
+            fetch_chat_title_or_name(api, cid_val).await
+        } else {
+            "-".to_string()
+        };
+        let (bname, buname) = fetch_user_name_and_username(api, buyer_id).await;
+        let _ = mgr
+            .db()
+            .record_vvip_sale(me.id, buyer_id, &bname, &buname, cid_val, &ch_title, harga, "Rejected")
+            .await;
         let _ = api
             .send_html(
                 buyer_id,
@@ -2604,6 +2638,24 @@ async fn extract_vvip_proof_base(
             escape_html(&buyer_name)
         )
     }
+}
+
+async fn fetch_user_name_and_username(api: &TgBotApi, id: i64) -> (String, String) {
+    if let Ok(chat) = api.get_chat(json!(id)).await {
+        let fname = chat
+            .get("first_name")
+            .and_then(|v| v.as_str())
+            .filter(|s| !s.is_empty())
+            .unwrap_or("Buyer")
+            .to_string();
+        let uname = chat
+            .get("username")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string();
+        return (fname, uname);
+    }
+    (format!("User {id}"), String::new())
 }
 
 async fn fetch_chat_title_or_name(api: &TgBotApi, id: i64) -> String {

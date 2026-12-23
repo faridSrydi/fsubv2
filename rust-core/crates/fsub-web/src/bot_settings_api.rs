@@ -254,10 +254,42 @@ pub async fn api_bot_settings_state(
         ta.cmp(&tb)
     });
 
+    let bot_owner = st.db.get_owner(bid).await.ok().flatten();
+    let seller_opt = st.db.get_seller_for_bot_or_owner(bid, bot_owner).await;
+    let (upgrade_url, upgrade_seller_name) = match seller_opt {
+        Some(sel) if !sel.username.trim().is_empty() => (
+            format!("https://t.me/{}", sel.username.trim().trim_start_matches('@')),
+            if sel.name.is_empty() {
+                format!("@{}", sel.username)
+            } else {
+                sel.name
+            },
+        ),
+        Some(sel) if sel.telegram_user_id > 0 => (
+            format!("tg://user?id={}", sel.telegram_user_id),
+            if sel.name.is_empty() {
+                "Seller".to_string()
+            } else {
+                sel.name
+            },
+        ),
+        _ => (
+            format!("https://t.me/{}", st.config.support_username),
+            format!("@{}", st.config.support_username),
+        ),
+    };
+    let vvip_stats = st
+        .db
+        .get_vvip_sales_stats(bid)
+        .await
+        .unwrap_or_else(|_| json!({}));
+
     Json(json!({
         "success": true,
         "brand": st.config.brand_name,
         "support_username": st.config.support_username,
+        "upgrade_url": upgrade_url,
+        "upgrade_seller_name": upgrade_seller_name,
         "actor": {
             "id": ctx.user.id,
             "name": ctx.user.full_name(),
@@ -288,6 +320,7 @@ pub async fn api_bot_settings_state(
             "vvip_payment_text": vvip_payment_text,
             "vvip_qris_image": vvip_qris_image,
             "vvip_channels": vvip_channels,
+            "vvip_stats": vvip_stats,
             "post_text": post_text,
             "post_has_media": post_media.is_some(),
             "post_media_type": post_media.as_ref().map(|m| m.media_type.as_str()).unwrap_or(""),
@@ -305,6 +338,7 @@ pub struct BotSettingsUpdateReq {
     pub action: String,
     pub enabled: Option<bool>,
     pub channel_id: Option<i64>,
+    pub channel_ids: Option<Vec<i64>>,
     pub user_id: Option<i64>,
     pub harga: Option<i64>,
     pub text: Option<String>,
@@ -374,37 +408,75 @@ pub async fn api_bot_settings_update(
         }
 
         "add_fsub" => {
-            let Some(cid) = req.channel_id else {
-                return err_msg("ID Channel Force-Sub tidak valid.");
-            };
-            if cid >= 0 {
+            let mut ids: Vec<i64> = Vec::new();
+            if let Some(list) = req.channel_ids.as_ref() {
+                for &cid in list {
+                    if cid < 0 && !ids.contains(&cid) {
+                        ids.push(cid);
+                    }
+                }
+            }
+            if let Some(cid) = req.channel_id {
+                if cid < 0 && !ids.contains(&cid) {
+                    ids.push(cid);
+                }
+            }
+            if ids.is_empty() {
                 return err_msg("ID Channel/Grup harus diawali tanda minus (contoh: -1001234567890).");
             }
             let cur = st.db.get_chfsub(bid).await.unwrap_or_default();
             let max_sub = if ctx.is_pro { 100 } else { 2 };
-            if !cur.contains(&cid) && cur.len() >= max_sub {
-                return pro_locked_err();
+            let to_add: Vec<i64> = ids.into_iter().filter(|c| !cur.contains(c)).collect();
+            if to_add.is_empty() {
+                return ok_msg("Channel tersebut sudah ada di daftar Force-Sub.".to_string());
             }
-            if let Some(api) = st.bot.get_child_api(bid) {
-                match api.get_chat(json!(cid)).await {
-                    Ok(chat) => {
-                        let t = chat.get("title").and_then(|v| v.as_str()).unwrap_or("");
-                        let u = chat.get("username").and_then(|v| v.as_str()).unwrap_or("");
-                        let ct = chat.get("type").and_then(|v| v.as_str()).unwrap_or("channel");
-                        let _ = st.db.upsert_admin_chat(bid, cid, t, u, ct).await;
-                    }
-                    Err(e) => {
-                        return err_msg(&format!(
-                            "Bot tidak dapat mengakses channel {cid} ({e}). Jadikan bot sebagai Admin di channel tersebut dulu!"
-                        ));
+            if cur.len() + to_add.len() > max_sub {
+                if !ctx.is_pro {
+                    return pro_locked_err();
+                }
+                return err_msg("Maksimal 100 channel Force-Sub.");
+            }
+            let child_api = st.bot.get_child_api(bid);
+            let mut added = 0usize;
+            let mut failed: Vec<String> = Vec::new();
+            for cid in to_add {
+                if let Some(api) = &child_api {
+                    match api.get_chat(json!(cid)).await {
+                        Ok(chat) => {
+                            let t = chat.get("title").and_then(|v| v.as_str()).unwrap_or("");
+                            let u = chat.get("username").and_then(|v| v.as_str()).unwrap_or("");
+                            let ct = chat.get("type").and_then(|v| v.as_str()).unwrap_or("channel");
+                            let _ = st.db.upsert_admin_chat(bid, cid, t, u, ct).await;
+                        }
+                        Err(e) => {
+                            failed.push(format!("{cid} ({e})"));
+                            continue;
+                        }
                     }
                 }
-                let _ = st.db.add_chfsub(bid, cid).await;
-                let _ = st.bot.reback_fsub(&api, bid).await;
-            } else {
-                let _ = st.db.add_chfsub(bid, cid).await;
+                if st.db.add_chfsub(bid, cid).await.is_ok() {
+                    added += 1;
+                }
             }
-            ok_msg(format!("Channel Force-Sub {cid} berhasil ditambahkan!"))
+            if added > 0 {
+                if let Some(api) = &child_api {
+                    let _ = st.bot.reback_fsub(api, bid).await;
+                }
+            }
+            if added == 0 && !failed.is_empty() {
+                return err_msg(&format!(
+                    "Bot tidak dapat mengakses channel: {}. Jadikan bot sebagai Admin dulu!",
+                    failed.join(", ")
+                ));
+            }
+            if failed.is_empty() {
+                ok_msg(format!("{added} channel Force-Sub berhasil ditambahkan!"))
+            } else {
+                ok_msg(format!(
+                    "{added} channel ditambahkan, {} gagal (bot belum admin).",
+                    failed.len()
+                ))
+            }
         }
 
         "del_fsub" => {
@@ -435,8 +507,48 @@ pub async fn api_bot_settings_update(
                 )
                     .into_response();
             }
-            let Some(uid) = req.user_id.filter(|&u| u > 0) else {
-                return err_msg("User ID admin harus angka positif.");
+            let mut resolved_uid = req.user_id.filter(|&u| u > 0);
+            if resolved_uid.is_none() {
+                if let Some(raw) = req.text.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+                    if let Ok(num) = raw.parse::<i64>() {
+                        if num > 0 {
+                            resolved_uid = Some(num);
+                        }
+                    } else {
+                        let clean = raw
+                            .trim_start_matches("https://")
+                            .trim_start_matches("http://")
+                            .trim_start_matches("t.me/")
+                            .trim_start_matches("telegram.me/")
+                            .trim_start_matches('@')
+                            .split('/')
+                            .next()
+                            .unwrap_or("");
+                        if !clean.is_empty() {
+                            if let Some(uid) = st.db.find_user_id_by_username(bid, clean).await {
+                                resolved_uid = Some(uid);
+                            } else if let Some(api) = st.bot.get_child_api(bid) {
+                                if let Ok(chat) = api.get_chat(json!(format!("@{clean}"))).await {
+                                    resolved_uid =
+                                        chat.get("id").and_then(|v| v.as_i64()).filter(|&u| u > 0);
+                                }
+                            }
+                            if resolved_uid.is_none() {
+                                if let Ok(chat) =
+                                    st.bot.main_api().get_chat(json!(format!("@{clean}"))).await
+                                {
+                                    resolved_uid =
+                                        chat.get("id").and_then(|v| v.as_i64()).filter(|&u| u > 0);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            let Some(uid) = resolved_uid else {
+                return err_msg(
+                    "Akun tidak ditemukan. Pastikan user tersebut sudah pernah /start bot ini, atau masukkan User ID angka.",
+                );
             };
             let cur = st.db.get_admins(bid).await.unwrap_or_default();
             if cur.len() >= 6 && !cur.contains(&uid) {
@@ -855,4 +967,40 @@ pub async fn api_bot_settings_broadcast_status(
         )
             .into_response()
     }
+}
+
+// ==================== PER-BOT START & VVIP SALES STATS ====================
+
+#[derive(Deserialize)]
+pub struct BotStatsReq {
+    pub init_data: String,
+    pub bot_id: i64,
+    pub period: Option<String>,
+}
+
+pub async fn api_bot_settings_stats(
+    State(st): State<WebState>,
+    Json(req): Json<BotStatsReq>,
+) -> Response {
+    let ctx = match verify_bot_settings_auth(&st, &req.init_data, req.bot_id).await {
+        Ok(c) => c,
+        Err(e) => return e.into_response(),
+    };
+    let period = req.period.as_deref().unwrap_or("today");
+    let start_stats = st
+        .db
+        .get_bot_start_stats(ctx.bot_id, period)
+        .await
+        .unwrap_or_else(|_| json!({}));
+    let vvip_stats = st
+        .db
+        .get_vvip_sales_stats(ctx.bot_id)
+        .await
+        .unwrap_or_else(|_| json!({}));
+    Json(json!({
+        "success": true,
+        "start_stats": start_stats,
+        "vvip_stats": vvip_stats
+    }))
+    .into_response()
 }

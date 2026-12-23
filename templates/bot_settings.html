@@ -8,6 +8,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" defer onload="window.__onBotChartReady && window.__onBotChartReady()" onerror="var s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.3/chart.umd.min.js';s.onload=function(){window.__onBotChartReady&&window.__onBotChartReady()};document.head.appendChild(s);"></script>
     <style>
         :root {
             --primary: #2563eb;
@@ -93,6 +94,48 @@
             background: rgba(255,255,255,0.2); color: #fff;
         }
         .hero-pill.pro { background: linear-gradient(90deg, #f59e0b, #ea580c); }
+        .copy-tap {
+            cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+            border-radius: 8px; transition: background 0.15s, opacity 0.15s;
+        }
+        .copy-tap:hover { opacity: 0.92; }
+        .copy-tap:active { transform: scale(0.97); }
+        .copy-chip {
+            background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.25);
+            padding: 2px 8px; border-radius: 7px; font-size: 11.5px; font-family: ui-monospace, monospace;
+        }
+        .tab-btn {
+            border-radius: 10px; font-weight: 600; font-size: 13px;
+            border: 1.5px solid #bfdbfe; background: #eff6ff; color: #2563eb;
+            flex: 1; padding: 8px 10px; transition: all 0.18s;
+        }
+        html.dark .tab-btn { background: #111827; border-color: #1e293b; color: #93c5fd; }
+        .tab-btn.active { background: linear-gradient(135deg, #2563eb, #0284c7); color: #fff; border-color: transparent; }
+        .period-btn {
+            border-radius: 999px; font-size: 11.5px; font-weight: 600; padding: 5px 11px;
+            border: 1px solid var(--border); background: var(--surface); color: var(--muted); cursor: pointer;
+            transition: all 0.15s;
+        }
+        .period-btn.active { background: linear-gradient(135deg, #2563eb, #0284c7); color: #fff; border-color: transparent; }
+        .mini-kpi {
+            background: var(--surface); border: 1px solid var(--border);
+            border-radius: 12px; padding: 10px 11px; height: 100%;
+        }
+        .multi-drop-btn {
+            width: 100%; text-align: left; display: flex; align-items: center; justify-content: space-between;
+            border-radius: 10px; border: 1.5px solid var(--input-bd); background: var(--input-bg);
+            color: var(--dark); padding: 8px 12px; font-size: 12.5px; font-weight: 600; cursor: pointer;
+        }
+        .multi-drop-menu {
+            margin-top: 6px; background: var(--surface); border: 1px solid var(--border);
+            border-radius: 12px; padding: 8px; max-height: 220px; overflow-y: auto;
+        }
+        .multi-opt {
+            display: flex; align-items: center; gap: 9px; padding: 7px 8px;
+            border-radius: 9px; cursor: pointer; font-size: 12px; transition: background 0.14s;
+        }
+        .multi-opt:hover { background: var(--primary-soft); }
+        .multi-opt input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--primary); flex-shrink: 0; }
 
         .panel {
             background: var(--card);
@@ -264,8 +307,8 @@
 
         .toast-fixed {
             position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 2000;
-            max-width: 92vw; border-radius: 12px; padding: 10px 16px; font-size: 12.5px; font-weight: 600;
-            box-shadow: 0 12px 30px rgba(0,0,0,0.22);
+            max-width: 90vw; border-radius: 10px; padding: 7px 13px; font-size: 11.5px; font-weight: 600;
+            line-height: 1.35; box-shadow: 0 10px 26px rgba(0,0,0,0.22);
         }
         @media (max-width: 767.98px) {
             body { font-size: 12.5px; }
@@ -280,8 +323,16 @@
         <div class="d-flex justify-content-between align-items-start gap-2">
             <div style="min-width:0;">
                 <div class="small opacity-75" id="brandLabel">Fsub v2 • Bot Settings</div>
-                <h5 class="mb-0 text-truncate" id="botTitle">Memuat bot...</h5>
-                <div class="small opacity-75" id="botSub">Memverifikasi sesi Telegram...</div>
+                <h5 class="mb-0 text-truncate copy-tap" id="botTitleWrap" onclick="copyBotUsername()" title="Tap untuk salin username">
+                    <span id="botTitle">Memuat bot...</span>
+                    <i class="bi bi-copy opacity-75" style="font-size:13px;"></i>
+                </h5>
+                <div class="d-flex align-items-center flex-wrap gap-2 mt-1">
+                    <span id="botIdCopy" class="copy-tap copy-chip" onclick="copyBotId()" title="Tap untuk salin Bot ID">
+                        ID: <span id="botIdText">-</span> <i class="bi bi-copy" style="font-size:10.5px;"></i>
+                    </span>
+                    <span class="small opacity-75" id="botSub">Memverifikasi sesi...</span>
+                </div>
             </div>
             <div class="d-flex gap-2 flex-shrink-0">
                 <button id="themeBtn" class="hero-btn" onclick="toggleTheme()" title="Ganti Tema"></button>
@@ -308,14 +359,24 @@
 
     <!-- MAIN APP -->
     <div id="appArea" class="d-none">
-        <!-- HOME MENU (SATU GRID TANPA PEMISAH PRO & TANPA LABEL SEMUA PAKET) -->
+        <!-- HOME VIEW (TAB SETTING + TAB STATISTIK) -->
         <div id="view-home">
-            <div id="upgradeBanner" class="lock-banner d-none">
-                <span><i class="bi bi-lock-fill me-1"></i> Paket <b>Fsub Biasa</b> — fitur PRO terkunci.</span>
-                <a id="upgradeLinkTop" href="https://t.me/" target="_blank" class="btn btn-warning btn-sm fw-bold rounded-3 text-dark flex-shrink-0">Upgrade Pro</a>
+            <div class="d-flex gap-2 mb-3">
+                <button id="homeTabSetting" class="tab-btn active" onclick="switchHomeTab('setting')">
+                    <i class="bi bi-sliders me-1"></i> Setting
+                </button>
+                <button id="homeTabStats" class="tab-btn" onclick="switchHomeTab('stats')">
+                    <i class="bi bi-bar-chart-fill me-1"></i> Statistik
+                </button>
             </div>
 
-            <div class="section-label">Menu Pengaturan</div>
+            <div id="home-pane-setting">
+                <div id="upgradeBanner" class="lock-banner d-none">
+                    <span><i class="bi bi-lock-fill me-1"></i> Paket <b>Fsub Biasa</b> — fitur PRO terkunci.</span>
+                    <a id="upgradeLinkTop" href="https://t.me/" target="_blank" class="btn btn-warning btn-sm fw-bold rounded-3 text-dark flex-shrink-0">Upgrade Pro</a>
+                </div>
+
+                <div class="section-label">Menu Pengaturan</div>
             <div class="row g-2">
                 <div class="col-6">
                     <button class="menu-tile" onclick="openPage('fsub')">
@@ -450,14 +511,46 @@
                 <div class="col-12">
                     <button class="menu-tile wide" onclick="openPage('info')">
                         <div class="d-flex align-items-center gap-3">
-                            <div class="tile-icon bg-green-soft"><i class="bi bi-bar-chart-fill"></i></div>
+                            <div class="tile-icon bg-green-soft"><i class="bi bi-info-circle-fill"></i></div>
                             <div>
-                                <div class="jakarta fw-bold" style="font-size:13px;">Statistik &amp; Status Bot</div>
+                                <div class="jakarta fw-bold" style="font-size:13px;">Status &amp; Detail Bot</div>
                                 <div class="text-muted" style="font-size:11px;">Lihat detail paket, expired, total user &amp; status fitur</div>
                             </div>
                         </div>
                         <span class="pill pill-ok">Info</span>
                     </button>
+                </div>
+            </div>
+            </div>
+
+            <!-- HOME TAB 2: STATISTIK PENGGUNA /START -->
+            <div id="home-pane-stats" class="d-none">
+                <div class="panel">
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                        <div>
+                            <h6 class="mb-0" style="font-size:13.5px;"><i class="bi bi-graph-up-arrow text-primary me-1"></i> Statistik Pengguna /start</h6>
+                            <div class="text-muted" style="font-size:11px;" id="statsPeriodLabel">Hari Ini</div>
+                        </div>
+                        <button class="btn btn-outline-blue btn-sm py-1 px-2" onclick="loadBotStats(curStatsPeriod, this)"><i class="bi bi-arrow-clockwise"></i></button>
+                    </div>
+                    <div class="d-flex flex-wrap gap-1 mb-3">
+                        <button class="period-btn active" data-period="today" onclick="loadBotStats('today')">Hari Ini</button>
+                        <button class="period-btn" data-period="7d" onclick="loadBotStats('7d')">7 Hari</button>
+                        <button class="period-btn" data-period="month" onclick="loadBotStats('month')">Bulan Ini</button>
+                        <button class="period-btn" data-period="year" onclick="loadBotStats('year')">Tahun Ini</button>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-6"><div class="mini-kpi"><div class="text-muted" style="font-size:11px;">Total /start</div><div class="fs-5 fw-bold text-primary jakarta" id="stTotalStarts">0</div></div></div>
+                        <div class="col-6"><div class="mini-kpi"><div class="text-muted" style="font-size:11px;">User Unik</div><div class="fs-5 fw-bold text-info jakarta" id="stUniqueUsers">0</div></div></div>
+                        <div class="col-6"><div class="mini-kpi"><div class="text-muted" style="font-size:11px;">User Baru</div><div class="fs-5 fw-bold text-success jakarta" id="stNewUsers">0</div></div></div>
+                        <div class="col-6"><div class="mini-kpi"><div class="text-muted" style="font-size:11px;">Total Semua User</div><div class="fs-5 fw-bold text-dark jakarta" id="stAllUsers">0</div></div></div>
+                    </div>
+                    <div style="height:210px; position:relative;"><canvas id="botStartChart"></canvas></div>
+                </div>
+
+                <div class="panel">
+                    <h6 class="mb-2" style="font-size:13px;"><i class="bi bi-clock-history text-primary me-1"></i> Aktivitas /start Terbaru</h6>
+                    <div id="statsRecentList"><div class="text-muted small text-center py-3">Memuat data...</div></div>
                 </div>
             </div>
         </div>
@@ -486,8 +579,21 @@
                 <input id="inFsub" class="form-control font-monospace" type="text" placeholder="-1001234567890">
                 <button id="btnAddFsub" class="btn btn-blue btn-sm px-3 text-nowrap" onclick="addFsub(this)"><i class="bi bi-plus-lg me-1"></i> Tambah</button>
             </div>
-            <label class="form-label small fw-semibold text-muted mt-3 mb-1"><i class="bi bi-stars text-primary me-1"></i> Rekomendasi Channel / Grup (Bot Sudah Admin)</label>
-            <select id="selFsubRec" class="form-select form-select-sm" onchange="pickRec('selFsubRec','inFsub')"></select>
+            <label class="form-label small fw-semibold text-muted mt-3 mb-1"><i class="bi bi-stars text-primary me-1"></i> Rekomendasi Channel / Grup (Pilih Banyak Sekaligus)</label>
+            <button type="button" id="fsubMultiToggle" class="multi-drop-btn" onclick="toggleFsubDropdown()">
+                <span id="fsubMultiLabel">Pilih channel / grup rekomendasi (0 dipilih)</span>
+                <i class="bi bi-chevron-down"></i>
+            </button>
+            <div id="fsubMultiMenu" class="multi-drop-menu d-none">
+                <div class="d-flex justify-content-between align-items-center pb-2 mb-1" style="border-bottom:1px solid var(--border);">
+                    <span class="small text-muted fw-semibold">Centang channel yang ingin ditambahkan</span>
+                    <button type="button" class="btn btn-outline-blue btn-sm py-0 px-2" style="font-size:11px;" onclick="selectAllFsubRec()">Pilih Semua</button>
+                </div>
+                <div id="fsubMultiList"></div>
+            </div>
+            <button id="btnAddFsubMulti" class="btn btn-blue btn-sm w-100 py-2 mt-2 d-none" onclick="addSelectedFsub(this)">
+                <i class="bi bi-plus-circle-fill me-1"></i> <span id="btnAddFsubMultiTxt">Tambah Channel Terpilih</span>
+            </button>
         </div>
 
         <!-- SUBPAGE: CHANNEL DB -->
@@ -516,9 +622,9 @@
             <div id="adminList"></div>
             <div id="adminOwnerOnly" class="text-muted small mt-2 d-none">Hanya Owner bot yang dapat menambah atau menghapus Admin.</div>
             <div id="adminAddBox" class="mt-2">
-                <label class="form-label small fw-semibold text-muted mb-1">Tambah Admin (Telegram User ID)</label>
+                <label class="form-label small fw-semibold text-muted mb-1">Tambah Admin (User ID atau @username)</label>
                 <div class="d-flex gap-2">
-                    <input id="inAdmin" class="form-control font-monospace" type="number" placeholder="123456789">
+                    <input id="inAdmin" class="form-control font-monospace" type="text" placeholder="123456789 atau @username">
                     <button class="btn btn-blue btn-sm px-3 text-nowrap" onclick="addAdmin(this)"><i class="bi bi-person-plus-fill me-1"></i> Tambah</button>
                 </div>
             </div>
@@ -596,7 +702,7 @@
                 Menu ini terkunci karena bot Anda menggunakan paket <b>Fsub Biasa</b>. Upgrade ke <b>Fsub Pro</b> untuk membuka List Mode, Custom Button Text, Mode VVIP, Konten Editor, dan Force-Sub Unlimited.
             </div>
             <a id="upgradeLinkLock" href="https://t.me/" target="_blank" class="btn btn-blue btn-sm px-4 py-2">
-                <i class="bi bi-star-fill me-1"></i> Hubungi Admin untuk Upgrade Pro
+                <i class="bi bi-star-fill me-1"></i> <span id="upgradeSellerBtnTxt">Hubungi Seller untuk Upgrade Pro</span>
             </a>
         </div>
 
@@ -673,6 +779,21 @@
             <label class="form-label small fw-semibold text-muted mt-2 mb-1"><i class="bi bi-stars text-primary me-1"></i> Rekomendasi Channel / Grup (Bot Sudah Admin)</label>
             <select id="selVvipRec" class="form-select form-select-sm" onchange="pickRec('selVvipRec','inVvipChId')"></select>
             <button class="btn btn-blue btn-sm w-100 py-2 mt-2" onclick="addVvipChannel(this)"><i class="bi bi-plus-lg me-1"></i> Tambah Channel VVIP</button>
+
+            <hr class="my-3" style="border-color:var(--border); opacity:1;">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="fw-bold small"><i class="bi bi-bar-chart-fill text-primary me-1"></i> Statistik Penjualan VVIP</span>
+                <span id="vvipSalesBadge" class="pill pill-ok">0 terjual</span>
+            </div>
+            <div class="row g-2 mb-2">
+                <div class="col-6"><div class="mini-kpi"><div class="text-muted" style="font-size:10.5px;">Omset Hari Ini</div><div class="fw-bold text-success jakarta" style="font-size:14px;" id="vvipTodayRev">Rp0</div><div class="text-muted" style="font-size:10.5px;" id="vvipTodayCnt">0 trx</div></div></div>
+                <div class="col-6"><div class="mini-kpi"><div class="text-muted" style="font-size:10.5px;">Omset Bulan Ini</div><div class="fw-bold text-primary jakarta" style="font-size:14px;" id="vvipMonthRev">Rp0</div><div class="text-muted" style="font-size:10.5px;" id="vvipMonthCnt">0 trx</div></div></div>
+                <div class="col-6"><div class="mini-kpi"><div class="text-muted" style="font-size:10.5px;">Total Omset VVIP</div><div class="fw-bold text-dark jakarta" style="font-size:14px;" id="vvipTotalRev">Rp0</div></div></div>
+                <div class="col-6"><div class="mini-kpi"><div class="text-muted" style="font-size:10.5px;">Disetujui / Ditolak</div><div class="fw-bold jakarta" style="font-size:14px;"><span class="text-success" id="vvipOkCnt">0</span> <span class="text-muted">/</span> <span class="text-danger" id="vvipRejCnt">0</span></div></div></div>
+            </div>
+            <div id="vvipByChannelBox" class="mb-2"></div>
+            <div class="text-muted fw-semibold mb-1" style="font-size:11.5px;">Transaksi VVIP Terbaru</div>
+            <div id="vvipRecentBox"><div class="text-muted small">Belum ada transaksi VVIP.</div></div>
         </div>
 
         <!-- SUBPAGE: KONTEN EDITOR -->
@@ -756,15 +877,54 @@
     const botId = parseInt(params.get('bot_id') || '0', 10);
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
     const fmtRp = (n) => 'Rp' + Number(n || 0).toLocaleString('id-ID');
-    let curState = null, curPage = 'home', bcTimer = null;
+    let curState = null, curPage = 'home', curHomeTab = 'setting', curStatsPeriod = 'today', bcTimer = null;
+    let botStartChartInst = null, lastBotStats = null;
+    let fsubRecList = [], selectedFsubIds = new Set();
 
     const PAGE_TITLES = {
         fsub: 'Channel Force-Sub', chdb: 'Channel Database', admin: 'Admin Bot',
-        protect: 'Protect Konten', starttext: 'Start Text', broadcast: 'Broadcast User', info: 'Statistik & Status',
+        protect: 'Protect Konten', starttext: 'Start Text', broadcast: 'Broadcast User', info: 'Status & Detail Bot',
         listmode: 'List Mode (PRO)', btntext: 'Button Text (PRO)', vvip: 'Mode VVIP (PRO)', post: 'Konten Editor (PRO)'
     };
     const PRO_PAGES = new Set(['listmode', 'btntext', 'vvip', 'post']);
     const ALL_SUBPAGES = ['fsub', 'chdb', 'admin', 'protect', 'starttext', 'broadcast', 'info', 'listmode', 'btntext', 'vvip', 'post', 'pro-locked'];
+
+    function copyText(text, label) {
+        if (!text) return;
+        const done = () => showToast(label || 'Disalin ke clipboard!', true);
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+        } else {
+            fallbackCopy(text, done);
+        }
+    }
+    function fallbackCopy(text, cb) {
+        try {
+            const ta = document.createElement('textarea');
+            ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+            document.body.appendChild(ta); ta.focus(); ta.select();
+            document.execCommand('copy'); document.body.removeChild(ta); cb();
+        } catch (_) { showToast('Gagal menyalin.', false); }
+    }
+    function copyBotUsername() {
+        if (!curState || !curState.bot) return;
+        const u = curState.bot.username ? ('@' + curState.bot.username) : String(curState.bot.bot_id);
+        copyText(u, `Username ${u} disalin`);
+    }
+    function copyBotId() {
+        if (!curState || !curState.bot) return;
+        const idStr = String(curState.bot.bot_id);
+        copyText(idStr, `Bot ID ${idStr} disalin`);
+    }
+
+    function switchHomeTab(tab) {
+        curHomeTab = tab;
+        document.getElementById('homeTabSetting').classList.toggle('active', tab === 'setting');
+        document.getElementById('homeTabStats').classList.toggle('active', tab === 'stats');
+        document.getElementById('home-pane-setting').classList.toggle('d-none', tab !== 'setting');
+        document.getElementById('home-pane-stats').classList.toggle('d-none', tab !== 'stats');
+        if (tab === 'stats') loadBotStats(curStatsPeriod);
+    }
 
     function applyTheme(mode) {
         const dark = mode === 'dark';
@@ -778,6 +938,7 @@
             } catch (_) {}
         }
         localStorage.setItem('fsub_theme', dark ? 'dark' : 'light');
+        if (lastBotStats && curHomeTab === 'stats') renderBotStartChart(lastBotStats);
     }
     function toggleTheme() { applyTheme(document.documentElement.classList.contains('dark') ? 'light' : 'dark'); }
     applyTheme(localStorage.getItem('fsub_theme') || 'light');
@@ -922,7 +1083,8 @@
 
         document.getElementById('brandLabel').textContent = (data.brand || 'Fsub v2') + ' • Bot Settings';
         document.getElementById('botTitle').textContent = '@' + (b.username || b.bot_id);
-        document.getElementById('botSub').textContent = `ID: ${b.bot_id} • ${data.actor.name} (${isOwner ? 'Owner' : 'Admin'})`;
+        document.getElementById('botIdText').textContent = String(b.bot_id);
+        document.getElementById('botSub').textContent = `${data.actor.name} (${isOwner ? 'Owner' : 'Admin'})`;
 
         const pb = document.getElementById('planBadge');
         pb.innerHTML = isPro ? '<i class="bi bi-star-fill"></i> FSUB PRO' : 'FSUB BIASA';
@@ -935,10 +1097,12 @@
         document.getElementById('stFsub').textContent = `${fsubs.length} / ${isPro ? '∞' : b.max_fsub}`;
         document.getElementById('stDays').textContent = b.days_left !== null ? (b.days_left <= 0 ? 'Expired' : `${b.days_left} hr`) : '-';
 
-        const supportHref = 'https://t.me/' + encodeURIComponent(data.support_username || '');
+        const upgradeHref = data.upgrade_url || ('https://t.me/' + encodeURIComponent(data.support_username || ''));
+        const sellerName = data.upgrade_seller_name || 'Seller';
         document.getElementById('upgradeBanner').classList.toggle('d-none', isPro);
-        document.getElementById('upgradeLinkTop').href = supportHref;
-        document.getElementById('upgradeLinkLock').href = supportHref;
+        document.getElementById('upgradeLinkTop').href = upgradeHref;
+        document.getElementById('upgradeLinkLock').href = upgradeHref;
+        document.getElementById('upgradeSellerBtnTxt').textContent = `Hubungi ${sellerName} untuk Upgrade Pro`;
 
         document.getElementById('mFsubPill').textContent = `${fsubs.length}/${isPro ? '∞' : b.max_fsub}`;
         document.getElementById('mChdbPill').textContent = b.chdb ? 'Aktif' : 'Belum';
@@ -968,10 +1132,9 @@
         document.getElementById('btnAddFsub').disabled = fsubReached;
 
         const adminChats = b.admin_chats || [];
-        fillRecSelect('selFsubRec', adminChats, fsubs.map(c => c.id));
+        renderFsubMultiRec(adminChats, fsubs.map(c => c.id), fsubReached);
         fillRecSelect('selChdbRec', adminChats, []);
         fillRecSelect('selVvipRec', adminChats, (b.vvip_channels || []).map(c => c.id));
-        if (fsubReached) document.getElementById('selFsubRec').disabled = true;
 
         document.getElementById('chdbBadge').textContent = b.chdb ? 'Terhubung' : 'Belum diset';
         document.getElementById('chdbBadge').className = 'pill ' + (b.chdb ? 'pill-ok' : 'pill-warn');
@@ -1035,6 +1198,8 @@
             </div>
         `).join('') || '<div class="text-muted small mb-2">Belum ada channel VVIP.</div>';
 
+        renderVvipStats(b.vvip_stats || {});
+
         document.getElementById('postMediaInfo').textContent = b.post_has_media
             ? `Media tersimpan (${b.post_media_type || 'photo'}). Ganti media via /edit di chat bot.`
             : 'Belum ada media (upload foto/video via /edit di chat bot).';
@@ -1043,13 +1208,178 @@
         document.getElementById('inPostBtns').value = (b.post_buttons || []).join('\n');
     }
 
+    function renderFsubMultiRec(chats, excludeIds, disabled) {
+        const ex = new Set(excludeIds || []);
+        fsubRecList = (chats || []).filter(c => !ex.has(c.id));
+        selectedFsubIds = new Set([...selectedFsubIds].filter(id => fsubRecList.some(c => c.id === id)));
+        const toggleBtn = document.getElementById('fsubMultiToggle');
+        const listEl = document.getElementById('fsubMultiList');
+        if (!fsubRecList.length || disabled) {
+            toggleBtn.disabled = true;
+            document.getElementById('fsubMultiMenu').classList.add('d-none');
+            document.getElementById('fsubMultiLabel').textContent = disabled
+                ? 'Batas channel Force-Sub tercapai (Upgrade Pro)'
+                : 'Belum ada rekomendasi (jadikan bot Admin di channel/grup dulu)';
+            updateFsubMultiUI();
+            return;
+        }
+        toggleBtn.disabled = false;
+        listEl.innerHTML = fsubRecList.map(c => {
+            const tag = c.chat_type === 'channel' ? 'Channel' : 'Grup';
+            const uname = c.username ? ` (@${esc(c.username)})` : '';
+            const chk = selectedFsubIds.has(c.id) ? 'checked' : '';
+            return `<label class="multi-opt mb-0">
+                <input type="checkbox" value="${c.id}" ${chk} onchange="onToggleFsubRec(${c.id}, this.checked)">
+                <div style="min-width:0;">
+                    <div class="fw-semibold text-truncate">[${tag}] ${esc(c.title)}${uname}</div>
+                    <div class="text-muted font-monospace" style="font-size:10.5px;">${c.id}</div>
+                </div>
+            </label>`;
+        }).join('');
+        updateFsubMultiUI();
+    }
+    function toggleFsubDropdown() {
+        document.getElementById('fsubMultiMenu').classList.toggle('d-none');
+    }
+    function onToggleFsubRec(id, checked) {
+        if (checked) selectedFsubIds.add(id); else selectedFsubIds.delete(id);
+        updateFsubMultiUI();
+    }
+    function selectAllFsubRec() {
+        const allSelected = fsubRecList.length > 0 && selectedFsubIds.size === fsubRecList.length;
+        if (allSelected) selectedFsubIds.clear();
+        else fsubRecList.forEach(c => selectedFsubIds.add(c.id));
+        document.querySelectorAll('#fsubMultiList input[type="checkbox"]').forEach(cb => { cb.checked = selectedFsubIds.has(Number(cb.value)); });
+        updateFsubMultiUI();
+    }
+    function updateFsubMultiUI() {
+        const n = selectedFsubIds.size;
+        const lbl = document.getElementById('fsubMultiLabel');
+        if (fsubRecList.length && !document.getElementById('fsubMultiToggle').disabled) {
+            lbl.textContent = n > 0
+                ? `${n} channel/grup dipilih dari ${fsubRecList.length} rekomendasi`
+                : `Pilih channel / grup rekomendasi (${fsubRecList.length} tersedia)`;
+        }
+        const addBtn = document.getElementById('btnAddFsubMulti');
+        addBtn.classList.toggle('d-none', n === 0);
+        document.getElementById('btnAddFsubMultiTxt').textContent = `Tambah ${n} Channel Terpilih`;
+    }
+    function addSelectedFsub(btn) {
+        const ids = Array.from(selectedFsubIds);
+        if (!ids.length) return showToast('Pilih minimal 1 channel terlebih dahulu.', false);
+        doUpdate({ action: 'add_fsub', channel_ids: ids }, btn, `Menambahkan (${ids.length})...`).then(() => {
+            selectedFsubIds.clear();
+            document.getElementById('fsubMultiMenu').classList.add('d-none');
+        });
+    }
+
+    function renderVvipStats(vs) {
+        document.getElementById('vvipSalesBadge').textContent = `${vs.total_sales || 0} terjual`;
+        document.getElementById('vvipTodayRev').textContent = fmtRp(vs.today_revenue || 0);
+        document.getElementById('vvipTodayCnt').textContent = `${vs.today_sales || 0} transaksi`;
+        document.getElementById('vvipMonthRev').textContent = fmtRp(vs.month_revenue || 0);
+        document.getElementById('vvipMonthCnt').textContent = `${vs.month_sales || 0} transaksi`;
+        document.getElementById('vvipTotalRev').textContent = fmtRp(vs.total_revenue || 0);
+        document.getElementById('vvipOkCnt').textContent = String(vs.total_sales || 0);
+        document.getElementById('vvipRejCnt').textContent = String(vs.rejected_count || 0);
+
+        const byCh = vs.by_channel || [];
+        document.getElementById('vvipByChannelBox').innerHTML = byCh.length ? (
+            '<div class="text-muted fw-semibold mb-1" style="font-size:11.5px;">Performa per Channel VVIP</div>' +
+            byCh.map(c => `<div class="item-row mb-1">
+                <div class="fw-semibold text-truncate">${esc(c.title)}</div>
+                <div class="text-end text-nowrap"><span class="fw-bold text-primary">${fmtRp(c.revenue)}</span> <span class="text-muted" style="font-size:11px;">(${c.count}x)</span></div>
+            </div>`).join('')
+        ) : '';
+
+        const rec = vs.recent || [];
+        document.getElementById('vvipRecentBox').innerHTML = rec.map(r => `
+            <div class="item-row mb-1">
+                <div style="min-width:0;">
+                    <div class="fw-semibold text-truncate">${esc(r.buyer_name)} ${r.buyer_username ? `<span class="text-muted">@${esc(r.buyer_username)}</span>` : ''}</div>
+                    <div class="text-muted" style="font-size:11px;">${esc(r.channel_title)} • ${esc(r.time_wib)}</div>
+                </div>
+                <div class="text-end text-nowrap">
+                    <div class="fw-bold ${r.status === 'Approved' ? 'text-success' : 'text-danger'}">${fmtRp(r.harga)}</div>
+                    <span class="pill ${r.status === 'Approved' ? 'pill-ok' : 'pill-fail'}" style="font-size:10px;">${r.status === 'Approved' ? 'Disetujui' : 'Ditolak'}</span>
+                </div>
+            </div>
+        `).join('') || '<div class="text-muted small">Belum ada transaksi VVIP tercatat.</div>';
+    }
+
+    function renderBotStartChart(st) {
+        if (!st || typeof Chart === 'undefined') return;
+        const ctx = document.getElementById('botStartChart');
+        if (!ctx) return;
+        const dark = document.documentElement.classList.contains('dark');
+        const txt = dark ? '#cbd5e1' : '#475569';
+        const grid = dark ? 'rgba(148,163,184,0.14)' : 'rgba(148,163,184,0.22)';
+        const series = st.series || [];
+        if (botStartChartInst) botStartChartInst.destroy();
+        botStartChartInst = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: series.map(s => s.label),
+                datasets: [
+                    { label: 'Total /start', data: series.map(s => Number(s.starts || 0)), backgroundColor: '#2563eb', borderRadius: 5 },
+                    { label: 'User Baru', data: series.map(s => Number(s.new_users || 0)), backgroundColor: '#10b981', borderRadius: 5 }
+                ]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                plugins: { legend: { position: 'bottom', labels: { color: txt, boxWidth: 11 } } },
+                scales: {
+                    x: { ticks: { color: txt, maxRotation: 0, autoSkip: true, maxTicksLimit: 10 }, grid: { display: false } },
+                    y: { beginAtZero: true, ticks: { color: txt, precision: 0 }, grid: { color: grid } }
+                }
+            }
+        });
+    }
+    window.__onBotChartReady = () => { if (lastBotStats && curHomeTab === 'stats') renderBotStartChart(lastBotStats); };
+
+    async function loadBotStats(period, btn) {
+        curStatsPeriod = period || 'today';
+        document.querySelectorAll('.period-btn').forEach(b => b.classList.toggle('active', b.dataset.period === curStatsPeriod));
+        return withBtnLoading(btn, '', async () => {
+            try {
+                const res = await apiPost('/api/bot-settings/stats', { period: curStatsPeriod });
+                if (!res.success) return showToast(res.message || 'Gagal memuat statistik.', false);
+                const st = res.start_stats || {};
+                lastBotStats = st;
+                document.getElementById('statsPeriodLabel').textContent = st.period_label || '-';
+                document.getElementById('stTotalStarts').textContent = Number(st.total_starts || 0).toLocaleString('id-ID');
+                document.getElementById('stUniqueUsers').textContent = Number(st.unique_users || 0).toLocaleString('id-ID');
+                document.getElementById('stNewUsers').textContent = Number(st.new_users || 0).toLocaleString('id-ID');
+                document.getElementById('stAllUsers').textContent = Number(st.all_time_users || 0).toLocaleString('id-ID');
+                renderBotStartChart(st);
+                const rec = st.recent || [];
+                document.getElementById('statsRecentList').innerHTML = rec.map(r => `
+                    <div class="item-row mb-1">
+                        <div style="min-width:0;">
+                            <div class="fw-semibold text-truncate">${esc(r.name)} ${r.username ? `<span class="text-muted">@${esc(r.username)}</span>` : ''}</div>
+                            <div class="text-muted font-monospace" style="font-size:10.5px;">ID: ${r.user_id} • ${esc(r.time_wib)} WIB</div>
+                        </div>
+                        ${r.is_new ? '<span class="pill pill-ok" style="font-size:10px;">Baru</span>' : '<span class="pill pill-blue" style="font-size:10px;">Start</span>'}
+                    </div>
+                `).join('') || '<div class="text-muted small text-center py-3">Belum ada aktivitas /start pada periode ini.</div>';
+                if (res.vvip_stats) renderVvipStats(res.vvip_stats);
+            } catch (_) { showToast('Gagal memuat statistik.', false); }
+        });
+    }
+
     function toggleProtect() { doUpdate({ action: 'protect', enabled: !curState.bot.protect }); }
     function saveChdb(btn) { const cid = parseInt(document.getElementById('inChdb').value.trim(), 10); if (isNaN(cid)) return showToast('Masukkan ID channel (-100...)', false); doUpdate({ action: 'set_chdb', channel_id: cid }, btn, 'Menyimpan...'); }
     function delChdb() { openConfirmModal({ title: 'Hapus Channel Database?', message: 'Bot tidak dapat menyimpan file baru sampai Channel Database diset ulang.', confirmText: 'Ya, Hapus', onConfirm: () => doUpdate({ action: 'del_chdb' }) }); }
     function addFsub(btn) { const cid = parseInt(document.getElementById('inFsub').value.trim(), 10); if (isNaN(cid)) return showToast('Masukkan ID channel (-100...)', false); document.getElementById('inFsub').value = ''; doUpdate({ action: 'add_fsub', channel_id: cid }, btn, 'Menambahkan...'); }
     function delFsub(cid) { openConfirmModal({ title: 'Hapus Channel Force-Sub?', message: `Channel ${cid} akan dihapus dari daftar wajib join bot.`, confirmText: 'Ya, Hapus', onConfirm: () => doUpdate({ action: 'del_fsub', channel_id: cid }) }); }
     function refreshFsub(btn) { doUpdate({ action: 'refresh_fsub' }, btn, 'Memperbarui...'); }
-    function addAdmin(btn) { const uid = parseInt(document.getElementById('inAdmin').value.trim(), 10); if (isNaN(uid) || uid <= 0) return showToast('Masukkan User ID valid.', false); document.getElementById('inAdmin').value = ''; doUpdate({ action: 'add_admin', user_id: uid }, btn, 'Menambahkan...'); }
+    function addAdmin(btn) {
+        const raw = document.getElementById('inAdmin').value.trim();
+        if (!raw) return showToast('Masukkan User ID atau @username.', false);
+        const num = /^\d+$/.test(raw) ? parseInt(raw, 10) : null;
+        document.getElementById('inAdmin').value = '';
+        doUpdate(num ? { action: 'add_admin', user_id: num } : { action: 'add_admin', text: raw }, btn, 'Menambahkan...');
+    }
     function delAdmin(uid) { openConfirmModal({ title: 'Hapus Admin Bot?', message: `User ID ${uid} akan dicabut akses adminnya dari bot ini.`, confirmText: 'Ya, Hapus', onConfirm: () => doUpdate({ action: 'del_admin', user_id: uid }) }); }
     function saveStartText(btn) { doUpdate({ action: 'set_start_text', text: document.getElementById('inStartText').value }, btn, 'Menyimpan...'); }
     function resetStartText() { openConfirmModal({ title: 'Reset Start Text?', message: 'Start Text akan dikembalikan ke teks sambutan default.', confirmText: 'Ya, Reset', variant: 'warn', onConfirm: () => doUpdate({ action: 'reset_start_text' }) }); }

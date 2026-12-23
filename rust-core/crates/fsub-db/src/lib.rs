@@ -5,7 +5,7 @@ pub use models::*;
 
 use anyhow::{Context, Result};
 use bson::{doc, Document};
-use chrono::{DateTime, NaiveDateTime, TimeZone, Utc};
+use chrono::{DateTime, Datelike, Duration as ChronoDuration, NaiveDateTime, TimeZone, Timelike, Utc};
 use chrono_tz::Asia::Jakarta;
 use dashmap::DashMap;
 use futures::TryStreamExt;
@@ -731,6 +731,40 @@ impl AppDatabase {
         Ok(())
     }
 
+    /// Trims `chfsub` to keep only the first `max_keep` channels (preserving order).
+    /// Returns `(kept_count, removed_count)`.
+    pub async fn trim_chfsub(&self, bot_id: i64, max_keep: usize) -> Result<(usize, usize)> {
+        let current = self.get_chfsub(bot_id).await?;
+        if current.len() <= max_keep {
+            return Ok((current.len(), 0));
+        }
+        let kept: Vec<i64> = current.iter().copied().take(max_keep).collect();
+        let removed = current.len() - kept.len();
+        let coll: Collection<Document> = self.db().collection("chfsub");
+        coll.update_one(
+            doc! { "bot_id": bot_id },
+            doc! { "$set": { "allsub": &kept } },
+        )
+        .upsert(true)
+        .await?;
+        self.hot.chfsub.insert(bot_id, CachedVal::new(kept.clone()));
+        Ok((kept.len(), removed))
+    }
+
+    /// Enforces basic (`fsub`) plan limits when a bot is downgraded from `fsubpro` to `fsub`:
+    /// 1. Trims Force-Sub channels to only the first 2 (if more than 2).
+    /// 2. Resets Start Text and Button Text back to default.
+    /// 3. Disables Mode VVIP and List Mode.
+    /// Returns `(kept_fsub, trimmed_fsub)`.
+    pub async fn enforce_basic_plan_downgrade(&self, bot_id: i64) -> Result<(usize, usize)> {
+        let (kept, trimmed) = self.trim_chfsub(bot_id, 2).await?;
+        let _ = self.remove_start_text(bot_id).await;
+        let _ = self.remove_button_text(bot_id).await;
+        let _ = self.set_vvip(bot_id, false).await;
+        let _ = self.set_listmode(bot_id, false).await;
+        Ok((kept, trimmed))
+    }
+
     pub fn set_linkfsub_cache(&self, bot_id: i64, links: Vec<String>) {
         self.link_fsub_cache.insert(bot_id, links);
     }
@@ -908,24 +942,379 @@ impl AppDatabase {
 
     // ==================== BOT USERS (`botuser` + RAM write-deduplication) ====================
 
-    pub async fn add_user(&self, bot_id: i64, user_id: i64) -> Result<()> {
+    pub async fn add_user(&self, bot_id: i64, user_id: i64) -> Result<bool> {
         if let Some(known) = self.hot.known_users.get(&bot_id) {
             if known.contains(&user_id) {
-                return Ok(());
+                return Ok(false);
             }
         }
         let coll: Collection<Document> = self.db().collection("botuser");
-        coll.update_one(
-            doc! { "bot_id": bot_id },
-            doc! { "$addToSet": { "alluser": user_id } },
-        )
-        .upsert(true)
-        .await?;
+        let res = coll
+            .update_one(
+                doc! { "bot_id": bot_id },
+                doc! { "$addToSet": { "alluser": user_id } },
+            )
+            .upsert(true)
+            .await?;
+        let is_new = res.modified_count > 0 || res.upserted_id.is_some();
         let mut entry = self.hot.known_users.entry(bot_id).or_default();
         if entry.len() < 250_000 {
             entry.insert(user_id);
         }
+        Ok(is_new)
+    }
+
+    // ==================== BOT START STATS (`bot_user_starts`) & VVIP SALES (`vvip_sales`) ====================
+
+    pub async fn record_bot_start_event(
+        &self,
+        bot_id: i64,
+        user_id: i64,
+        name: &str,
+        username: &str,
+        is_new: bool,
+    ) -> Result<()> {
+        let now = Utc::now();
+        let wib = now.with_timezone(&Jakarta);
+        let clean_u = username.trim().trim_start_matches('@').to_string();
+        let coll: Collection<Document> = self.db().collection("bot_user_starts");
+        coll.insert_one(doc! {
+            "bot_id": bot_id,
+            "user_id": user_id,
+            "name": name.trim(),
+            "username": &clean_u,
+            "username_lower": clean_u.to_ascii_lowercase(),
+            "is_new": is_new,
+            "ts": now.timestamp(),
+            "date_wib": wib.format("%Y-%m-%d").to_string(),
+            "time_wib": wib.format("%d-%m %H:%M").to_string(),
+            "hour_wib": wib.hour() as i32,
+            "month_wib": wib.month() as i32,
+            "year_wib": wib.year(),
+        })
+        .await?;
         Ok(())
+    }
+
+    pub async fn find_user_id_by_username(&self, bot_id: i64, raw_username: &str) -> Option<i64> {
+        let lower = raw_username
+            .trim()
+            .trim_start_matches("https://")
+            .trim_start_matches("http://")
+            .trim_start_matches("t.me/")
+            .trim_start_matches("telegram.me/")
+            .trim_start_matches('@')
+            .split('/')
+            .next()
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        if lower.is_empty() {
+            return None;
+        }
+        let coll: Collection<Document> = self.db().collection("bot_user_starts");
+        let opts = mongodb::options::FindOneOptions::builder()
+            .sort(doc! { "ts": -1 })
+            .build();
+        if let Ok(Some(d)) = coll
+            .find_one(doc! { "bot_id": bot_id, "username_lower": &lower })
+            .with_options(opts.clone())
+            .await
+        {
+            if let Some(uid) = get_i64_flex(&d, "user_id").filter(|&u| u > 0) {
+                return Some(uid);
+            }
+        }
+        if let Ok(Some(d)) = coll
+            .find_one(doc! { "username_lower": &lower })
+            .with_options(opts)
+            .await
+        {
+            if let Some(uid) = get_i64_flex(&d, "user_id").filter(|&u| u > 0) {
+                return Some(uid);
+            }
+        }
+        let sellers: Collection<Document> = self.db().collection("seller_records");
+        if let Ok(Some(d)) = sellers
+            .find_one(doc! { "username": { "$regex": format!("^{}$", regex_escape_lite(&lower)), "$options": "i" } })
+            .await
+        {
+            if let Some(uid) = get_i64_flex(&d, "telegram_user_id").filter(|&u| u > 0) {
+                return Some(uid);
+            }
+        }
+        None
+    }
+
+    pub async fn get_bot_start_stats(&self, bot_id: i64, period: &str) -> Result<serde_json::Value> {
+        let now_wib = Utc::now().with_timezone(&Jakarta);
+        let today_date = now_wib.date_naive();
+        let norm_period = match period.trim().to_ascii_lowercase().as_str() {
+            "7d" | "week" => "7d",
+            "month" | "bulan" => "month",
+            "year" | "tahun" => "year",
+            _ => "today",
+        };
+
+        let (start_ts, period_label, bucket_keys, bucket_labels): (i64, String, Vec<String>, Vec<String>) =
+            match norm_period {
+                "7d" => {
+                    let first_day = today_date - ChronoDuration::days(6);
+                    let start_dt = Jakarta
+                        .from_local_datetime(&first_day.and_hms_opt(0, 0, 0).unwrap())
+                        .single()
+                        .unwrap_or(now_wib);
+                    let mut keys = Vec::with_capacity(7);
+                    let mut labels = Vec::with_capacity(7);
+                    for i in 0..7 {
+                        let d = first_day + ChronoDuration::days(i);
+                        keys.push(d.format("%Y-%m-%d").to_string());
+                        labels.push(d.format("%d/%m").to_string());
+                    }
+                    (start_dt.timestamp(), "7 Hari Terakhir".to_string(), keys, labels)
+                }
+                "month" => {
+                    let first_day = today_date.with_day(1).unwrap_or(today_date);
+                    let start_dt = Jakarta
+                        .from_local_datetime(&first_day.and_hms_opt(0, 0, 0).unwrap())
+                        .single()
+                        .unwrap_or(now_wib);
+                    let days_in_month = today_date.day();
+                    let mut keys = Vec::with_capacity(days_in_month as usize);
+                    let mut labels = Vec::with_capacity(days_in_month as usize);
+                    for day in 1..=days_in_month {
+                        if let Some(d) = first_day.with_day(day) {
+                            keys.push(d.format("%Y-%m-%d").to_string());
+                            labels.push(format!("{day:02}"));
+                        }
+                    }
+                    (
+                        start_dt.timestamp(),
+                        format!("Bulan {}", now_wib.format("%m/%Y")),
+                        keys,
+                        labels,
+                    )
+                }
+                "year" => {
+                    let first_day = chrono::NaiveDate::from_ymd_opt(today_date.year(), 1, 1)
+                        .unwrap_or(today_date);
+                    let start_dt = Jakarta
+                        .from_local_datetime(&first_day.and_hms_opt(0, 0, 0).unwrap())
+                        .single()
+                        .unwrap_or(now_wib);
+                    let mlabels = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+                    let keys: Vec<String> = (1..=12).map(|m| format!("{m:02}")).collect();
+                    let labels: Vec<String> = mlabels.iter().map(|s| (*s).to_string()).collect();
+                    (start_dt.timestamp(), format!("Tahun {}", today_date.year()), keys, labels)
+                }
+                _ => {
+                    let start_dt = Jakarta
+                        .from_local_datetime(&today_date.and_hms_opt(0, 0, 0).unwrap())
+                        .single()
+                        .unwrap_or(now_wib);
+                    let keys: Vec<String> = (0..24).map(|h| format!("{h:02}")).collect();
+                    let labels: Vec<String> = (0..24).map(|h| format!("{h:02}:00")).collect();
+                    (start_dt.timestamp(), format!("Hari Ini ({})", today_date.format("%d/%m/%Y")), keys, labels)
+                }
+            };
+
+        let mut starts_map: std::collections::HashMap<String, i64> = std::collections::HashMap::new();
+        let mut new_map: std::collections::HashMap<String, i64> = std::collections::HashMap::new();
+        let mut unique_set: HashSet<i64> = HashSet::new();
+        let mut total_starts = 0_i64;
+        let mut new_users = 0_i64;
+        let mut recent: Vec<serde_json::Value> = Vec::new();
+
+        let coll: Collection<Document> = self.db().collection("bot_user_starts");
+        let opts = mongodb::options::FindOptions::builder()
+            .sort(doc! { "ts": -1 })
+            .build();
+        let mut cursor = coll
+            .find(doc! { "bot_id": bot_id, "ts": { "$gte": start_ts } })
+            .with_options(opts)
+            .await?;
+
+        while let Some(d) = cursor.try_next().await? {
+            total_starts += 1;
+            let uid = get_i64_flex(&d, "user_id").unwrap_or(0);
+            if uid > 0 {
+                unique_set.insert(uid);
+            }
+            let is_new = d.get_bool("is_new").unwrap_or(false);
+            if is_new {
+                new_users += 1;
+            }
+            let bkey = match norm_period {
+                "today" => format!("{:02}", get_i64_flex(&d, "hour_wib").unwrap_or(0)),
+                "year" => format!("{:02}", get_i64_flex(&d, "month_wib").unwrap_or(1)),
+                _ => d.get_str("date_wib").unwrap_or("").to_string(),
+            };
+            *starts_map.entry(bkey.clone()).or_insert(0) += 1;
+            if is_new {
+                *new_map.entry(bkey).or_insert(0) += 1;
+            }
+            if recent.len() < 20 {
+                recent.push(serde_json::json!({
+                    "user_id": uid,
+                    "name": d.get_str("name").unwrap_or("User"),
+                    "username": d.get_str("username").unwrap_or(""),
+                    "is_new": is_new,
+                    "time_wib": d.get_str("time_wib").unwrap_or("-"),
+                }));
+            }
+        }
+
+        let series: Vec<serde_json::Value> = bucket_keys
+            .iter()
+            .zip(bucket_labels.iter())
+            .map(|(k, lbl)| {
+                serde_json::json!({
+                    "label": lbl,
+                    "starts": starts_map.get(k).copied().unwrap_or(0),
+                    "new_users": new_map.get(k).copied().unwrap_or(0),
+                })
+            })
+            .collect();
+
+        let all_time_users = self.get_users(bot_id).await.map(|v| v.len()).unwrap_or(0);
+
+        Ok(serde_json::json!({
+            "period": norm_period,
+            "period_label": period_label,
+            "total_starts": total_starts,
+            "unique_users": unique_set.len(),
+            "new_users": new_users,
+            "all_time_users": all_time_users,
+            "series": series,
+            "recent": recent,
+        }))
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub async fn record_vvip_sale(
+        &self,
+        bot_id: i64,
+        buyer_id: i64,
+        buyer_name: &str,
+        buyer_username: &str,
+        channel_id: i64,
+        channel_title: &str,
+        harga: i64,
+        status: &str,
+    ) -> Result<()> {
+        let now = Utc::now();
+        let wib = now.with_timezone(&Jakarta);
+        let coll: Collection<Document> = self.db().collection("vvip_sales");
+        coll.insert_one(doc! {
+            "bot_id": bot_id,
+            "buyer_id": buyer_id,
+            "buyer_name": buyer_name.trim(),
+            "buyer_username": buyer_username.trim().trim_start_matches('@'),
+            "channel_id": channel_id,
+            "channel_title": channel_title.trim(),
+            "harga": harga.max(0),
+            "status": status,
+            "ts": now.timestamp(),
+            "date_wib": wib.format("%Y-%m-%d").to_string(),
+            "time_wib": wib.format("%d-%m-%Y %H:%M WIB").to_string(),
+            "month_wib": wib.month() as i32,
+            "year_wib": wib.year(),
+        })
+        .await?;
+        Ok(())
+    }
+
+    pub async fn get_vvip_sales_stats(&self, bot_id: i64) -> Result<serde_json::Value> {
+        let now_wib = Utc::now().with_timezone(&Jakarta);
+        let today_str = now_wib.format("%Y-%m-%d").to_string();
+        let cur_month = now_wib.month() as i32;
+        let cur_year = now_wib.year();
+
+        let coll: Collection<Document> = self.db().collection("vvip_sales");
+        let opts = mongodb::options::FindOptions::builder()
+            .sort(doc! { "ts": -1 })
+            .build();
+        let mut cursor = coll.find(doc! { "bot_id": bot_id }).with_options(opts).await?;
+
+        let mut total_sales = 0_i64;
+        let mut total_revenue = 0_i64;
+        let mut today_sales = 0_i64;
+        let mut today_revenue = 0_i64;
+        let mut month_sales = 0_i64;
+        let mut month_revenue = 0_i64;
+        let mut rejected_count = 0_i64;
+        let mut ch_map: std::collections::HashMap<i64, (String, i64, i64)> =
+            std::collections::HashMap::new();
+        let mut recent: Vec<serde_json::Value> = Vec::new();
+
+        while let Some(d) = cursor.try_next().await? {
+            let status = d.get_str("status").unwrap_or("Approved");
+            let harga = get_i64_flex(&d, "harga").unwrap_or(0);
+            let cid = get_i64_flex(&d, "channel_id").unwrap_or(0);
+            let ctitle = d.get_str("channel_title").unwrap_or("-").to_string();
+            let date_wib = d.get_str("date_wib").unwrap_or("");
+            let month_wib = get_i64_flex(&d, "month_wib").unwrap_or(0) as i32;
+            let year_wib = get_i64_flex(&d, "year_wib").unwrap_or(0) as i32;
+
+            if status == "Approved" {
+                total_sales += 1;
+                total_revenue += harga;
+                if date_wib == today_str {
+                    today_sales += 1;
+                    today_revenue += harga;
+                }
+                if month_wib == cur_month && year_wib == cur_year {
+                    month_sales += 1;
+                    month_revenue += harga;
+                }
+                let e = ch_map.entry(cid).or_insert((ctitle.clone(), 0, 0));
+                e.1 += 1;
+                e.2 += harga;
+            } else {
+                rejected_count += 1;
+            }
+
+            if recent.len() < 20 {
+                recent.push(serde_json::json!({
+                    "buyer_id": get_i64_flex(&d, "buyer_id").unwrap_or(0),
+                    "buyer_name": d.get_str("buyer_name").unwrap_or("Buyer"),
+                    "buyer_username": d.get_str("buyer_username").unwrap_or(""),
+                    "channel_id": cid,
+                    "channel_title": ctitle,
+                    "harga": harga,
+                    "status": status,
+                    "time_wib": d.get_str("time_wib").unwrap_or("-"),
+                }));
+            }
+        }
+
+        let mut by_channel: Vec<serde_json::Value> = ch_map
+            .into_iter()
+            .map(|(cid, (title, count, revenue))| {
+                serde_json::json!({
+                    "channel_id": cid,
+                    "title": title,
+                    "count": count,
+                    "revenue": revenue,
+                })
+            })
+            .collect();
+        by_channel.sort_by(|a, b| {
+            let ra = a.get("revenue").and_then(|v| v.as_i64()).unwrap_or(0);
+            let rb = b.get("revenue").and_then(|v| v.as_i64()).unwrap_or(0);
+            rb.cmp(&ra)
+        });
+
+        Ok(serde_json::json!({
+            "total_sales": total_sales,
+            "total_revenue": total_revenue,
+            "today_sales": today_sales,
+            "today_revenue": today_revenue,
+            "month_sales": month_sales,
+            "month_revenue": month_revenue,
+            "rejected_count": rejected_count,
+            "by_channel": by_channel,
+            "recent": recent,
+        }))
     }
 
     pub async fn get_users(&self, bot_id: i64) -> Result<Vec<i64>> {

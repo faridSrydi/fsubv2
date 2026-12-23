@@ -256,6 +256,51 @@ impl AppDatabase {
         Ok(d_opt.as_ref().map(parse_seller_doc))
     }
 
+    /// Finds the most recent seller who sold/extended this bot (by `bot_id` or its `owner_id`).
+    pub async fn get_seller_for_bot_or_owner(
+        &self,
+        bot_id: i64,
+        owner_id: Option<i64>,
+    ) -> Option<SellerRecord> {
+        let mut targets = vec![bot_id];
+        if let Some(oid) = owner_id.filter(|&o| o > 0 && o != bot_id) {
+            targets.push(oid);
+        }
+        let opts = mongodb::options::FindOneOptions::builder()
+            .sort(doc! { "created_ts": -1 })
+            .build();
+        let d_opt = self
+            .coll_transactions()
+            .find_one(doc! {
+                "target_user_id": { "$in": targets },
+                "status": "Success"
+            })
+            .with_options(opts)
+            .await
+            .ok()
+            .flatten()?;
+        let tx = parse_tx_doc(&d_opt);
+        if tx.seller_telegram_id <= 0 {
+            return None;
+        }
+        if let Ok(Some(rec)) = self.get_seller_by_tg_id(tx.seller_telegram_id).await {
+            return Some(rec);
+        }
+        Some(SellerRecord {
+            seller_id: tx.seller_id,
+            telegram_user_id: tx.seller_telegram_id,
+            username: String::new(),
+            name: tx.seller_name,
+            registered_at: String::new(),
+            registered_ts: 0,
+            total_transactions: 0,
+            total_revenue: 0,
+            paid_amount: 0,
+            amount_due: 0,
+            status: "Active".to_string(),
+        })
+    }
+
     pub async fn list_sellers(&self) -> Result<Vec<SellerRecord>> {
         let mut cursor = self
             .coll_sellers()

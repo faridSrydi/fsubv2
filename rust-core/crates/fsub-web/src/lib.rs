@@ -75,6 +75,10 @@ pub fn build_router(state: WebState) -> Router {
             "/api/bot-settings/broadcast/status",
             post(bot_settings_api::api_bot_settings_broadcast_status),
         )
+        .route(
+            "/api/bot-settings/stats",
+            post(bot_settings_api::api_bot_settings_stats),
+        )
         // Buyer Deploy & Manage Bot Mini App API (HMAC-SHA256 verified)
         .route("/api/webapp/status", post(api_webapp_status))
         .route("/api/webapp/check_token", post(api_webapp_check_token))
@@ -736,12 +740,37 @@ async fn api_bot_plan(
     Form(form): Form<BotPlanForm>,
 ) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
     require_admin(&st, &headers)?;
+    let prev_plan = st
+        .db
+        .get_plan(form.bot_id)
+        .await
+        .unwrap_or_else(|_| "fsub".to_string());
     let norm = normalize_plan(&form.plan);
     match st.db.add_plan(form.bot_id, &norm).await {
-        Ok(_) => Ok(Json(json!({
-            "success": true,
-            "message": format!("Plan bot {} diubah menjadi {}.", form.bot_id, norm)
-        }))),
+        Ok(_) => {
+            let mut detail = String::new();
+            if is_pro_plan(&prev_plan) && !is_pro_plan(&norm) {
+                let (kept, trimmed) = st
+                    .db
+                    .enforce_basic_plan_downgrade(form.bot_id)
+                    .await
+                    .unwrap_or((0, 0));
+                if let Some(api) = st.bot.get_child_api(form.bot_id) {
+                    let _ = st.bot.reback_fsub(&api, form.bot_id).await;
+                }
+                if trimmed > 0 {
+                    detail = format!(
+                        " Channel Fsub dipangkas menjadi {kept} channel pertama ({trimmed} dihapus), Start Text & Button Text direset ke default, Mode VVIP & List Mode dimatikan."
+                    );
+                } else {
+                    detail = " Start Text & Button Text direset ke default, Mode VVIP & List Mode dimatikan.".to_string();
+                }
+            }
+            Ok(Json(json!({
+                "success": true,
+                "message": format!("Plan bot {} diubah menjadi {}.{}", form.bot_id, norm, detail)
+            })))
+        }
         Err(e) => Ok(Json(json!({ "success": false, "message": e.to_string() }))),
     }
 }

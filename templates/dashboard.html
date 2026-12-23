@@ -1071,7 +1071,7 @@
 
     function toast(msg, ok = true) {
         const el = document.getElementById('toast');
-        el.innerHTML = `<div class="alert ${ok ? 'alert-success' : 'alert-danger'} shadow-sm py-2 px-3 mb-0 small fw-semibold"><i class="bi ${ok ? 'bi-check-circle-fill' : 'bi-exclamation-circle-fill'} me-1"></i> ${esc(msg)}</div>`;
+        el.innerHTML = `<div class="alert ${ok ? 'alert-success' : 'alert-danger'} shadow-sm mb-0 fw-semibold" style="font-size:11.5px; padding:7px 12px; border-radius:10px;"><i class="bi ${ok ? 'bi-check-circle-fill' : 'bi-exclamation-circle-fill'} me-1"></i> ${esc(msg)}</div>`;
         el.classList.remove('d-none');
         setTimeout(() => el.classList.add('d-none'), 3500);
     }
