@@ -2,91 +2,127 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Fsub v2 — Admin Login</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Fsub v2 — Admin Portal</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
   <style>
     :root {
-      --bg: #f1f5f9; --card: #ffffff; --border: #e2e8f0;
-      --text: #0f172a; --muted: #64748b; --input-bg: #f8fafc; --input-bd: #cbd5e1;
-      --shadow: 0 14px 36px rgba(15, 23, 42, 0.08);
+      --primary: #2563eb;
+      --accent: #0284c7;
+      --bg-grad: linear-gradient(135deg, #eff6ff 0%, #dbeafe 50%, #e0f2fe 100%);
+      --card: rgba(255, 255, 255, 0.96);
+      --border: #bfdbfe;
+      --text: #0f172a;
+      --muted: #64748b;
+      --input-bg: #f8fbff;
+      --input-bd: #cbd5e1;
+      --shadow: 0 20px 50px rgba(37, 99, 235, 0.12);
     }
     html.dark {
-      --bg: #090d16; --card: rgba(15, 23, 42, 0.92); --border: rgba(148, 163, 184, 0.18);
-      --text: #f1f5f9; --muted: #94a3b8; --input-bg: #0b1120; --input-bd: #334155;
-      --shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
+      --primary: #3b82f6;
+      --accent: #0ea5e9;
+      --bg-grad: linear-gradient(135deg, #090d16 0%, #0f172a 55%, #0b192c 100%);
+      --card: rgba(17, 24, 39, 0.94);
+      --border: #1e293b;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --input-bg: #0b1120;
+      --input-bd: #334155;
+      --shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
-      min-height: 100vh; background: var(--bg); color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      transition: background .2s, color .2s;
+      min-height: 100vh; background: var(--bg-grad); color: var(--text);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
-    body { display: flex; align-items: center; justify-content: center; padding: 16px; }
-    .glass {
-      width: 100%; max-width: 420px; background: var(--card); border: 1px solid var(--border);
-      border-radius: 20px; padding: 28px 24px; box-shadow: var(--shadow);
-    }
-    .top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 22px; gap: 10px; }
-    .brand { display: flex; align-items: center; gap: 12px; }
-    .logo {
-      width: 44px; height: 44px; border-radius: 12px;
-      background: linear-gradient(135deg, #0284c7, #4f46e5);
+    body {
       display: flex; align-items: center; justify-content: center;
-      font-weight: 800; font-size: 17px; color: #fff;
+      padding: 20px; position: relative; overflow-x: hidden;
+    }
+    .blob {
+      position: fixed; border-radius: 50%; filter: blur(80px);
+      opacity: 0.42; z-index: 0; pointer-events: none;
+    }
+    .blob-1 { width: 340px; height: 340px; background: #60a5fa; top: -80px; right: -80px; }
+    .blob-2 { width: 300px; height: 300px; background: #38bdf8; bottom: -80px; left: -80px; }
+    html.dark .blob { opacity: 0.16; }
+
+    .login-card {
+      position: relative; z-index: 1; width: 100%; max-width: 410px;
+      background: var(--card); border: 1px solid var(--border); border-radius: 20px;
+      padding: 34px 30px; box-shadow: var(--shadow);
     }
     .theme-btn {
+      position: absolute; top: 18px; right: 18px;
       border: 1px solid var(--border); background: var(--input-bg); color: var(--text);
-      border-radius: 10px; padding: 7px 10px; font-size: 13px; cursor: pointer;
+      border-radius: 10px; padding: 6px 10px; font-size: 13px; cursor: pointer;
     }
-    h1 { font-size: 18px; font-weight: 800; }
-    .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .logo-wrap { text-align: center; margin-bottom: 24px; }
+    .logo-box {
+      width: 60px; height: 60px; border-radius: 16px; margin: 0 auto 14px;
+      background: linear-gradient(135deg, #2563eb, #0ea5e9); color: #fff;
+      display: flex; align-items: center; justify-content: center;
+      font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 800; font-size: 24px;
+      box-shadow: 0 10px 24px rgba(37, 99, 235, 0.28);
+    }
+    h1 { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 21px; font-weight: 800; margin-bottom: 4px; }
+    .subtitle { color: var(--muted); font-size: 13px; }
     .err {
-      margin-bottom: 14px; border-radius: 12px; padding: 10px 13px; font-size: 13px;
-      background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.35); color: #ef4444;
+      margin-bottom: 14px; border-radius: 12px; padding: 11px 13px; font-size: 13px;
+      background: #fee2e2; color: #b91c1c; font-weight: 600;
     }
+    html.dark .err { background: rgba(239,68,68,0.16); color: #fca5a5; }
     .hidden { display: none; }
-    label { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-bottom: 6px; font-weight: 700; }
+    label {
+      display: block; font-family: 'Plus Jakarta Sans', sans-serif;
+      font-weight: 600; font-size: 13px; color: var(--text); margin-bottom: 6px;
+    }
     input {
-      width: 100%; border-radius: 12px; background: var(--input-bg); border: 1px solid var(--input-bd);
-      padding: 11px 13px; color: var(--text); font-size: 14px; outline: none; margin-bottom: 14px;
+      width: 100%; border-radius: 12px; padding: 11px 14px;
+      border: 1.5px solid var(--input-bd); background: var(--input-bg);
+      color: var(--text); font-size: 14.5px; outline: none; margin-bottom: 15px; transition: .18s;
     }
-    input:focus { border-color: #0284c7; }
-    button.submit {
+    input:focus { border-color: var(--primary); box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.15); }
+    button.btn-blue {
       width: 100%; border: none; border-radius: 12px; padding: 12px;
-      background: linear-gradient(90deg, #0284c7, #4f46e5); color: #fff;
-      font-size: 14px; font-weight: 700; cursor: pointer;
+      background: linear-gradient(135deg, #2563eb, #0284c7); color: #fff;
+      font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 700; font-size: 14.5px;
+      cursor: pointer; box-shadow: 0 8px 20px rgba(37, 99, 235, 0.28); transition: .18s;
     }
-    button.submit:disabled { opacity: .55; }
-    .foot { margin-top: 20px; text-align: center; font-size: 11px; color: var(--muted); }
+    button.btn-blue:hover { transform: translateY(-1px); }
+    button.btn-blue:disabled { opacity: .55; transform: none; }
+    .foot { margin-top: 22px; text-align: center; font-size: 11.5px; color: var(--muted); }
   </style>
 </head>
 <body>
-  <div class="glass">
-    <div class="top">
-      <div class="brand">
-        <div class="logo">F2</div>
-        <div>
-          <h1>Fsub v2 Control Panel</h1>
-          <div class="sub">Admin &amp; Seller Dashboard</div>
-        </div>
-      </div>
-      <button id="themeBtn" class="theme-btn" type="button" onclick="toggleTheme()">🌙</button>
+  <div class="blob blob-1"></div>
+  <div class="blob blob-2"></div>
+
+  <div class="login-card">
+    <button id="themeBtn" class="theme-btn" type="button" onclick="toggleTheme()" title="Ganti Tema">🌙</button>
+    <div class="logo-wrap">
+      <div class="logo-box">F2</div>
+      <h1>Fsub v2 Admin</h1>
+      <div class="subtitle">Multi-FileSharing &amp; Seller Control Portal</div>
     </div>
 
     <div id="errBox" class="err hidden"></div>
 
     <form id="loginForm">
       <label for="username">Username</label>
-      <input id="username" name="username" type="text" required autocomplete="username" placeholder="admin" />
+      <input id="username" name="username" type="text" required autocomplete="username" placeholder="Masukkan username admin" />
       <label for="password">Password</label>
-      <input id="password" name="password" type="password" required autocomplete="current-password" placeholder="••••••••" />
-      <button id="submitBtn" class="submit" type="submit">Masuk Dashboard</button>
+      <input id="password" name="password" type="password" required autocomplete="current-password" placeholder="Masukkan password" />
+      <button id="submitBtn" class="btn-blue" type="submit">Masuk Admin Portal</button>
     </form>
 
-    <div class="foot">Powered by Rust · Axum · MongoDB · HTTP/2 Multi-Bot Engine</div>
+    <div class="foot">Powered by Pure Rust · Axum · MongoDB</div>
   </div>
 
   <script>
+    const tg = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
+    if (tg) { try { tg.ready(); tg.expand(); } catch (_) {} }
     function applyTheme(mode) {
       const dark = mode === 'dark';
       document.documentElement.classList.toggle('dark', dark);
@@ -96,9 +132,7 @@
     function toggleTheme() { applyTheme(document.documentElement.classList.contains('dark') ? 'light' : 'dark'); }
     applyTheme(localStorage.getItem('fsub_theme') || 'light');
 
-    const form = document.getElementById('loginForm');
-    const errBox = document.getElementById('errBox');
-    const btn = document.getElementById('submitBtn');
+    const form = document.getElementById('loginForm'), errBox = document.getElementById('errBox'), btn = document.getElementById('submitBtn');
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       errBox.classList.add('hidden');
@@ -107,11 +141,11 @@
         const res = await fetch('/api/auth/login', { method: 'POST', body: new URLSearchParams(new FormData(form)) });
         const data = await res.json();
         if (res.ok && data.success) window.location.href = '/';
-        else { errBox.textContent = data.message || 'Login gagal.'; errBox.classList.remove('hidden'); }
+        else { errBox.textContent = data.message || 'Username atau password salah.'; errBox.classList.remove('hidden'); }
       } catch (_) {
         errBox.textContent = 'Koneksi ke server gagal.'; errBox.classList.remove('hidden');
       } finally {
-        btn.disabled = false; btn.textContent = 'Masuk Dashboard';
+        btn.disabled = false; btn.textContent = 'Masuk Admin Portal';
       }
     });
   </script>
