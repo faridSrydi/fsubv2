@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Fsub v2 — Admin Portal</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" defer onload="window.__onChartJsReady && window.__onChartJsReady()"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" defer onload="window.__onChartJsReady && window.__onChartJsReady()" onerror="var s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.3/chart.umd.min.js';s.onload=function(){window.__onChartJsReady&&window.__onChartJsReady()};document.head.appendChild(s);"></script>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
   <style>
     :root {
@@ -632,6 +632,13 @@
     const tg = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
     if (tg) { try { tg.ready(); tg.expand(); } catch (_) {} }
 
+    const fmtRp = (n) => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    let botsCache = [], ws = null, bcTimer = null;
+    const charts = {};
+    let lastSysData = null, lastSalesOv = null, lastMonthlyRep = null;
+    let chartRetries = 0;
+
     function applyTheme(mode) {
       const dark = mode === 'dark';
       document.documentElement.classList.toggle('dark', dark);
@@ -639,7 +646,7 @@
       if (side) side.innerHTML = dark ? (SVG.sun + '<span>Mode Terang</span>') : (SVG.moon + '<span>Mode Gelap</span>');
       if (mob) mob.innerHTML = dark ? (SVG.sun + '<span>Terang</span>') : (SVG.moon + '<span>Gelap</span>');
       localStorage.setItem('fsub_theme', dark ? 'dark' : 'light');
-      if (typeof rerenderAllCharts === 'function') rerenderAllCharts();
+      rerenderAllCharts();
     }
     function toggleTheme() { applyTheme(document.documentElement.classList.contains('dark') ? 'light' : 'dark'); }
     applyTheme(localStorage.getItem('fsub_theme') || 'light');
@@ -649,12 +656,6 @@
       const open = typeof force === 'boolean' ? force : !sb.classList.contains('open');
       sb.classList.toggle('open', open); bd.classList.toggle('show', open);
     }
-
-    const fmtRp = (n) => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
-    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
-    let botsCache = [], ws = null, bcTimer = null;
-    const charts = {};
-    let lastSysData = null, lastSalesOv = null, lastMonthlyRep = null;
 
     function chartColors() {
       const dark = document.documentElement.classList.contains('dark');
@@ -924,13 +925,24 @@
     }
 
     function rerenderAllCharts() {
-      const ovVisible = !document.getElementById('tab-overview').classList.contains('hidden');
-      const salesVisible = !document.getElementById('tab-sales').classList.contains('hidden');
+      if (typeof Chart === 'undefined') {
+        if (chartRetries < 15) {
+          chartRetries++;
+          setTimeout(rerenderAllCharts, 300);
+        }
+        return;
+      }
+      const ovEl = document.getElementById('tab-overview');
+      const salesEl = document.getElementById('tab-sales');
+      const ovVisible = ovEl && !ovEl.classList.contains('hidden');
+      const salesVisible = salesEl && !salesEl.classList.contains('hidden');
       if (ovVisible && lastSysData) renderOverviewCharts(lastSysData);
       if (salesVisible && lastSalesOv) renderSalesCharts(lastSalesOv);
       if (salesVisible && lastMonthlyRep) renderMonthly12Chart(lastMonthlyRep.yearly_series, lastMonthlyRep.year);
     }
     window.__onChartJsReady = () => rerenderAllCharts();
+    window.addEventListener('DOMContentLoaded', () => rerenderAllCharts());
+    window.addEventListener('load', () => rerenderAllCharts());
 
     function toast(msg, ok = true) {
       const el = document.getElementById('toast');
