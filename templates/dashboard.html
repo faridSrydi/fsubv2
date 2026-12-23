@@ -1,1127 +1,1241 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Fsub v2 — Admin Portal</title>
-  <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" defer onload="window.__onChartJsReady && window.__onChartJsReady()" onerror="var s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.3/chart.umd.min.js';s.onload=function(){window.__onChartJsReady&&window.__onChartJsReady()};document.head.appendChild(s);"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
-  <style>
-    :root {
-      --primary: #2563eb; --primary-soft: #dbeafe; --sky: #0284c7; --sky-soft: #e0f2fe;
-      --bg-body: #f0f6ff; --sidebar: #ffffff; --card: #ffffff; --soft: #f8fbff;
-      --hover: #eff6ff; --border: #dbeafe; --text: #0f172a; --muted: #64748b;
-      --input-bg: #f8fbff; --input-bd: #cbd5e1;
-      --ok: #059669; --ok-bg: #d1fae5; --ok-bd: #a7f3d0;
-      --warn: #b45309; --warn-bg: #fef3c7; --warn-bd: #fde68a;
-      --err: #b91c1c; --err-bg: #fee2e2; --err-bd: #fecaca;
-      --log-bg: #0f172a; --log-text: #e2e8f0;
-      --shadow: 0 4px 16px rgba(37, 99, 235, 0.05);
-    }
-    html.dark {
-      --primary: #3b82f6; --primary-soft: rgba(59, 130, 246, 0.18); --sky: #0ea5e9; --sky-soft: rgba(14, 165, 233, 0.18);
-      --bg-body: #0b1120; --sidebar: #0f172a; --card: #111827; --soft: #0f172a;
-      --hover: rgba(30, 41, 59, 0.6); --border: #1e293b; --text: #f1f5f9; --muted: #94a3b8;
-      --input-bg: #0b1120; --input-bd: #334155;
-      --ok: #34d399; --ok-bg: rgba(16,185,129,0.16); --ok-bd: rgba(16,185,129,0.35);
-      --warn: #fbbf24; --warn-bg: rgba(245,158,11,0.16); --warn-bd: rgba(245,158,11,0.35);
-      --err: #f87171; --err-bg: rgba(239,68,68,0.16); --err-bd: rgba(239,68,68,0.35);
-      --log-bg: #020617; --log-text: #cbd5e1;
-      --shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body {
-      min-height: 100vh; background: var(--bg-body); color: var(--text);
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      transition: background .2s, color .2s; overflow-x: hidden;
-    }
-    h1, h2, h3, .jakarta { font-family: 'Plus Jakarta Sans', -apple-system, sans-serif; font-weight: 700; }
-    .h-ic { display: inline-flex; align-items: center; gap: 8px; }
-    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
-    .dot-ok { background: var(--ok); }
-    .dot-err { background: var(--err); }
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Fsub v2 — Admin Portal</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" defer onload="window.__onChartJsReady && window.__onChartJsReady()" onerror="var s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.3/chart.umd.min.js';s.onload=function(){window.__onChartJsReady&&window.__onChartJsReady()};document.head.appendChild(s);"></script>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --primary-hover: #1d4ed8;
+            --primary-soft: #dbeafe;
+            --sky: #0284c7;
+            --sky-soft: #e0f2fe;
+            --cyan: #0ea5e9;
+            --success: #10b981;
+            --success-soft: #d1fae5;
+            --warning: #f59e0b;
+            --warning-soft: #fef3c7;
+            --danger: #ef4444;
+            --danger-soft: #fee2e2;
+            --dark: #0f172a;
+            --muted: #64748b;
+            --bg-body: #f0f6ff;
+            --card-bg: #ffffff;
+            --surface: #f8fbff;
+            --sidebar-bg: #ffffff;
+            --border: #dbeafe;
+            --row-border: #eff6ff;
+            --input-bg: #ffffff;
+            --input-bd: #cbd5e1;
+        }
+        html.dark {
+            --primary: #3b82f6;
+            --primary-soft: rgba(59, 130, 246, 0.18);
+            --sky: #0ea5e9;
+            --sky-soft: rgba(14, 165, 233, 0.18);
+            --success-soft: rgba(16, 185, 129, 0.18);
+            --warning-soft: rgba(245, 158, 11, 0.18);
+            --danger-soft: rgba(239, 68, 68, 0.18);
+            --dark: #f1f5f9;
+            --muted: #94a3b8;
+            --bg-body: #0b1120;
+            --card-bg: #111827;
+            --surface: #0f172a;
+            --sidebar-bg: #0f172a;
+            --border: #1e293b;
+            --row-border: #1e293b;
+            --input-bg: #0b1120;
+            --input-bd: #334155;
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg-body);
+            color: var(--dark);
+            margin: 0;
+            overflow-x: hidden;
+            transition: background 0.2s, color 0.2s;
+        }
+        html.dark .text-dark { color: #f1f5f9 !important; }
+        html.dark .text-muted { color: #94a3b8 !important; }
+        html.dark .table { color: #f1f5f9; --bs-table-bg: transparent; --bs-table-hover-bg: rgba(30,41,59,0.5); }
+        html.dark .form-control, html.dark .form-select {
+            background: var(--input-bg); color: var(--dark); border-color: var(--input-bd);
+        }
+        html.dark .form-control:focus, html.dark .form-select:focus {
+            background: var(--card-bg); color: var(--dark); border-color: var(--primary);
+        }
+        h1,h2,h3,h4,h5,h6,.brand-title {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-weight: 700;
+        }
 
-    .app-shell { display: flex; min-height: 100vh; }
-    #sidebar {
-      width: 248px; background: var(--sidebar); border-right: 1px solid var(--border);
-      position: fixed; top: 0; bottom: 0; left: 0;
-      display: flex; flex-direction: column; z-index: 1040; transition: transform .25s ease;
-    }
-    .sidebar-brand { padding: 18px 18px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 12px; }
-    .brand-logo {
-      width: 40px; height: 40px; border-radius: 12px; flex-shrink: 0;
-      background: linear-gradient(135deg, #2563eb, #0ea5e9); color: #fff;
-      display: flex; align-items: center; justify-content: center;
-      box-shadow: 0 6px 16px rgba(37, 99, 235, 0.25);
-    }
-    .sidebar-nav { padding: 14px 12px; flex: 1; overflow-y: auto; }
-    .nav-section-label { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .7px; color: var(--muted); padding: 10px 12px 6px; }
-    .nav-link {
-      width: 100%; border: none; background: transparent; text-align: left;
-      display: flex; align-items: center; gap: 10px; padding: 10px 14px;
-      border-radius: 10px; color: var(--muted); font-family: 'Plus Jakarta Sans', sans-serif;
-      font-size: 13.5px; font-weight: 600; margin-bottom: 4px; cursor: pointer; transition: .18s;
-    }
-    .nav-link:hover { background: var(--hover); color: var(--primary); }
-    .nav-link.active {
-      background: linear-gradient(135deg, #2563eb, #0284c7); color: #ffffff;
-      box-shadow: 0 6px 14px rgba(37, 99, 235, 0.22);
-    }
-    .sidebar-footer { padding: 12px 14px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
+        /* Sidebar (exact v2) */
+        .app-shell { display: flex; min-height: 100vh; }
+        #sidebar {
+            width: 248px;
+            background: var(--sidebar-bg);
+            border-right: 1px solid var(--border);
+            position: fixed;
+            top: 0; bottom: 0; left: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            z-index: 1040;
+            transition: transform 0.25s ease;
+        }
+        .sidebar-brand {
+            padding: 18px 20px;
+            border-bottom: 1px solid var(--row-border);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .brand-logo {
+            width: 40px; height: 40px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #2563eb, #0ea5e9);
+            color: #fff;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 20px;
+            box-shadow: 0 6px 16px rgba(37, 99, 235, 0.25);
+            flex-shrink: 0;
+        }
+        .sidebar-nav {
+            padding: 14px 12px;
+            flex: 1;
+            overflow-y: auto;
+        }
+        .nav-section-label {
+            font-size: 10.5px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.7px;
+            color: #94a3b8;
+            padding: 10px 12px 6px;
+        }
+        .sidebar-nav .nav-link {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 14px;
+            border-radius: 10px;
+            color: var(--muted);
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-size: 13.5px;
+            font-weight: 600;
+            margin-bottom: 4px;
+            cursor: pointer;
+            transition: all 0.18s;
+            text-decoration: none;
+        }
+        .sidebar-nav .nav-link:hover {
+            background: var(--primary-soft);
+            color: var(--primary);
+        }
+        .sidebar-nav .nav-link.active {
+            background: linear-gradient(135deg, #2563eb, #0284c7);
+            color: #ffffff;
+            box-shadow: 0 6px 14px rgba(37, 99, 235, 0.22);
+        }
+        .sidebar-footer {
+            padding: 14px 16px;
+            border-top: 1px solid var(--row-border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
 
-    .mobile-topbar {
-      display: none; background: var(--sidebar); border-bottom: 1px solid var(--border);
-      padding: 12px 14px; position: sticky; top: 0; z-index: 1020; align-items: center; justify-content: space-between;
-    }
-    .sidebar-backdrop { display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.48); z-index: 1035; }
-    .sidebar-backdrop.show { display: block; }
+        /* Main Area (exact v2) */
+        #main {
+            flex: 1;
+            margin-left: 248px;
+            padding: 22px 24px 40px;
+            min-width: 0;
+        }
+        .mobile-topbar {
+            display: none;
+            background: var(--sidebar-bg);
+            border-bottom: 1px solid var(--border);
+            padding: 12px 16px;
+            position: sticky;
+            top: 0;
+            z-index: 1020;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .sidebar-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.45);
+            z-index: 1035;
+        }
+        .sidebar-backdrop.show { display: block; }
 
-    #main { flex: 1; margin-left: 248px; padding: 22px 24px 44px; min-width: 0; }
-    .page-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
-    h1 { font-size: 20px; font-weight: 800; }
-    h2 { font-size: 14.5px; font-weight: 700; }
-    .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+        /* Cards & Badges (exact v2) */
+        .card-panel {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 18px;
+            box-shadow: 0 4px 16px rgba(37, 99, 235, 0.04);
+        }
+        .kpi-card {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 16px 18px;
+            box-shadow: 0 4px 16px rgba(37, 99, 235, 0.04);
+            height: 100%;
+        }
+        .kpi-icon {
+            width: 42px; height: 42px;
+            border-radius: 12px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 19px;
+            flex-shrink: 0;
+        }
+        .bg-blue-soft { background: var(--primary-soft); color: var(--primary); }
+        .bg-sky-soft { background: var(--sky-soft); color: var(--sky); }
+        .bg-green-soft { background: var(--success-soft); color: var(--success); }
+        .bg-amber-soft { background: var(--warning-soft); color: var(--warning); }
+        .bg-red-soft { background: var(--danger-soft); color: var(--danger); }
 
-    .card-panel { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 18px; box-shadow: var(--shadow); }
-    .kpi-card {
-      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
-      padding: 16px 17px; box-shadow: var(--shadow);
-      display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
-    }
-    .kpi-icon { width: 42px; height: 42px; border-radius: 12px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
-    .bg-blue-soft { background: var(--primary-soft); color: var(--primary); }
-    .bg-sky-soft { background: var(--sky-soft); color: var(--sky); }
-    .bg-green-soft { background: var(--ok-bg); color: var(--ok); }
-    .bg-amber-soft { background: var(--warn-bg); color: var(--warn); }
-    .kpi-k { font-size: 12px; color: var(--muted); font-weight: 600; }
-    .kpi-v { font-size: 21px; font-weight: 800; margin-top: 4px; font-family: 'Plus Jakarta Sans', sans-serif; }
+        .btn-blue {
+            background: linear-gradient(135deg, #2563eb, #0284c7);
+            border: none;
+            color: #fff;
+            font-weight: 600;
+            border-radius: 10px;
+        }
+        .btn-blue:hover {
+            background: linear-gradient(135deg, #1d4ed8, #0369a1);
+            color: #fff;
+        }
+        .btn-outline-blue {
+            border: 1.5px solid #93c5fd;
+            color: var(--primary);
+            background: #eff6ff;
+            font-weight: 600;
+            border-radius: 10px;
+        }
+        html.dark .btn-outline-blue {
+            background: rgba(59,130,246,0.14);
+            border-color: rgba(59,130,246,0.4);
+            color: #93c5fd;
+        }
+        .btn-outline-blue:hover {
+            background: var(--primary);
+            border-color: var(--primary);
+            color: #fff;
+        }
+        .status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        .pill-online { background: var(--success-soft); color: #047857; }
+        .pill-offline { background: var(--danger-soft); color: #b91c1c; }
+        .pill-warn { background: var(--warning-soft); color: #b45309; }
+        .pill-blue { background: var(--primary-soft); color: #1d4ed8; }
+        .pill-sky { background: var(--sky-soft); color: #0369a1; }
+        .pill-gray { background: var(--surface); color: var(--muted); border: 1px solid var(--border); }
+        .pill-pro { background: linear-gradient(90deg, #f59e0b, #ea580c); color: #fff; }
+        html.dark .pill-online { color: #34d399; }
+        html.dark .pill-offline { color: #f87171; }
+        html.dark .pill-warn { color: #fbbf24; }
+        html.dark .pill-blue { color: #93c5fd; }
+        html.dark .pill-sky { color: #7dd3fc; }
 
-    .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 16px; }
-    .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 16px; }
-    .grid2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin-bottom: 16px; }
-    .chart-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
-    .chart-box { position: relative; height: 235px; width: 100%; }
-    .chart-box-sm { position: relative; height: 215px; width: 100%; }
-    .chart-box-tall { position: relative; height: 265px; width: 100%; }
+        .surface-box {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 10px 12px;
+        }
+        .chart-box { position: relative; height: 260px; width: 100%; }
+        .chart-box-tall { position: relative; height: 310px; width: 100%; }
 
-    .row-kv { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; padding: 7px 0; border-bottom: 1px dashed var(--border); }
-    .row-kv:last-child { border-bottom: none; }
-    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    .btn {
-      border: 1px solid var(--border); background: var(--card); color: var(--text);
-      border-radius: 10px; padding: 8px 12px; font-size: 12.5px; font-weight: 600;
-      cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
-      font-family: 'Plus Jakarta Sans', sans-serif; transition: .15s;
-    }
-    .btn:hover { background: var(--hover); }
-    .btn-ic { padding: 7px; }
-    .btn-blue { background: linear-gradient(135deg, #2563eb, #0284c7); color: #fff; border: none; box-shadow: 0 6px 14px rgba(37, 99, 235, 0.22); }
-    .btn-blue:hover { opacity: .93; background: linear-gradient(135deg, #1d4ed8, #0369a1); }
-    .btn-ok { background: var(--ok-bg); color: var(--ok); border-color: var(--ok-bd); }
-    .btn-warn { background: var(--warn-bg); color: var(--warn); border-color: var(--warn-bd); }
-    .btn-err { background: var(--err-bg); color: var(--err); border-color: var(--err-bd); }
-    .pill {
-      display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px;
-      font-size: 11px; font-weight: 700; background: var(--soft); border: 1px solid var(--border); color: var(--muted);
-    }
-    .pill-ok { background: var(--ok-bg); border-color: var(--ok-bd); color: var(--ok); }
-    .pill-warn { background: var(--warn-bg); border-color: var(--warn-bd); color: var(--warn); }
-    .pill-err { background: var(--err-bg); border-color: var(--err-bd); color: var(--err); }
-    .pill-pro { background: linear-gradient(90deg, #f59e0b, #ea580c); border: none; color: #fff; }
-    .feat-badge {
-      display: inline-flex; align-items: center; justify-content: center;
-      width: 24px; height: 24px; border-radius: 7px; margin-right: 3px;
-      background: var(--primary-soft); color: var(--primary);
-    }
+        /* Table (exact v2) */
+        .table thead th {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-size: 11.5px;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+            color: var(--muted);
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            white-space: nowrap;
+        }
+        .table tbody td {
+            vertical-align: middle;
+            font-size: 13.5px;
+            border-color: var(--row-border);
+        }
+        .table-hover tbody tr:hover { background: var(--surface); }
 
-    .table-wrap { overflow-x: auto; padding: 0; }
-    table { width: 100%; border-collapse: collapse; font-size: 12.5px; text-align: left; }
-    thead { background: var(--soft); color: var(--muted); text-transform: uppercase; font-size: 11px; }
-    th, td { padding: 11px 14px; border-bottom: 1px solid var(--border); vertical-align: middle; }
-    tbody tr:hover { background: var(--hover); }
-    input, select, textarea {
-      background: var(--input-bg); border: 1.5px solid var(--input-bd); color: var(--text);
-      border-radius: 10px; padding: 8px 12px; font-size: 13px; font-family: inherit; outline: none;
-    }
-    input:focus, select:focus, textarea:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37,99,235,0.14); }
-    .box-stat { background: var(--soft); border: 1px solid var(--border); border-radius: 12px; padding: 11px; text-align: center; }
-    .list-item {
-      background: var(--soft); border: 1px solid var(--border); border-radius: 12px;
-      padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px;
-      font-size: 12.5px; margin-bottom: 8px;
-    }
-    .log-box {
-      background: var(--log-bg); color: var(--log-text); border-radius: 14px;
-      padding: 14px; height: 68vh; overflow: auto; font-family: 'Fira Code', ui-monospace, monospace;
-      font-size: 11.5px; line-height: 1.55; white-space: pre-wrap;
-    }
-    .modal-bg { position: fixed; inset: 0; z-index: 1060; background: rgba(15, 23, 42, 0.6); display: flex; align-items: center; justify-content: center; padding: 16px; }
-    .modal-card { width: 100%; max-width: 430px; }
-    .spinner { width: 52px; height: 52px; margin: 0 auto; border: 4px solid var(--border); border-top-color: var(--primary); border-radius: 50%; animation: spin .85s linear infinite; }
-    @keyframes spin { to { transform: rotate(360deg); } }
-    .done-circle {
-      width: 54px; height: 54px; margin: 0 auto; border-radius: 50%;
-      background: var(--ok-bg); color: var(--ok); border: 2px solid var(--ok-bd);
-      display: flex; align-items: center; justify-content: center;
-    }
-    .bar-bg { width: 100%; height: 10px; border-radius: 99px; background: var(--soft); border: 1px solid var(--border); overflow: hidden; }
-    .bar-fill { height: 100%; background: linear-gradient(90deg, #2563eb, #0ea5e9); transition: width .3s; }
-    .toast {
-      position: fixed; bottom: 20px; right: 20px; z-index: 1090; max-width: 360px;
-      border-radius: 12px; padding: 11px 16px; font-size: 13px; font-weight: 700;
-      box-shadow: 0 12px 30px rgba(0,0,0,0.18); border: 1px solid var(--border);
-    }
-    .toast.ok { background: var(--ok-bg); border-color: var(--ok-bd); color: var(--ok); }
-    .toast.err { background: var(--err-bg); border-color: var(--err-bd); color: var(--err); }
-    .hidden { display: none !important; }
+        /* Console Terminal (exact v2) */
+        .terminal-box {
+            background: #0b192c;
+            color: #dbeafe;
+            font-family: 'Fira Code', monospace;
+            font-size: 12px;
+            line-height: 1.55;
+            border-radius: 12px;
+            padding: 14px;
+            height: 460px;
+            overflow-y: auto;
+            border: 1px solid #1e3a5f;
+            white-space: pre-wrap;
+        }
 
-    @media (max-width: 960px) {
-      #sidebar { transform: translateX(-100%); }
-      #sidebar.open { transform: translateX(0); }
-      .mobile-topbar { display: flex; }
-      #main { margin-left: 0; padding: 16px 14px 40px; }
-      .grid4 { grid-template-columns: repeat(2, 1fr); }
-      .grid3, .grid2 { grid-template-columns: 1fr; }
-    }
-  </style>
+        .tab-pane-custom { display: none; }
+        .tab-pane-custom.active { display: block; }
+
+        .toast-container-fixed {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            z-index: 2000;
+            max-width: 360px;
+        }
+        .modal-backdrop-custom {
+            position: fixed; inset: 0; z-index: 1060;
+            background: rgba(15, 23, 42, 0.58);
+            display: flex; align-items: center; justify-content: center; padding: 16px;
+        }
+
+        /* Animated Circular Broadcast Progress Spinner (exact v2) */
+        .bc-ring-wrap {
+            position: relative; width: 140px; height: 140px; margin: 0 auto 14px;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .bc-orbit {
+            position: absolute; inset: -6px; border-radius: 50%;
+            border: 3px solid transparent; border-top-color: #2563eb; border-right-color: #38bdf8;
+            animation: bcSpinOrbit 1s linear infinite; pointer-events: none;
+        }
+        .bc-orbit.done {
+            animation: none; border-color: rgba(16, 185, 129, 0.35);
+            box-shadow: 0 0 22px rgba(16, 185, 129, 0.28);
+        }
+        .bc-svg { width: 132px; height: 132px; transform: rotate(-90deg); }
+        .bc-track { fill: none; stroke: #e2e8f0; stroke-width: 9; }
+        html.dark .bc-track { stroke: #1e293b; }
+        .bc-progress {
+            fill: none; stroke: url(#bcGrad); stroke-width: 9; stroke-linecap: round;
+            stroke-dasharray: 351.86; stroke-dashoffset: 351.86;
+            transition: stroke-dashoffset 0.35s ease, stroke 0.3s ease;
+        }
+        .bc-progress.done { stroke: #10b981; }
+        .bc-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        .bc-pct { font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 800; font-size: 1.55rem; line-height: 1.1; }
+        .bc-stat-box { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px 8px; text-align: center; }
+        @keyframes bcSpinOrbit { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+        @media (max-width: 991.98px) {
+            #sidebar { transform: translateX(-100%); }
+            #sidebar.open { transform: translateX(0); }
+            #main { margin-left: 0; padding: 12px 10px 28px; }
+            .mobile-topbar { display: flex; }
+        }
+        @media (max-width: 767.98px) {
+            body { font-size: 12.5px; }
+            #pageTitle { font-size: 1.02rem !important; }
+            #pageSubtitle { font-size: 11px !important; }
+            .mobile-topbar .brand-title { font-size: 14px !important; }
+            h4, .fs-4 { font-size: 1.08rem !important; }
+            h5, .fs-5 { font-size: 0.96rem !important; }
+            h6, .fs-6 { font-size: 0.86rem !important; }
+            .small, small { font-size: 11px !important; }
+            .card-panel, .kpi-card { padding: 12px !important; border-radius: 12px; }
+            .sidebar-nav .nav-link { font-size: 12.5px; padding: 8px 12px; }
+            .nav-section-label { font-size: 9.5px; }
+            .table thead th { font-size: 10px; padding: 7px 6px; }
+            .table tbody td { font-size: 11.8px; padding: 7px 6px; }
+            .status-pill { font-size: 10.5px; padding: 2.5px 8px; gap: 4px; }
+            .btn, .btn-sm, .form-control, .form-select, .input-group-text { font-size: 12px !important; }
+            .terminal-box { font-size: 10.8px; height: 380px; padding: 10px; }
+            .chart-box { height: 220px; }
+            .chart-box-tall { height: 255px; }
+        }
+    </style>
 </head>
 <body>
-  <!-- Mobile Topbar -->
-  <div class="mobile-topbar">
-    <div style="display:flex; align-items:center; gap:10px;">
-      <button onclick="toggleSidebar()" class="btn btn-ic" title="Menu">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></svg>
-      </button>
-      <div class="jakarta" style="font-size:15px; font-weight:800;" id="brandMob">Fsub v2 Admin</div>
+
+<!-- Mobile Topbar (exact v2) -->
+<div class="mobile-topbar">
+    <div class="d-flex align-items-center gap-2">
+        <button class="btn btn-outline-blue btn-sm px-2 py-1" onclick="toggleSidebar()"><i class="bi bi-list fs-5"></i></button>
+        <span class="brand-title text-primary fs-6" id="brandMob">Fsub v2 Admin</span>
     </div>
-    <button id="themeBtnMob" onclick="toggleTheme()" class="btn" style="padding:7px 10px;"></button>
-  </div>
-  <div id="backdrop" class="sidebar-backdrop" onclick="toggleSidebar(false)"></div>
+    <div class="d-flex align-items-center gap-2">
+        <button id="themeBtnMob" class="btn btn-outline-blue btn-sm" onclick="toggleTheme()"></button>
+        <button class="btn btn-blue btn-sm" onclick="refreshCurrent()"><i class="bi bi-arrow-clockwise"></i></button>
+    </div>
+</div>
+<div id="backdrop" class="sidebar-backdrop" onclick="toggleSidebar(false)"></div>
 
-  <div class="app-shell">
-    <!-- Sidebar -->
+<div class="app-shell">
+    <!-- Sidebar (exact v2) -->
     <aside id="sidebar">
-      <div class="sidebar-brand">
-        <div class="brand-logo">
-          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg>
+        <div style="display:flex; flex-direction:column; min-height:0; flex:1;">
+            <div class="sidebar-brand">
+                <div class="brand-logo"><i class="bi bi-cpu-fill"></i></div>
+                <div style="min-width:0;">
+                    <div class="brand-title text-dark text-truncate" style="font-size:15px;" id="brandTitle">Fsub v2 Admin</div>
+                    <div class="text-muted text-truncate" style="font-size:11px;" id="mainBotBadge">@fsubbot</div>
+                </div>
+            </div>
+            <nav class="sidebar-nav">
+                <div class="nav-section-label">Utama</div>
+                <a class="nav-link active" data-tab="overview" onclick="switchTab('overview')"><i class="bi bi-grid-1x2-fill"></i> Overview</a>
+
+                <div class="nav-section-label">Manajemen</div>
+                <a class="nav-link" data-tab="bots" onclick="switchTab('bots')"><i class="bi bi-robot"></i> Kelola Bot Fsub</a>
+                <a class="nav-link" data-tab="akses" onclick="switchTab('akses')"><i class="bi bi-patch-check-fill"></i> Akses Deploy</a>
+
+                <div class="nav-section-label">Penjualan &amp; Seller</div>
+                <a class="nav-link" data-tab="sales" onclick="switchTab('sales')"><i class="bi bi-shop"></i> Sales &amp; Seller</a>
+
+                <div class="nav-section-label">Sistem</div>
+                <a class="nav-link" data-tab="broadcast" onclick="switchTab('broadcast')"><i class="bi bi-megaphone-fill"></i> Broadcast</a>
+                <a class="nav-link" data-tab="logs" onclick="switchTab('logs')"><i class="bi bi-terminal-fill"></i> Live Console</a>
+            </nav>
         </div>
-        <div style="min-width:0;">
-          <div class="jakarta" style="font-size:14.5px; font-weight:800;" id="brandTitle">Fsub v2</div>
-          <div class="sub" id="mainBotBadge">@fsubbot</div>
+        <div class="sidebar-footer">
+            <div class="d-flex align-items-center gap-2">
+                <div class="kpi-icon bg-blue-soft" style="width:34px;height:34px;font-size:15px;"><i class="bi bi-person-badge-fill"></i></div>
+                <div>
+                    <div class="fw-semibold" style="font-size:12.5px;">Owner</div>
+                    <div class="text-muted" style="font-size:11px;" id="sbUptime">Uptime: -</div>
+                </div>
+            </div>
+            <div class="d-flex align-items-center gap-1">
+                <button id="themeBtnSide" class="btn btn-sm btn-outline-blue rounded-3" title="Ganti Tema" onclick="toggleTheme()"></button>
+                <form action="/api/auth/logout" method="POST" class="m-0">
+                    <button class="btn btn-sm btn-outline-danger rounded-3" title="Keluar"><i class="bi bi-box-arrow-right"></i></button>
+                </form>
+            </div>
         </div>
-      </div>
-
-      <div class="sidebar-nav">
-        <div class="nav-section-label">Utama</div>
-        <button data-tab="overview" onclick="switchTab('overview')" class="nav-link active">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
-          <span>Overview</span>
-        </button>
-        <button data-tab="bots" onclick="switchTab('bots')" class="nav-link">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg>
-          <span>Kelola Bot Fsub</span>
-        </button>
-        <button data-tab="akses" onclick="switchTab('akses')" class="nav-link">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>
-          <span>Akses Deploy</span>
-        </button>
-
-        <div class="nav-section-label">Bisnis &amp; Operasional</div>
-        <button data-tab="sales" onclick="switchTab('sales')" class="nav-link">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>
-          <span>Sales &amp; Seller</span>
-        </button>
-        <button data-tab="broadcast" onclick="switchTab('broadcast')" class="nav-link">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
-          <span>Broadcast</span>
-        </button>
-        <button data-tab="logs" onclick="switchTab('logs')" class="nav-link">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg>
-          <span>Live Logs</span>
-        </button>
-      </div>
-
-      <div class="sidebar-footer">
-        <button id="themeBtnSide" onclick="toggleTheme()" class="btn" style="width:100%; justify-content:center;"></button>
-        <form action="/api/auth/logout" method="POST">
-          <button class="btn btn-err" style="width:100%; justify-content:center;">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
-            <span>Keluar</span>
-          </button>
-        </form>
-      </div>
     </aside>
 
-    <!-- Main -->
+    <!-- Main Content (exact v2) -->
     <main id="main">
-      <div id="toast" class="toast hidden"></div>
+        <div id="toast" class="toast-container-fixed d-none"></div>
 
-      <!-- TAB: OVERVIEW -->
-      <section id="tab-overview">
-        <div class="page-head">
-          <div><h1>System Overview</h1><div class="sub" id="hostOsInfo">Memuat info server...</div></div>
-          <div class="btn-row">
-            <span id="badgeMongo" class="pill">MongoDB: ...</span>
-            <span id="badgeRedis" class="pill">Redis: ...</span>
-            <button onclick="refreshOverview()" class="btn btn-blue">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
-              <span>Refresh</span>
-            </button>
-          </div>
-        </div>
-
-        <div class="grid4">
-          <div class="kpi-card">
-            <div><div class="kpi-k">Bot Fsub Aktif</div><div class="kpi-v" style="color:var(--ok);" id="statBotsOnline">0 / 0</div><div class="sub" id="statBotsPlan">Fsub: 0 · Pro: 0</div></div>
-            <div class="kpi-icon bg-green-soft"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg></div>
-          </div>
-          <div class="kpi-card">
-            <div><div class="kpi-k">Total End-User</div><div class="kpi-v" style="color:var(--primary);" id="statEndUsers">0</div><div class="sub" id="statMainUsers">Main: 0 · Akses: 0</div></div>
-            <div class="kpi-icon bg-blue-soft"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></div>
-          </div>
-          <div class="kpi-card">
-            <div><div class="kpi-k">RAM Proses (Rust)</div><div class="kpi-v" style="color:var(--sky);" id="statRss">0 MB</div><div class="sub" id="statRamHost">Host RAM: 0%</div></div>
-            <div class="kpi-icon bg-sky-soft"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="16" x="4" y="4" rx="2"/><rect width="6" height="6" x="9" y="9" rx="1"/><path d="M15 2v2"/><path d="M15 20v2"/><path d="M2 15h2"/><path d="M2 9h2"/><path d="M20 15h2"/><path d="M20 9h2"/><path d="M9 2v2"/><path d="M9 20v2"/></svg></div>
-          </div>
-          <div class="kpi-card">
-            <div><div class="kpi-k">Omset Bulan Ini</div><div class="kpi-v" style="color:var(--warn);" id="statMonthRev">Rp 0</div><div class="sub" id="statTodayRev">Hari ini: Rp 0</div></div>
-            <div class="kpi-icon bg-amber-soft"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg></div>
-          </div>
-        </div>
-
-        <div class="grid3">
-          <div class="card-panel">
-            <h2 class="h-ic" style="margin-bottom:10px;">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="8" x="2" y="2" rx="2" ry="2"/><rect width="20" height="8" x="2" y="14" rx="2" ry="2"/><line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/></svg>
-              <span>Resource Server</span>
-            </h2>
-            <div class="row-kv"><span class="sub">CPU Load</span><b id="statCpu">-</b></div>
-            <div class="row-kv"><span class="sub">Host RAM</span><b id="statRamDetail">-</b></div>
-            <div class="row-kv"><span class="sub">Disk Root</span><b id="statDiskDetail">-</b></div>
-            <div class="row-kv"><span class="sub">Engine Uptime</span><b id="statUptime">-</b></div>
-            <div class="row-kv"><span class="sub">WebApp URL</span><b id="statWebappUrl" style="max-width:170px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--primary);">-</b></div>
-          </div>
-
-          <div class="card-panel">
-            <h2 class="h-ic" style="margin-bottom:12px;">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
-              <span>Status Masa Aktif Bot</span>
-            </h2>
-            <div class="grid3" style="margin-bottom:12px;">
-              <div class="box-stat"><div class="jakarta" style="font-size:19px; font-weight:800; color:var(--ok);" id="statExpActive">0</div><div class="sub">Aman</div></div>
-              <div class="box-stat"><div class="jakarta" style="font-size:19px; font-weight:800; color:var(--warn);" id="statExpSoon">0</div><div class="sub">&le; 3 Hari</div></div>
-              <div class="box-stat"><div class="jakarta" style="font-size:19px; font-weight:800; color:var(--err);" id="statExpDead">0</div><div class="sub">Expired</div></div>
+        <!-- Header -->
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <div>
+                <h4 class="mb-0" id="pageTitle">Overview Server &amp; Bot Fsub</h4>
+                <div class="text-muted" style="font-size:12.5px;" id="pageSubtitle">Monitoring real-time bot filesharing, resource VPS, dan penjualan</div>
             </div>
-            <div class="grid2" style="margin-bottom:0;">
-              <button onclick="runExpiryCheck()" class="btn btn-warn" style="justify-content:center;">Cek Expired</button>
-              <button onclick="bulkRestartBots()" class="btn btn-blue" style="justify-content:center;">Hot-Reload</button>
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <button class="btn btn-outline-blue btn-sm" onclick="openAddBotModal()"><i class="bi bi-plus-circle-fill me-1"></i> Tambah Bot</button>
+                <button class="btn btn-blue btn-sm" onclick="refreshCurrent()"><i class="bi bi-arrow-clockwise me-1"></i> Refresh</button>
             </div>
-          </div>
-
-          <div class="card-panel">
-            <h2 class="h-ic" style="margin-bottom:10px;">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
-              <span>Top Seller &amp; Penjualan</span>
-            </h2>
-            <div class="row-kv"><span class="sub">Total Seller</span><b id="ovTotalSellers">0</b></div>
-            <div class="row-kv"><span class="sub">Omset All-Time</span><b style="color:var(--ok);" id="ovTotalRev">Rp 0</b></div>
-            <div class="row-kv"><span class="sub">Terjual Fsub / Pro</span><b id="ovPlanSold">0 / 0</b></div>
-            <div class="row-kv"><span class="sub">Top Seller</span><b style="color:var(--primary);" id="ovTopSeller">-</b></div>
-          </div>
         </div>
 
-        <!-- Overview Charts Row 1 -->
-        <div class="grid2">
-          <div class="card-panel">
-            <div class="chart-head">
-              <h2 class="h-ic">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg>
-                <span>Distribusi Paket Bot</span>
-              </h2>
-              <span class="pill">Doughnut</span>
+        <!-- ==================== TAB 1: OVERVIEW ==================== -->
+        <section id="tab-overview" class="tab-pane-custom active">
+            <!-- KPI Row (exact v2) -->
+            <div class="row g-3 mb-3">
+                <div class="col-6 col-xl-3">
+                    <div class="kpi-card">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <div>
+                                <div class="text-muted small fw-semibold">Bot Fsub Aktif</div>
+                                <div class="fs-4 fw-bold text-primary" id="statBotsOnline">0 / 0</div>
+                            </div>
+                            <div class="kpi-icon bg-blue-soft"><i class="bi bi-robot"></i></div>
+                        </div>
+                        <div class="small text-muted" id="statBotsPlan">Fsub: 0 • Pro: 0</div>
+                    </div>
+                </div>
+                <div class="col-6 col-xl-3">
+                    <div class="kpi-card">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <div>
+                                <div class="text-muted small fw-semibold">RAM VPS</div>
+                                <div class="fs-4 fw-bold text-dark" id="kpiRam">0%</div>
+                            </div>
+                            <div class="kpi-icon bg-sky-soft"><i class="bi bi-memory"></i></div>
+                        </div>
+                        <div class="progress mb-1" style="height:6px;"><div id="barRam" class="progress-bar bg-primary" style="width:0%"></div></div>
+                        <div class="small text-muted" id="statRamHost">0 / 0 GB • Bot: 0 MB</div>
+                    </div>
+                </div>
+                <div class="col-6 col-xl-3">
+                    <div class="kpi-card">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <div>
+                                <div class="text-muted small fw-semibold">Total End-User</div>
+                                <div class="fs-4 fw-bold text-dark" id="statEndUsers">0</div>
+                            </div>
+                            <div class="kpi-icon bg-green-soft"><i class="bi bi-people-fill"></i></div>
+                        </div>
+                        <div class="small text-muted" id="statMainUsers">Main: 0 • Akses: 0</div>
+                    </div>
+                </div>
+                <div class="col-6 col-xl-3">
+                    <div class="kpi-card">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <div>
+                                <div class="text-muted small fw-semibold">Omset Bulan Ini</div>
+                                <div class="fs-4 fw-bold text-dark" id="statMonthRev">Rp0</div>
+                            </div>
+                            <div class="kpi-icon bg-amber-soft"><i class="bi bi-wallet2"></i></div>
+                        </div>
+                        <div class="small text-muted" id="statTodayRev">Hari ini: Rp0</div>
+                    </div>
+                </div>
             </div>
-            <div class="chart-box"><canvas id="chartOvPlan"></canvas></div>
-          </div>
-          <div class="card-panel">
-            <div class="chart-head">
-              <h2 class="h-ic">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
-                <span>Penggunaan Resource Server (%)</span>
-              </h2>
-              <span class="pill">Bar</span>
+
+            <!-- Service Health + Quick Actions (exact v2) -->
+            <div class="row g-3 mb-3">
+                <div class="col-lg-7">
+                    <div class="card-panel h-100">
+                        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                            <h6 class="mb-0"><i class="bi bi-activity text-primary me-1"></i> Status Layanan &amp; Server</h6>
+                            <span class="status-pill pill-blue" id="hostOsInfo">-</span>
+                        </div>
+                        <div class="d-flex flex-wrap gap-2 mb-3">
+                            <span class="status-pill pill-gray" id="badgeMongo"><i class="bi bi-database"></i> MongoDB: -</span>
+                            <span class="status-pill pill-gray" id="badgeRedis"><i class="bi bi-lightning-charge"></i> Redis: -</span>
+                            <span class="status-pill pill-sky" id="badgeCpu"><i class="bi bi-cpu"></i> CPU: 0%</span>
+                            <span class="status-pill pill-blue" id="badgeDisk"><i class="bi bi-hdd-fill"></i> Disk: 0%</span>
+                        </div>
+                        <div class="row g-2 small">
+                            <div class="col-sm-4">
+                                <div class="surface-box">
+                                    <div class="text-muted">Engine Uptime</div>
+                                    <div class="fw-bold text-dark" id="statUptime">-</div>
+                                </div>
+                            </div>
+                            <div class="col-sm-4">
+                                <div class="surface-box">
+                                    <div class="text-muted">Omset All-Time</div>
+                                    <div class="fw-bold text-success" id="ovTotalRev">Rp0</div>
+                                </div>
+                            </div>
+                            <div class="col-sm-4">
+                                <div class="surface-box">
+                                    <div class="text-muted">Top Seller</div>
+                                    <div class="fw-bold text-primary text-truncate" id="ovTopSeller">-</div>
+                                </div>
+                            </div>
+                            <div class="col-12">
+                                <div class="surface-box d-flex justify-content-between align-items-center gap-2">
+                                    <div class="text-truncate">
+                                        <span class="text-muted">Portal URL: </span>
+                                        <code id="statWebappUrl">-</code>
+                                    </div>
+                                    <button class="btn btn-sm btn-outline-blue py-0 px-2" onclick="copyWebappUrl()" title="Salin URL"><i class="bi bi-clipboard"></i></button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-lg-5">
+                    <div class="card-panel h-100">
+                        <h6 class="mb-3"><i class="bi bi-lightning-fill text-primary me-1"></i> Status Masa Aktif &amp; Aksi Cepat</h6>
+                        <div class="row g-2 mb-3 text-center">
+                            <div class="col-4"><div class="surface-box"><div class="fs-5 fw-bold text-success" id="statExpActive">0</div><div class="small text-muted">Aman</div></div></div>
+                            <div class="col-4"><div class="surface-box"><div class="fs-5 fw-bold text-warning" id="statExpSoon">0</div><div class="small text-muted">&le; 3 Hari</div></div></div>
+                            <div class="col-4"><div class="surface-box"><div class="fs-5 fw-bold text-danger" id="statExpDead">0</div><div class="small text-muted">Expired</div></div></div>
+                        </div>
+                        <div class="d-grid gap-2">
+                            <button class="btn btn-blue btn-sm text-start py-2 px-3" onclick="openAddBotModal()">
+                                <i class="bi bi-plus-circle-fill me-2"></i> Tambah Bot FileSharing Baru
+                            </button>
+                            <button class="btn btn-outline-blue btn-sm text-start py-2 px-3" onclick="runExpiryCheck()">
+                                <i class="bi bi-calendar-check-fill me-2"></i> Cek &amp; Bersihkan Bot Expired
+                            </button>
+                            <button class="btn btn-outline-blue btn-sm text-start py-2 px-3" onclick="bulkRestartBots()">
+                                <i class="bi bi-arrow-repeat me-2"></i> Hot-Reload Seluruh Child Bot
+                            </button>
+                        </div>
+                    </div>
+                </div>
             </div>
-            <div class="chart-box"><canvas id="chartOvResources"></canvas></div>
-          </div>
-        </div>
 
-        <!-- Overview Charts Row 2 -->
-        <div class="grid3">
-          <div class="card-panel">
-            <div class="chart-head">
-              <h2 class="h-ic">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
-                <span>Status Bot Aktif</span>
-              </h2>
-              <span class="pill">Pie</span>
+            <!-- Overview Charts Row 1 (exact v2) -->
+            <div class="row g-3 mb-3">
+                <div class="col-lg-5">
+                    <div class="card-panel">
+                        <h6 class="mb-3"><i class="bi bi-pie-chart-fill text-primary me-1"></i> Distribusi Paket Bot</h6>
+                        <div class="chart-box"><canvas id="chartOvPlan"></canvas></div>
+                    </div>
+                </div>
+                <div class="col-lg-7">
+                    <div class="card-panel">
+                        <h6 class="mb-3"><i class="bi bi-bar-chart-fill text-primary me-1"></i> Ringkasan Beban Server (%)</h6>
+                        <div class="chart-box"><canvas id="chartOvResources"></canvas></div>
+                    </div>
+                </div>
             </div>
-            <div class="chart-box-sm"><canvas id="chartOvStatus"></canvas></div>
-          </div>
-          <div class="card-panel">
-            <div class="chart-head">
-              <h2 class="h-ic">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><rect width="4" height="7" x="7" y="10" rx="1"/><rect width="4" height="12" x="15" y="5" rx="1"/></svg>
-                <span>Sisa Masa Aktif Bot</span>
-              </h2>
-              <span class="pill">Bar</span>
+
+            <!-- Overview Charts Row 2 (exact v2 Analytics style) -->
+            <div class="row g-3">
+                <div class="col-md-6 col-xl-4">
+                    <div class="card-panel">
+                        <h6 class="mb-1"><i class="bi bi-circle-half text-primary me-1"></i> Status Bot Aktif</h6>
+                        <div class="text-muted small mb-3">Proporsi Bot Online &amp; Offline</div>
+                        <div class="chart-box"><canvas id="chartOvStatus"></canvas></div>
+                    </div>
+                </div>
+                <div class="col-md-6 col-xl-4">
+                    <div class="card-panel">
+                        <h6 class="mb-1"><i class="bi bi-bar-chart-steps text-primary me-1"></i> Sisa Masa Aktif Bot</h6>
+                        <div class="text-muted small mb-3">Kategori Aman, &le; 3 Hari &amp; Expired</div>
+                        <div class="chart-box"><canvas id="chartOvExpiry"></canvas></div>
+                    </div>
+                </div>
+                <div class="col-md-12 col-xl-4">
+                    <div class="card-panel">
+                        <h6 class="mb-1"><i class="bi bi-disc-fill text-primary me-1"></i> Pemakaian RAM VPS</h6>
+                        <div class="text-muted small mb-3">RAM Terpakai vs Tersedia (GB)</div>
+                        <div class="chart-box"><canvas id="chartOvRam"></canvas></div>
+                    </div>
+                </div>
             </div>
-            <div class="chart-box-sm"><canvas id="chartOvExpiry"></canvas></div>
-          </div>
-          <div class="card-panel">
-            <div class="chart-head">
-              <h2 class="h-ic">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" x2="2" y1="12" y2="12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><line x1="6" x2="6.01" y1="16" y2="16"/><line x1="10" x2="10.01" y1="16" y2="16"/></svg>
-                <span>Memori RAM VPS (GB)</span>
-              </h2>
-              <span class="pill">Doughnut</span>
+        </section>
+
+        <!-- ==================== TAB 2: BOTS ==================== -->
+        <section id="tab-bots" class="tab-pane-custom">
+            <div class="card-panel mb-3">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                    <div>
+                        <h6 class="mb-0"><i class="bi bi-robot text-primary me-1"></i> Daftar Bot FileSharing</h6>
+                        <div class="small text-muted">Hot-start/stop/restart tanpa restart server utama</div>
+                    </div>
+                    <div class="d-flex gap-2 flex-wrap">
+                        <input id="botSearch" class="form-control form-control-sm rounded-3" style="width:220px;" oninput="renderBots()" placeholder="Cari username / bot_id / owner...">
+                        <button onclick="openAddBotModal()" class="btn btn-blue btn-sm"><i class="bi bi-plus-lg me-1"></i> Tambah Bot</button>
+                        <button onclick="loadBots()" class="btn btn-outline-blue btn-sm"><i class="bi bi-arrow-clockwise"></i></button>
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead><tr><th>Bot</th><th>Status</th><th>Owner</th><th>Plan</th><th>Expired</th><th>Users / Fsub</th><th>Fitur</th><th class="text-end">Aksi</th></tr></thead>
+                        <tbody id="botsTableBody"></tbody>
+                    </table>
+                </div>
             </div>
-            <div class="chart-box-sm"><canvas id="chartOvRam"></canvas></div>
-          </div>
-        </div>
-      </section>
+        </section>
 
-      <!-- TAB: BOTS -->
-      <section id="tab-bots" class="hidden">
-        <div class="page-head">
-          <div><h1>Kelola Bot FileSharing</h1><div class="sub">Hot-start/stop/restart tanpa restart server utama</div></div>
-          <div class="btn-row">
-            <input id="botSearch" oninput="renderBots()" placeholder="Cari username / bot_id / owner..." />
-            <button onclick="openAddBotModal()" class="btn btn-blue">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
-              <span>Tambah Bot</span>
-            </button>
-            <button onclick="loadBots()" class="btn">Refresh</button>
-          </div>
-        </div>
-        <div class="card-panel table-wrap">
-          <table>
-            <thead><tr><th>Bot</th><th>Status</th><th>Owner</th><th>Plan</th><th>Expired</th><th>Users / Fsub</th><th>Fitur</th><th style="text-align:right;">Aksi</th></tr></thead>
-            <tbody id="botsTableBody"></tbody>
-          </table>
-        </div>
-      </section>
-
-      <!-- TAB: AKSES -->
-      <section id="tab-akses" class="hidden">
-        <div class="page-head">
-          <div><h1>Akses Deploy Belum Dipakai</h1><div class="sub">Pembeli yang sudah diberi /fsub atau /fsubpro dan belum deploy</div></div>
-          <div class="btn-row">
-            <button onclick="cleanupStaleAkses()" class="btn btn-warn">Bersihkan Akses Expired</button>
-            <button onclick="loadAkses()" class="btn">Refresh</button>
-          </div>
-        </div>
-        <div class="card-panel table-wrap">
-          <table>
-            <thead><tr><th>User ID</th><th>Plan</th><th>Expired</th><th style="text-align:right;">Aksi</th></tr></thead>
-            <tbody id="aksesTableBody"></tbody>
-          </table>
-        </div>
-      </section>
-
-      <!-- TAB: SALES -->
-      <section id="tab-sales" class="hidden">
-        <div class="page-head">
-          <div><h1>Pencatatan Seller &amp; Penjualan</h1><div class="sub">Transaksi, setoran /setor, koreksi seller, harga paket &amp; ekspor CSV</div></div>
-          <div class="btn-row">
-            <a href="/api/sales/export" class="btn btn-ok">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
-              <span>Export CSV</span>
-            </a>
-            <button onclick="loadSalesAll()" class="btn btn-blue">Refresh</button>
-          </div>
-        </div>
-
-        <div class="grid2">
-          <div class="card-panel">
-            <h2 style="margin-bottom:10px;">Harga Paket (per Bulan)</h2>
-            <div class="grid2" style="margin-bottom:10px;">
-              <div><div class="sub" style="margin-bottom:4px;">Fsub Biasa (Rp)</div><input id="priceFsub" type="number" style="width:100%;" /></div>
-              <div><div class="sub" style="margin-bottom:4px;">Fsub Pro (Rp)</div><input id="priceFsubPro" type="number" style="width:100%;" /></div>
+        <!-- ==================== TAB 3: AKSES ==================== -->
+        <section id="tab-akses" class="tab-pane-custom">
+            <div class="card-panel">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                    <div>
+                        <h6 class="mb-0"><i class="bi bi-patch-check-fill text-primary me-1"></i> Akses Deploy Belum Dipakai</h6>
+                        <div class="small text-muted">Pembeli yang sudah diberi /fsub atau /fsubpro dan belum deploy</div>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button onclick="cleanupStaleAkses()" class="btn btn-outline-warning btn-sm rounded-3"><i class="bi bi-broom me-1"></i> Bersihkan Expired</button>
+                        <button onclick="loadAkses()" class="btn btn-outline-blue btn-sm"><i class="bi bi-arrow-clockwise"></i></button>
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead><tr><th>User ID</th><th>Plan</th><th>Expired</th><th class="text-end">Aksi</th></tr></thead>
+                        <tbody id="aksesTableBody"></tbody>
+                    </table>
+                </div>
             </div>
-            <div style="display:flex; justify-content:space-between; align-items:center;">
-              <span class="sub" id="priceUpdatedAt">-</span>
-              <button onclick="savePrices()" class="btn btn-blue">Simpan Harga</button>
+        </section>
+
+        <!-- ==================== TAB 4: SALES & SELLER ==================== -->
+        <section id="tab-sales" class="tab-pane-custom">
+            <div class="row g-3 mb-3">
+                <div class="col-lg-6">
+                    <div class="card-panel h-100">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h6 class="mb-0"><i class="bi bi-tags-fill text-primary me-1"></i> Harga Paket (per Bulan)</h6>
+                            <a href="/api/sales/export" class="btn btn-sm btn-outline-success rounded-3"><i class="bi bi-download me-1"></i> Export CSV</a>
+                        </div>
+                        <div class="row g-2 mb-2">
+                            <div class="col-6"><label class="form-label small text-muted mb-1">Fsub Biasa (Rp)</label><input id="priceFsub" type="number" class="form-control form-control-sm"></div>
+                            <div class="col-6"><label class="form-label small text-muted mb-1">Fsub Pro (Rp)</label><input id="priceFsubPro" type="number" class="form-control form-control-sm"></div>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span class="small text-muted" id="priceUpdatedAt">-</span>
+                            <button onclick="savePrices()" class="btn btn-blue btn-sm"><i class="bi bi-check-lg me-1"></i> Simpan Harga</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-lg-6">
+                    <div class="card-panel h-100">
+                        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                            <h6 class="mb-0"><i class="bi bi-calendar3 text-primary me-1"></i> Ringkasan Bulanan</h6>
+                            <div class="d-flex gap-2">
+                                <select id="repMonth" class="form-select form-select-sm" style="width:95px;" onchange="loadMonthly()"></select>
+                                <input id="repYear" type="number" class="form-control form-control-sm" style="width:84px;" onchange="loadMonthly()">
+                            </div>
+                        </div>
+                        <div class="row g-2" id="monthlyStatsBox"></div>
+                    </div>
+                </div>
             </div>
-          </div>
 
-          <div class="card-panel">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-              <h2>Ringkasan Bulanan</h2>
-              <div class="btn-row"><select id="repMonth" onchange="loadMonthly()"></select><input id="repYear" type="number" onchange="loadMonthly()" style="width:84px;" /></div>
+            <!-- Sales Charts Row 1 (exact v2) -->
+            <div class="row g-3 mb-3">
+                <div class="col-lg-7">
+                    <div class="card-panel">
+                        <h6 class="mb-3"><i class="bi bi-bar-chart-fill text-primary me-1"></i> Omset Harian (14 Hari Terakhir)</h6>
+                        <div class="chart-box"><canvas id="chartSalesDaily"></canvas></div>
+                    </div>
+                </div>
+                <div class="col-lg-5">
+                    <div class="card-panel">
+                        <h6 class="mb-3"><i class="bi bi-pie-chart-fill text-primary me-1"></i> Komposisi Paket Terjual</h6>
+                        <div class="chart-box"><canvas id="chartSalesPlanPie"></canvas></div>
+                    </div>
+                </div>
             </div>
-            <div class="grid3" id="monthlyStatsBox" style="margin-bottom:0;"></div>
-          </div>
-        </div>
 
-        <!-- Sales Analytics Charts Row 1 -->
-        <div class="grid2">
-          <div class="card-panel">
-            <div class="chart-head">
-              <h2 class="h-ic">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
-                <span>Omset Harian (14 Hari Terakhir)</span>
-              </h2>
-              <span class="pill">Bar</span>
+            <!-- Sales Charts Row 2 (exact v2) -->
+            <div class="row g-3 mb-3">
+                <div class="col-lg-7">
+                    <div class="card-panel">
+                        <h6 class="mb-3"><i class="bi bi-graph-up-arrow text-primary me-1"></i> <span id="monthlyChartTitle">Tren Omset &amp; Transaksi (12 Bulan)</span></h6>
+                        <div class="chart-box-tall"><canvas id="chartSalesMonthly12"></canvas></div>
+                    </div>
+                </div>
+                <div class="col-lg-5">
+                    <div class="card-panel">
+                        <h6 class="mb-3"><i class="bi bi-trophy-fill text-primary me-1"></i> Performa Top Seller (Omset)</h6>
+                        <div class="chart-box-tall"><canvas id="chartSellerPerf"></canvas></div>
+                    </div>
+                </div>
             </div>
-            <div class="chart-box"><canvas id="chartSalesDaily"></canvas></div>
-          </div>
-          <div class="card-panel">
-            <div class="chart-head">
-              <h2 class="h-ic">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg>
-                <span>Komposisi Paket Terjual</span>
-              </h2>
-              <span class="pill">Doughnut</span>
+
+            <div class="row g-3 mb-3">
+                <div class="col-lg-6"><div class="card-panel"><h6 class="mb-3"><i class="bi bi-credit-card-2-front-fill text-primary me-1"></i> Pengajuan Setoran (/setor)</h6><div id="settlementsList" style="max-height:260px; overflow-y:auto;"></div></div></div>
+                <div class="col-lg-6"><div class="card-panel"><h6 class="mb-3"><i class="bi bi-pencil-square text-primary me-1"></i> Pengajuan Koreksi / Batal</h6><div id="adjustmentsList" style="max-height:260px; overflow-y:auto;"></div></div></div>
             </div>
-            <div class="chart-box"><canvas id="chartSalesPlanPie"></canvas></div>
-          </div>
-        </div>
 
-        <!-- Sales Analytics Charts Row 2 -->
-        <div class="grid2">
-          <div class="card-panel">
-            <div class="chart-head">
-              <h2 class="h-ic">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
-                <span id="monthlyChartTitle">Tren Omset &amp; Transaksi (12 Bulan)</span>
-              </h2>
-              <span class="pill">Bar + Line</span>
+            <div class="card-panel mb-3">
+                <h6 class="mb-3"><i class="bi bi-shop text-primary me-1"></i> Daftar Seller &amp; Tagihan</h6>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead><tr><th>Seller</th><th>Trx</th><th>Total Omset</th><th>Sudah Setor</th><th>Belum Setor</th><th>Status</th><th class="text-end">Aksi</th></tr></thead>
+                        <tbody id="sellersTableBody"></tbody>
+                    </table>
+                </div>
             </div>
-            <div class="chart-box-tall"><canvas id="chartSalesMonthly12"></canvas></div>
-          </div>
-          <div class="card-panel">
-            <div class="chart-head">
-              <h2 class="h-ic">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
-                <span>Performa Top Seller (Omset)</span>
-              </h2>
-              <span class="pill">Horizontal Bar</span>
+
+            <div class="card-panel">
+                <h6 class="mb-3"><i class="bi bi-receipt text-primary me-1"></i> Transaksi Terbaru</h6>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead><tr><th>ID &amp; Waktu</th><th>Seller</th><th>Buyer</th><th>Paket</th><th>Nominal</th><th>Status</th><th class="text-end">Aksi</th></tr></thead>
+                        <tbody id="txTableBody"></tbody>
+                    </table>
+                </div>
             </div>
-            <div class="chart-box-tall"><canvas id="chartSellerPerf"></canvas></div>
-          </div>
-        </div>
+        </section>
 
-        <div class="grid2">
-          <div class="card-panel"><h2 style="margin-bottom:10px;">Pengajuan Setoran (/setor)</h2><div id="settlementsList" style="max-height:260px; overflow-y:auto;"></div></div>
-          <div class="card-panel"><h2 style="margin-bottom:10px;">Pengajuan Koreksi / Batal</h2><div id="adjustmentsList" style="max-height:260px; overflow-y:auto;"></div></div>
-        </div>
+        <!-- ==================== TAB 5: BROADCAST ==================== -->
+        <section id="tab-broadcast" class="tab-pane-custom">
+            <div class="card-panel" style="max-width:640px;">
+                <h6 class="mb-3"><i class="bi bi-megaphone-fill text-primary me-1"></i> Broadcast Pesan Massal</h6>
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold text-muted">Target Penerima</label>
+                    <select id="bcTarget" class="form-select">
+                        <option value="main_users">Semua User Main Bot (botuser)</option>
+                        <option value="bot_owners">Semua Owner Bot FileSharing</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold text-muted">Isi Pesan (mendukung **bold**, `code`, HTML Telegram)</label>
+                    <textarea id="bcMessage" rows="6" class="form-control" placeholder="Tulis pesan broadcast..."></textarea>
+                </div>
+                <button onclick="startBroadcast()" class="btn btn-blue px-4 py-2">
+                    <i class="bi bi-send-fill me-1"></i> Kirim Broadcast Sekarang
+                </button>
+            </div>
+        </section>
 
-        <div class="card-panel table-wrap" style="margin-bottom:16px;">
-          <div style="padding:14px 16px; border-bottom:1px solid var(--border);"><h2>Daftar Seller &amp; Tagihan</h2></div>
-          <table>
-            <thead><tr><th>Seller</th><th>Trx</th><th>Total Omset</th><th>Sudah Setor</th><th>Belum Setor</th><th>Status</th><th style="text-align:right;">Aksi</th></tr></thead>
-            <tbody id="sellersTableBody"></tbody>
-          </table>
-        </div>
-
-        <div class="card-panel table-wrap">
-          <div style="padding:14px 16px; border-bottom:1px solid var(--border);"><h2>Transaksi Terbaru</h2></div>
-          <table>
-            <thead><tr><th>ID &amp; Waktu</th><th>Seller</th><th>Buyer</th><th>Paket</th><th>Nominal</th><th>Status</th><th style="text-align:right;">Aksi</th></tr></thead>
-            <tbody id="txTableBody"></tbody>
-          </table>
-        </div>
-      </section>
-
-      <!-- TAB: BROADCAST -->
-      <section id="tab-broadcast" class="hidden">
-        <div class="page-head">
-          <div><h1>Broadcast Pesan Massal</h1><div class="sub">Kirim pesan dengan modal spinner progress real-time</div></div>
-        </div>
-        <div class="card-panel" style="max-width:620px; display:flex; flex-direction:column; gap:12px;">
-          <div>
-            <div class="sub" style="margin-bottom:5px; font-weight:700;">Target Penerima</div>
-            <select id="bcTarget" style="width:100%;">
-              <option value="main_users">Semua User Main Bot (botuser)</option>
-              <option value="bot_owners">Semua Owner Bot FileSharing</option>
-            </select>
-          </div>
-          <div>
-            <div class="sub" style="margin-bottom:5px; font-weight:700;">Isi Pesan (mendukung **bold**, `code`, HTML Telegram)</div>
-            <textarea id="bcMessage" rows="6" style="width:100%;" placeholder="Tulis pesan broadcast..."></textarea>
-          </div>
-          <div>
-            <button onclick="startBroadcast()" class="btn btn-blue" style="padding:11px 22px; font-size:13.5px;">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
-              <span>Kirim Broadcast Sekarang</span>
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <!-- TAB: LOGS -->
-      <section id="tab-logs" class="hidden">
-        <div class="page-head">
-          <div><h1>Live Server Logs</h1><div class="sub" id="wsStatus">Menghubungkan WebSocket...</div></div>
-          <div class="btn-row">
-            <button onclick="document.getElementById('logBox').textContent=''" class="btn">Clear</button>
-            <button onclick="connectLogs()" class="btn btn-blue">Reconnect</button>
-          </div>
-        </div>
-        <pre id="logBox" class="log-box"></pre>
-      </section>
+        <!-- ==================== TAB 6: LIVE LOGS ==================== -->
+        <section id="tab-logs" class="tab-pane-custom">
+            <div class="card-panel">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                    <div>
+                        <h6 class="mb-0"><i class="bi bi-terminal-fill text-primary me-1"></i> Live Server Console</h6>
+                        <div class="small text-muted" id="wsStatus">Menghubungkan WebSocket...</div>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button onclick="document.getElementById('logBox').textContent=''" class="btn btn-outline-secondary btn-sm rounded-3"><i class="bi bi-trash me-1"></i> Clear</button>
+                        <button onclick="connectLogs()" class="btn btn-blue btn-sm"><i class="bi bi-arrow-clockwise me-1"></i> Reconnect</button>
+                    </div>
+                </div>
+                <pre id="logBox" class="terminal-box mb-0"></pre>
+            </div>
+        </section>
     </main>
-  </div>
+</div>
 
-  <!-- BROADCAST SPINNER MODAL -->
-  <div id="bcModal" class="modal-bg hidden">
-    <div class="card-panel modal-card" style="text-align:center; display:flex; flex-direction:column; gap:14px;">
-      <div>
-        <div id="bcSpinner" class="spinner"></div>
-        <div id="bcDoneIcon" class="done-circle hidden">
-          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+<!-- BROADCAST SPINNER MODAL (EXACT V2 CIRCULAR RING) -->
+<div id="bcModal" class="modal-backdrop-custom d-none">
+    <div class="card-panel text-center w-100" style="max-width:410px;">
+        <div class="bc-ring-wrap">
+            <div id="bcOrbit" class="bc-orbit"></div>
+            <svg class="bc-svg" viewBox="0 0 128 128">
+                <defs>
+                    <linearGradient id="bcGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                        <stop offset="0%" stop-color="#2563eb"/>
+                        <stop offset="100%" stop-color="#0ea5e9"/>
+                    </linearGradient>
+                </defs>
+                <circle class="bc-track" cx="64" cy="64" r="56"/>
+                <circle id="bcCircle" class="bc-progress" cx="64" cy="64" r="56"/>
+            </svg>
+            <div class="bc-center">
+                <div id="bcPct" class="bc-pct">0%</div>
+                <div class="text-muted" style="font-size:11px;" id="bcStateTxt">Mengirim</div>
+            </div>
         </div>
-      </div>
-      <div><h2 id="bcModalTitle" style="font-size:17px;">Mengirim Broadcast...</h2><div class="sub" id="bcModalSub">Mohon tunggu, pesan sedang dikirim</div></div>
-      <div class="bar-bg"><div id="bcBar" class="bar-fill" style="width:0%;"></div></div>
-      <div class="grid3" style="margin-bottom:0;">
-        <div class="box-stat"><div class="sub">Diproses</div><div class="jakarta" style="font-size:15px; font-weight:800;" id="bcSent">0 / 0</div></div>
-        <div class="box-stat"><div class="sub" style="color:var(--ok);">Berhasil</div><div class="jakarta" style="font-size:15px; font-weight:800; color:var(--ok);" id="bcOk">0</div></div>
-        <div class="box-stat"><div class="sub" style="color:var(--err);">Gagal</div><div class="jakarta" style="font-size:15px; font-weight:800; color:var(--err);" id="bcFail">0</div></div>
-      </div>
-      <button id="bcCloseBtn" onclick="closeBcModal()" class="btn btn-blue hidden" style="justify-content:center; padding:10px;">Tutup</button>
+        <h5 id="bcModalTitle" class="mb-1">Mengirim Broadcast...</h5>
+        <div id="bcModalSub" class="text-muted small mb-3">Mohon tunggu, pesan sedang dikirim</div>
+        <div class="row g-2 mb-3">
+            <div class="col-4"><div class="bc-stat-box"><div class="small text-muted">Diproses</div><div class="fw-bold" id="bcSent">0 / 0</div></div></div>
+            <div class="col-4"><div class="bc-stat-box"><div class="small text-success">Berhasil</div><div class="fw-bold text-success" id="bcOk">0</div></div></div>
+            <div class="col-4"><div class="bc-stat-box"><div class="small text-danger">Gagal</div><div class="fw-bold text-danger" id="bcFail">0</div></div></div>
+        </div>
+        <button id="bcCloseBtn" onclick="closeBcModal()" class="btn btn-blue w-100 d-none">Tutup</button>
     </div>
-  </div>
+</div>
 
-  <!-- ADD BOT MODAL -->
-  <div id="addBotModal" class="modal-bg hidden">
-    <div class="card-panel modal-card" style="display:flex; flex-direction:column; gap:12px;">
-      <div style="display:flex; justify-content:space-between; align-items:center;">
-        <h2>Tambah Bot FileSharing Baru</h2>
-        <button onclick="document.getElementById('addBotModal').classList.add('hidden')" class="btn btn-ic">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-        </button>
-      </div>
-      <div><div class="sub" style="margin-bottom:4px;">Bot Token (dari @BotFather)</div><input id="newBotToken" style="width:100%;" placeholder="123456:ABC..." /></div>
-      <div><div class="sub" style="margin-bottom:4px;">Owner Telegram User ID</div><input id="newBotOwner" type="number" style="width:100%;" placeholder="123456789" /></div>
-      <div class="grid2" style="margin-bottom:0;">
-        <div><div class="sub" style="margin-bottom:4px;">Plan</div><select id="newBotPlan" style="width:100%;"><option value="fsub">Fsub Biasa</option><option value="fsubpro">Fsub Pro</option></select></div>
-        <div><div class="sub" style="margin-bottom:4px;">Masa Aktif (Hari)</div><input id="newBotDays" type="number" value="30" style="width:100%;" /></div>
-      </div>
-      <button onclick="submitAddBot()" class="btn btn-blue" style="justify-content:center; padding:11px;">Simpan &amp; Aktifkan Bot</button>
+<!-- ADD BOT MODAL -->
+<div id="addBotModal" class="modal-backdrop-custom d-none">
+    <div class="card-panel w-100" style="max-width:430px;">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h6 class="mb-0"><i class="bi bi-robot text-primary me-1"></i> Tambah Bot FileSharing Baru</h6>
+            <button onclick="document.getElementById('addBotModal').classList.add('d-none')" class="btn btn-sm btn-outline-secondary rounded-3"><i class="bi bi-x-lg"></i></button>
+        </div>
+        <div class="mb-2"><label class="form-label small text-muted mb-1">Bot Token (dari @BotFather)</label><input id="newBotToken" class="form-control font-monospace" placeholder="123456:ABC..."></div>
+        <div class="mb-2"><label class="form-label small text-muted mb-1">Owner Telegram User ID</label><input id="newBotOwner" type="number" class="form-control font-monospace" placeholder="123456789"></div>
+        <div class="row g-2 mb-3">
+            <div class="col-6"><label class="form-label small text-muted mb-1">Plan</label><select id="newBotPlan" class="form-select"><option value="fsub">Fsub Biasa</option><option value="fsubpro">Fsub Pro</option></select></div>
+            <div class="col-6"><label class="form-label small text-muted mb-1">Masa Aktif (Hari)</label><input id="newBotDays" type="number" value="30" class="form-control"></div>
+        </div>
+        <button onclick="submitAddBot()" class="btn btn-blue w-100 py-2"><i class="bi bi-check-lg me-1"></i> Simpan &amp; Aktifkan Bot</button>
     </div>
-  </div>
+</div>
 
-  <script>
-    const SVG = {
-      sun: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>',
-      moon: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>',
-      refresh: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>',
-      play: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"/></svg>',
-      stop: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="5" y="5" rx="2"/></svg>',
-      cal: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>',
-      link: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>',
-      mail: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>',
-      trash: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>',
-      shield: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg>',
-      list: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" x2="21" y1="6" y2="6"/><line x1="8" x2="21" y1="12" y2="12"/><line x1="8" x2="21" y1="18" y2="18"/><line x1="3" x2="3.01" y1="6" y2="6"/><line x1="3" x2="3.01" y1="12" y2="12"/><line x1="3" x2="3.01" y1="18" y2="18"/></svg>',
-      gem: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12l4 6-10 13L2 9Z"/><path d="M2 9h20"/></svg>',
-      crown: '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z"/></svg>'
-    };
-
+<script>
     const tg = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
     if (tg) { try { tg.ready(); tg.expand(); } catch (_) {} }
 
-    const fmtRp = (n) => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
+    const fmtRp = (n) => 'Rp' + Number(n || 0).toLocaleString('id-ID');
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
-    let botsCache = [], ws = null, bcTimer = null;
+    let botsCache = [], ws = null, bcTimer = null, curTab = 'overview';
     const charts = {};
     let lastSysData = null, lastSalesOv = null, lastMonthlyRep = null;
     let chartRetries = 0;
 
+    const TAB_META = {
+        overview: ['Overview Server & Bot Fsub', 'Monitoring real-time bot filesharing, resource VPS, dan penjualan'],
+        bots: ['Kelola Bot FileSharing', 'Hot-start/stop/restart, ubah plan, dan kelola expired bot'],
+        akses: ['Akses Deploy Pending', 'Daftar pembeli yang sudah mendapat akses dan belum deploy'],
+        sales: ['Penjualan & Seller', 'Analitik grafik penjualan, tagihan seller, setoran & koreksi'],
+        broadcast: ['Broadcast Pesan Massal', 'Kirim pengumuman ke seluruh user dengan live circular progress'],
+        logs: ['Live Server Console', 'Log real-time engine Fsub v2 via WebSocket']
+    };
+
     function applyTheme(mode) {
-      const dark = mode === 'dark';
-      document.documentElement.classList.toggle('dark', dark);
-      const side = document.getElementById('themeBtnSide'), mob = document.getElementById('themeBtnMob');
-      if (side) side.innerHTML = dark ? (SVG.sun + '<span>Mode Terang</span>') : (SVG.moon + '<span>Mode Gelap</span>');
-      if (mob) mob.innerHTML = dark ? (SVG.sun + '<span>Terang</span>') : (SVG.moon + '<span>Gelap</span>');
-      localStorage.setItem('fsub_theme', dark ? 'dark' : 'light');
-      rerenderAllCharts();
+        const dark = mode === 'dark';
+        document.documentElement.classList.toggle('dark', dark);
+        const icon = dark ? '<i class="bi bi-sun-fill"></i>' : '<i class="bi bi-moon-stars-fill"></i>';
+        const side = document.getElementById('themeBtnSide'), mob = document.getElementById('themeBtnMob');
+        if (side) side.innerHTML = icon;
+        if (mob) mob.innerHTML = icon;
+        localStorage.setItem('fsub_theme', dark ? 'dark' : 'light');
+        rerenderAllCharts();
     }
     function toggleTheme() { applyTheme(document.documentElement.classList.contains('dark') ? 'light' : 'dark'); }
     applyTheme(localStorage.getItem('fsub_theme') || 'light');
 
     function toggleSidebar(force) {
-      const sb = document.getElementById('sidebar'), bd = document.getElementById('backdrop');
-      const open = typeof force === 'boolean' ? force : !sb.classList.contains('open');
-      sb.classList.toggle('open', open); bd.classList.toggle('show', open);
+        const sb = document.getElementById('sidebar'), bd = document.getElementById('backdrop');
+        const open = typeof force === 'boolean' ? force : !sb.classList.contains('open');
+        sb.classList.toggle('open', open); bd.classList.toggle('show', open);
     }
 
     function chartColors() {
-      const dark = document.documentElement.classList.contains('dark');
-      return {
-        text: dark ? '#cbd5e1' : '#475569',
-        grid: dark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(148, 163, 184, 0.24)',
-        border: dark ? '#111827' : '#ffffff',
-        empty: dark ? '#1e293b' : '#e2e8f0',
-        ramFree: dark ? '#1e3a5f' : '#bfdbfe'
-      };
+        const dark = document.documentElement.classList.contains('dark');
+        return {
+            text: dark ? '#cbd5e1' : '#475569',
+            grid: dark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(148, 163, 184, 0.24)',
+            border: dark ? '#111827' : '#ffffff',
+            empty: dark ? '#1e293b' : '#e2e8f0',
+            ramFree: dark ? '#1e3a5f' : '#bfdbfe'
+        };
     }
 
     function upsertChart(key, canvasId, config) {
-      if (typeof Chart === 'undefined') return;
-      const ctx = document.getElementById(canvasId);
-      if (!ctx) return;
-      if (charts[key]) charts[key].destroy();
-      charts[key] = new Chart(ctx, config);
+        if (typeof Chart === 'undefined') return;
+        const ctx = document.getElementById(canvasId);
+        if (!ctx) return;
+        if (charts[key]) charts[key].destroy();
+        charts[key] = new Chart(ctx, config);
     }
 
     function renderOverviewCharts(sys) {
-      if (!sys || typeof Chart === 'undefined') return;
-      const c = chartColors();
-      const b = sys.bots || {};
-      const h = sys.host || {};
-      const fsubN = Number(b.plan_fsub || 0), proN = Number(b.plan_fsubpro || 0);
-      const hasPlan = (fsubN + proN) > 0;
+        if (!sys || typeof Chart === 'undefined') return;
+        const c = chartColors(), b = sys.bots || {}, h = sys.host || {};
+        const fsubN = Number(b.plan_fsub || 0), proN = Number(b.plan_fsubpro || 0);
+        const hasPlan = (fsubN + proN) > 0;
 
-      // 1. Doughnut: Distribusi Paket Bot
-      upsertChart('ovPlan', 'chartOvPlan', {
-        type: 'doughnut',
-        data: {
-          labels: hasPlan ? [`Fsub Biasa (${fsubN})`, `Fsub Pro (${proN})`] : ['Belum ada bot'],
-          datasets: [{
-            data: hasPlan ? [fsubN, proN] : [1],
-            backgroundColor: hasPlan ? ['#38bdf8', '#2563eb'] : [c.empty],
-            borderColor: c.border,
-            borderWidth: 2
-          }]
-        },
-        options: {
-          responsive: true, maintainAspectRatio: false, cutout: '64%',
-          plugins: { legend: { position: 'bottom', labels: { color: c.text, boxWidth: 12, padding: 14 } } }
-        }
-      });
+        upsertChart('ovPlan', 'chartOvPlan', {
+            type: 'doughnut',
+            data: {
+                labels: hasPlan ? [`Fsub Biasa (${fsubN})`, `Fsub Pro (${proN})`] : ['Belum ada bot'],
+                datasets: [{ data: hasPlan ? [fsubN, proN] : [1], backgroundColor: hasPlan ? ['#38bdf8', '#2563eb'] : [c.empty], borderColor: c.border, borderWidth: 2 }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, cutout: '64%', plugins: { legend: { position: 'bottom', labels: { color: c.text } } } }
+        });
 
-      // 2. Bar: Resource Server (%)
-      upsertChart('ovRes', 'chartOvResources', {
-        type: 'bar',
-        data: {
-          labels: ['CPU Load (%)', 'RAM VPS (%)', 'Disk Root (%)'],
-          datasets: [{
-            label: 'Penggunaan (%)',
-            data: [Number(h.cpu_pct || 0), Number(h.ram_pct || 0), Number(h.disk_pct || 0)],
-            backgroundColor: ['#0ea5e9', '#2563eb', '#1d4ed8'],
-            borderRadius: 8,
-            maxBarThickness: 54
-          }]
-        },
-        options: {
-          responsive: true, maintainAspectRatio: false,
-          plugins: { legend: { display: false } },
-          scales: {
-            x: { ticks: { color: c.text }, grid: { display: false } },
-            y: { beginAtZero: true, max: 100, ticks: { color: c.text, callback: v => v + '%' }, grid: { color: c.grid } }
-          }
-        }
-      });
+        upsertChart('ovRes', 'chartOvResources', {
+            type: 'bar',
+            data: {
+                labels: ['CPU Load (%)', 'RAM VPS (%)', 'Disk / (%)'],
+                datasets: [{ label: 'Penggunaan (%)', data: [Number(h.cpu_pct || 0), Number(h.ram_pct || 0), Number(h.disk_pct || 0)], backgroundColor: ['#0ea5e9', '#2563eb', '#1d4ed8'], borderRadius: 8, maxBarThickness: 54 }]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+                scales: { x: { ticks: { color: c.text }, grid: { display: false } }, y: { beginAtZero: true, max: 100, ticks: { color: c.text, callback: v => v + '%' }, grid: { color: c.grid } } }
+            }
+        });
 
-      // 3. Pie: Status Bot (Online vs Offline)
-      const onN = Number(b.online || 0), offN = Number(b.offline || 0);
-      const hasStatus = (onN + offN) > 0;
-      upsertChart('ovStatus', 'chartOvStatus', {
-        type: 'pie',
-        data: {
-          labels: hasStatus ? [`Online (${onN})`, `Offline (${offN})`] : ['Belum ada bot'],
-          datasets: [{
-            data: hasStatus ? [onN, offN] : [1],
-            backgroundColor: hasStatus ? ['#10b981', '#ef4444'] : [c.empty],
-            borderColor: c.border,
-            borderWidth: 2
-          }]
-        },
-        options: {
-          responsive: true, maintainAspectRatio: false,
-          plugins: { legend: { position: 'bottom', labels: { color: c.text, boxWidth: 12, padding: 12 } } }
-        }
-      });
+        const onN = Number(b.online || 0), offN = Number(b.offline || 0), hasStatus = (onN + offN) > 0;
+        upsertChart('ovStatus', 'chartOvStatus', {
+            type: 'pie',
+            data: {
+                labels: hasStatus ? [`Online (${onN})`, `Offline (${offN})`] : ['Belum ada bot'],
+                datasets: [{ data: hasStatus ? [onN, offN] : [1], backgroundColor: hasStatus ? ['#10b981', '#ef4444'] : [c.empty], borderColor: c.border, borderWidth: 2 }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { color: c.text } } } }
+        });
 
-      // 4. Bar: Sisa Masa Aktif Bot
-      upsertChart('ovExp', 'chartOvExpiry', {
-        type: 'bar',
-        data: {
-          labels: ['Aman', '≤ 3 Hari', 'Expired'],
-          datasets: [{
-            label: 'Jumlah Bot',
-            data: [Number(b.exp_active || 0), Number(b.exp_soon_3d || 0), Number(b.exp_expired || 0)],
-            backgroundColor: ['#10b981', '#f59e0b', '#ef4444'],
-            borderRadius: 7,
-            maxBarThickness: 44
-          }]
-        },
-        options: {
-          responsive: true, maintainAspectRatio: false,
-          plugins: { legend: { display: false } },
-          scales: {
-            x: { ticks: { color: c.text }, grid: { display: false } },
-            y: { beginAtZero: true, ticks: { color: c.text, precision: 0 }, grid: { color: c.grid } }
-          }
-        }
-      });
+        upsertChart('ovExp', 'chartOvExpiry', {
+            type: 'bar',
+            data: {
+                labels: ['Aman', '≤ 3 Hari', 'Expired'],
+                datasets: [{ label: 'Jumlah Bot', data: [Number(b.exp_active || 0), Number(b.exp_soon_3d || 0), Number(b.exp_expired || 0)], backgroundColor: ['#10b981', '#f59e0b', '#ef4444'], borderRadius: 7, maxBarThickness: 44 }]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+                scales: { x: { ticks: { color: c.text }, grid: { display: false } }, y: { beginAtZero: true, ticks: { color: c.text, precision: 0 }, grid: { color: c.grid } } }
+            }
+        });
 
-      // 5. Doughnut: Memori RAM VPS (GB)
-      const ramTot = Number(h.ram_total_gb || 0);
-      const ramFree = Number(h.ram_free_gb || 0);
-      const ramUsed = Math.max(0, Number((ramTot - ramFree).toFixed(2)));
-      const hasRam = ramTot > 0;
-      upsertChart('ovRam', 'chartOvRam', {
-        type: 'doughnut',
-        data: {
-          labels: hasRam ? [`Terpakai (${ramUsed} GB)`, `Tersedia (${ramFree} GB)`] : ['Data RAM tidak tersedia'],
-          datasets: [{
-            data: hasRam ? [ramUsed, ramFree] : [1],
-            backgroundColor: hasRam ? ['#2563eb', c.ramFree] : [c.empty],
-            borderColor: c.border,
-            borderWidth: 2
-          }]
-        },
-        options: {
-          responsive: true, maintainAspectRatio: false, cutout: '62%',
-          plugins: { legend: { position: 'bottom', labels: { color: c.text, boxWidth: 12, padding: 12 } } }
-        }
-      });
+        const ramTot = Number(h.ram_total_gb || 0), ramFree = Number(h.ram_free_gb || 0);
+        const ramUsed = Math.max(0, Number((ramTot - ramFree).toFixed(2)));
+        upsertChart('ovRam', 'chartOvRam', {
+            type: 'doughnut',
+            data: {
+                labels: ramTot > 0 ? [`Terpakai (${ramUsed} GB)`, `Tersedia (${ramFree} GB)`] : ['RAM N/A'],
+                datasets: [{ data: ramTot > 0 ? [ramUsed, ramFree] : [1], backgroundColor: ramTot > 0 ? ['#2563eb', c.ramFree] : [c.empty], borderColor: c.border, borderWidth: 2 }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, cutout: '60%', plugins: { legend: { position: 'bottom', labels: { color: c.text } } } }
+        });
     }
 
     function renderSalesCharts(o) {
-      if (!o || typeof Chart === 'undefined') return;
-      const c = chartColors();
+        if (!o || typeof Chart === 'undefined') return;
+        const c = chartColors();
+        const daily = o.daily_series || [];
+        upsertChart('salesDaily', 'chartSalesDaily', {
+            type: 'bar',
+            data: {
+                labels: daily.length ? daily.map(d => String(d.date || '').slice(5)) : ['Belum ada data'],
+                datasets: [{ label: 'Omzet Harian (Rp)', data: daily.length ? daily.map(d => Number(d.revenue || 0)) : [0], backgroundColor: '#2563eb', borderRadius: 6 }]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+                scales: { x: { ticks: { color: c.text }, grid: { display: false } }, y: { beginAtZero: true, ticks: { color: c.text }, grid: { color: c.grid } } }
+            }
+        });
 
-      // 1. Bar: Omset Harian (14 Hari Terakhir)
-      const daily = o.daily_series || [];
-      upsertChart('salesDaily', 'chartSalesDaily', {
-        type: 'bar',
-        data: {
-          labels: daily.length ? daily.map(d => String(d.date || '').slice(5)) : ['Belum ada data'],
-          datasets: [{
-            label: 'Omset Harian (Rp)',
-            data: daily.length ? daily.map(d => Number(d.revenue || 0)) : [0],
-            backgroundColor: '#2563eb',
-            borderRadius: 6,
-            maxBarThickness: 32
-          }]
-        },
-        options: {
-          responsive: true, maintainAspectRatio: false,
-          plugins: {
-            legend: { display: false },
-            tooltip: { callbacks: { label: ctx => fmtRp(ctx.parsed.y) } }
-          },
-          scales: {
-            x: { ticks: { color: c.text }, grid: { display: false } },
-            y: { beginAtZero: true, ticks: { color: c.text, callback: v => 'Rp ' + Number(v).toLocaleString('id-ID') }, grid: { color: c.grid } }
-          }
+        const fRev = Number(o.fsub_revenue || 0), pRev = Number(o.fsubpro_revenue || 0);
+        const fSold = Number(o.fsub_sold || 0), pSold = Number(o.fsubpro_sold || 0);
+        const hasSales = (fRev + pRev) > 0 || (fSold + pSold) > 0;
+        upsertChart('salesPlanPie', 'chartSalesPlanPie', {
+            type: 'doughnut',
+            data: {
+                labels: hasSales ? [`Fsub (${fSold})`, `Fsub Pro (${pSold})`] : ['Belum ada transaksi'],
+                datasets: [{ data: hasSales ? ((fRev + pRev) > 0 ? [fRev, pRev] : [fSold, pSold]) : [1], backgroundColor: hasSales ? ['#38bdf8', '#2563eb'] : [c.empty], borderColor: c.border, borderWidth: 2 }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, cutout: '60%', plugins: { legend: { position: 'bottom', labels: { color: c.text } } } }
+        });
+
+        const perf = (o.seller_performance || []).slice(0, 10);
+        upsertChart('sellerPerf', 'chartSellerPerf', {
+            type: 'bar',
+            data: {
+                labels: perf.length ? perf.map(p => `${p.seller_name} (${p.seller_id})`) : ['Belum ada seller'],
+                datasets: [{ label: 'Omzet (Rp)', data: perf.length ? perf.map(p => Number(p.total_revenue || 0)) : [0], backgroundColor: '#2563eb', borderRadius: 6 }]
+            },
+            options: {
+                indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+                scales: { x: { beginAtZero: true, ticks: { color: c.text }, grid: { color: c.grid } }, y: { ticks: { color: c.text }, grid: { display: false } } }
+            }
+        });
+
+        if (!lastMonthlyRep && Array.isArray(o.monthly_series) && o.monthly_series.length) {
+            renderMonthly12Chart(o.monthly_series, new Date().getFullYear());
         }
-      });
-
-      // 2. Doughnut: Komposisi Penjualan Paket
-      const fRev = Number(o.fsub_revenue || 0), pRev = Number(o.fsubpro_revenue || 0);
-      const fSold = Number(o.fsub_sold || 0), pSold = Number(o.fsubpro_sold || 0);
-      const hasSales = (fRev + pRev) > 0 || (fSold + pSold) > 0;
-      const pieData = (fRev + pRev) > 0 ? [fRev, pRev] : [fSold, pSold];
-      upsertChart('salesPlanPie', 'chartSalesPlanPie', {
-        type: 'doughnut',
-        data: {
-          labels: hasSales ? [`Fsub Biasa (${fSold} trx)`, `Fsub Pro (${pSold} trx)`] : ['Belum ada transaksi'],
-          datasets: [{
-            data: hasSales ? pieData : [1],
-            backgroundColor: hasSales ? ['#38bdf8', '#2563eb'] : [c.empty],
-            borderColor: c.border,
-            borderWidth: 2
-          }]
-        },
-        options: {
-          responsive: true, maintainAspectRatio: false, cutout: '62%',
-          plugins: {
-            legend: { position: 'bottom', labels: { color: c.text, boxWidth: 12, padding: 14 } },
-            tooltip: { callbacks: { label: ctx => hasSales ? `${ctx.label}: ${fmtRp(ctx.parsed)}` : 'Belum ada transaksi' } }
-          }
-        }
-      });
-
-      // 3. Horizontal Bar: Performa Top Seller
-      const perf = (o.seller_performance || []).slice(0, 10);
-      upsertChart('sellerPerf', 'chartSellerPerf', {
-        type: 'bar',
-        data: {
-          labels: perf.length ? perf.map(p => `${p.seller_name} (${p.seller_id})`) : ['Belum ada seller'],
-          datasets: [{
-            label: 'Total Omset (Rp)',
-            data: perf.length ? perf.map(p => Number(p.total_revenue || 0)) : [0],
-            backgroundColor: '#2563eb',
-            borderRadius: 6,
-            maxBarThickness: 28
-          }]
-        },
-        options: {
-          indexAxis: 'y', responsive: true, maintainAspectRatio: false,
-          plugins: {
-            legend: { display: false },
-            tooltip: { callbacks: { label: ctx => fmtRp(ctx.parsed.x) } }
-          },
-          scales: {
-            x: { beginAtZero: true, ticks: { color: c.text, callback: v => 'Rp ' + Number(v).toLocaleString('id-ID') }, grid: { color: c.grid } },
-            y: { ticks: { color: c.text }, grid: { display: false } }
-          }
-        }
-      });
-
-      // Fallback render 12-month chart from overview if monthly report hasn't loaded yet
-      if (!lastMonthlyRep && Array.isArray(o.monthly_series) && o.monthly_series.length) {
-        renderMonthly12Chart(o.monthly_series, new Date().getFullYear());
-      }
     }
 
     function renderMonthly12Chart(series, year) {
-      if (!Array.isArray(series) || typeof Chart === 'undefined') return;
-      const c = chartColors();
-      const titleEl = document.getElementById('monthlyChartTitle');
-      if (titleEl && year) titleEl.textContent = `Tren Omset & Transaksi (${year})`;
-      upsertChart('salesMonthly12', 'chartSalesMonthly12', {
-        type: 'bar',
-        data: {
-          labels: series.map(m => String(m.label || '').slice(0, 3)),
-          datasets: [
-            {
-              label: 'Omset (Rp)',
-              data: series.map(m => Number(m.revenue || 0)),
-              backgroundColor: '#0284c7',
-              borderRadius: 6,
-              maxBarThickness: 28,
-              yAxisID: 'y'
+        if (!Array.isArray(series) || typeof Chart === 'undefined') return;
+        const c = chartColors();
+        const titleEl = document.getElementById('monthlyChartTitle');
+        if (titleEl && year) titleEl.textContent = `Tren Omset & Transaksi (${year})`;
+        upsertChart('salesMonthly12', 'chartSalesMonthly12', {
+            type: 'bar',
+            data: {
+                labels: series.map(m => String(m.label || '').slice(0, 3)),
+                datasets: [
+                    { label: 'Omzet (Rp)', data: series.map(m => Number(m.revenue || 0)), backgroundColor: '#0284c7', borderRadius: 6, yAxisID: 'y' },
+                    { label: 'Transaksi', data: series.map(m => Number(m.transactions || 0)), type: 'line', borderColor: '#10b981', backgroundColor: '#10b981', tension: 0.3, yAxisID: 'y1' }
+                ]
             },
-            {
-              label: 'Transaksi',
-              data: series.map(m => Number(m.transactions || 0)),
-              type: 'line',
-              borderColor: '#10b981',
-              backgroundColor: '#10b981',
-              tension: 0.32,
-              pointRadius: 3.5,
-              yAxisID: 'y1'
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                plugins: { legend: { position: 'bottom', labels: { color: c.text } } },
+                scales: {
+                    x: { ticks: { color: c.text }, grid: { display: false } },
+                    y: { beginAtZero: true, position: 'left', ticks: { color: c.text }, grid: { color: c.grid } },
+                    y1: { beginAtZero: true, position: 'right', ticks: { color: c.text, precision: 0 }, grid: { drawOnChartArea: false } }
+                }
             }
-          ]
-        },
-        options: {
-          responsive: true, maintainAspectRatio: false,
-          plugins: {
-            legend: { position: 'bottom', labels: { color: c.text, boxWidth: 12, padding: 12 } }
-          },
-          scales: {
-            x: { ticks: { color: c.text }, grid: { display: false } },
-            y: { beginAtZero: true, position: 'left', ticks: { color: c.text, callback: v => 'Rp ' + Number(v).toLocaleString('id-ID') }, grid: { color: c.grid } },
-            y1: { beginAtZero: true, position: 'right', ticks: { color: c.text, precision: 0 }, grid: { drawOnChartArea: false } }
-          }
-        }
-      });
+        });
     }
 
     function rerenderAllCharts() {
-      if (typeof Chart === 'undefined') {
-        if (chartRetries < 15) {
-          chartRetries++;
-          setTimeout(rerenderAllCharts, 300);
+        if (typeof Chart === 'undefined') {
+            if (chartRetries < 15) { chartRetries++; setTimeout(rerenderAllCharts, 300); }
+            return;
         }
-        return;
-      }
-      const ovEl = document.getElementById('tab-overview');
-      const salesEl = document.getElementById('tab-sales');
-      const ovVisible = ovEl && !ovEl.classList.contains('hidden');
-      const salesVisible = salesEl && !salesEl.classList.contains('hidden');
-      if (ovVisible && lastSysData) renderOverviewCharts(lastSysData);
-      if (salesVisible && lastSalesOv) renderSalesCharts(lastSalesOv);
-      if (salesVisible && lastMonthlyRep) renderMonthly12Chart(lastMonthlyRep.yearly_series, lastMonthlyRep.year);
+        const ovEl = document.getElementById('tab-overview'), salesEl = document.getElementById('tab-sales');
+        if (ovEl && ovEl.classList.contains('active') && lastSysData) renderOverviewCharts(lastSysData);
+        if (salesEl && salesEl.classList.contains('active') && lastSalesOv) renderSalesCharts(lastSalesOv);
+        if (salesEl && salesEl.classList.contains('active') && lastMonthlyRep) renderMonthly12Chart(lastMonthlyRep.yearly_series, lastMonthlyRep.year);
     }
     window.__onChartJsReady = () => rerenderAllCharts();
     window.addEventListener('DOMContentLoaded', () => rerenderAllCharts());
     window.addEventListener('load', () => rerenderAllCharts());
 
     function toast(msg, ok = true) {
-      const el = document.getElementById('toast');
-      el.textContent = msg; el.className = 'toast ' + (ok ? 'ok' : 'err');
-      el.classList.remove('hidden'); setTimeout(() => el.classList.add('hidden'), 3600);
+        const el = document.getElementById('toast');
+        el.innerHTML = `<div class="alert ${ok ? 'alert-success' : 'alert-danger'} shadow-sm py-2 px-3 mb-0 small fw-semibold"><i class="bi ${ok ? 'bi-check-circle-fill' : 'bi-exclamation-circle-fill'} me-1"></i> ${esc(msg)}</div>`;
+        el.classList.remove('d-none');
+        setTimeout(() => el.classList.add('d-none'), 3500);
     }
     function fmtUptime(secs) {
-      const d = Math.floor(secs / 86400), h = Math.floor((secs % 86400) / 3600), m = Math.floor((secs % 3600) / 60);
-      return `${d}h ${h}j ${m}m`;
+        const d = Math.floor(secs / 86400), h = Math.floor((secs % 86400) / 3600), m = Math.floor((secs % 3600) / 60);
+        return `${d}h ${h}j ${m}m`;
     }
     async function postForm(url, obj) {
-      const res = await fetch(url, { method: 'POST', body: new URLSearchParams(obj) });
-      return res.json();
+        const res = await fetch(url, { method: 'POST', body: new URLSearchParams(obj) });
+        return res.json();
+    }
+    function copyWebappUrl() {
+        const u = document.getElementById('statWebappUrl').textContent || '';
+        if (u && u !== '-' && navigator.clipboard) { navigator.clipboard.writeText(u); toast('Portal URL disalin!'); }
     }
     function switchTab(name) {
-      ['overview', 'bots', 'akses', 'sales', 'broadcast', 'logs'].forEach(t => document.getElementById('tab-' + t).classList.toggle('hidden', t !== name));
-      document.querySelectorAll('.nav-link').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
-      toggleSidebar(false);
-      if (name === 'overview') refreshOverview();
-      if (name === 'bots') loadBots();
-      if (name === 'akses') loadAkses();
-      if (name === 'sales') loadSalesAll();
-      if (name === 'logs' && !ws) connectLogs();
+        curTab = name;
+        ['overview', 'bots', 'akses', 'sales', 'broadcast', 'logs'].forEach(t => document.getElementById('tab-' + t).classList.toggle('active', t === name));
+        document.querySelectorAll('#sidebar .nav-link').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+        if (TAB_META[name]) {
+            document.getElementById('pageTitle').textContent = TAB_META[name][0];
+            document.getElementById('pageSubtitle').textContent = TAB_META[name][1];
+        }
+        toggleSidebar(false);
+        refreshCurrent();
+    }
+    function refreshCurrent() {
+        if (curTab === 'overview') refreshOverview();
+        if (curTab === 'bots') loadBots();
+        if (curTab === 'akses') loadAkses();
+        if (curTab === 'sales') loadSalesAll();
+        if (curTab === 'logs' && !ws) connectLogs();
     }
 
     async function refreshOverview() {
-      const [sysRes, salesRes] = await Promise.all([
-        fetch('/api/system/stats').then(r => r.json()),
-        fetch('/api/sales/overview').then(r => r.json())
-      ]);
-      if (sysRes.success) {
-        document.getElementById('brandTitle').textContent = sysRes.brand || 'Fsub v2';
-        document.getElementById('brandMob').textContent = (sysRes.brand || 'Fsub v2') + ' Admin';
-        document.getElementById('mainBotBadge').textContent = '@' + (sysRes.main_bot?.username || 'bot');
-        document.getElementById('hostOsInfo').textContent = `${sysRes.host.os_name} · ${sysRes.host.cpu_cores} Core · Load ${sysRes.host.load_avg}`;
-        document.getElementById('badgeMongo').textContent = sysRes.services.mongo ? 'MongoDB: Online' : 'MongoDB: Offline';
-        document.getElementById('badgeMongo').className = 'pill ' + (sysRes.services.mongo ? 'pill-ok' : 'pill-err');
-        document.getElementById('badgeRedis').textContent = sysRes.services.redis ? 'Redis: Online' : 'Redis: RAM Fallback';
-        document.getElementById('badgeRedis').className = 'pill ' + (sysRes.services.redis ? 'pill-ok' : 'pill-warn');
-        document.getElementById('statBotsOnline').textContent = `${sysRes.bots.online} / ${sysRes.bots.total}`;
-        document.getElementById('statBotsPlan').textContent = `Fsub: ${sysRes.bots.plan_fsub} · Pro: ${sysRes.bots.plan_fsubpro}`;
-        document.getElementById('statEndUsers').textContent = Number(sysRes.users.total_end_users).toLocaleString('id-ID');
-        document.getElementById('statMainUsers').textContent = `Main: ${sysRes.users.main_users} · Akses: ${sysRes.users.pending_akses}`;
-        document.getElementById('statRss').textContent = `${sysRes.host.proc_rss_mb} MB`;
-        document.getElementById('statRamHost').textContent = `Host RAM: ${sysRes.host.ram_pct}%`;
-        document.getElementById('statCpu').textContent = `${sysRes.host.cpu_pct}% (${sysRes.host.load_avg})`;
-        document.getElementById('statRamDetail').textContent = `${sysRes.host.ram_pct}% (Free ${sysRes.host.ram_free_gb}/${sysRes.host.ram_total_gb} GB)`;
-        document.getElementById('statDiskDetail').textContent = `${sysRes.host.disk_pct}% (${sysRes.host.disk_used_gb}/${sysRes.host.disk_total_gb} GB)`;
-        document.getElementById('statUptime').textContent = fmtUptime(sysRes.uptime_secs);
-        document.getElementById('statWebappUrl').textContent = sysRes.webapp_url || '-';
-        document.getElementById('statExpActive').textContent = sysRes.bots.exp_active;
-        document.getElementById('statExpSoon').textContent = sysRes.bots.exp_soon_3d;
-        document.getElementById('statExpDead').textContent = sysRes.bots.exp_expired;
-        lastSysData = sysRes;
-        renderOverviewCharts(sysRes);
-      }
-      if (salesRes.success && salesRes.overview) {
-        const o = salesRes.overview;
-        document.getElementById('statMonthRev').textContent = fmtRp(o.month_revenue);
-        document.getElementById('statTodayRev').textContent = 'Hari ini: ' + fmtRp(o.today_revenue);
-        document.getElementById('ovTotalSellers').textContent = `${o.active_sellers} aktif / ${o.total_sellers} total`;
-        document.getElementById('ovTotalRev').textContent = fmtRp(o.total_revenue);
-        document.getElementById('ovPlanSold').textContent = `${o.fsub_sold} / ${o.fsubpro_sold}`;
-        document.getElementById('ovTopSeller').textContent = `${o.top_seller_name} (${fmtRp(o.top_seller_revenue)})`;
-        lastSalesOv = o;
-      }
+        const [sysRes, salesRes] = await Promise.all([
+            fetch('/api/system/stats').then(r => r.json()),
+            fetch('/api/sales/overview').then(r => r.json())
+        ]);
+        if (sysRes.success) {
+            const h = sysRes.host;
+            document.getElementById('brandTitle').textContent = (sysRes.brand || 'Fsub v2') + ' Admin';
+            document.getElementById('brandMob').textContent = (sysRes.brand || 'Fsub v2') + ' Admin';
+            document.getElementById('mainBotBadge').textContent = '@' + (sysRes.main_bot?.username || 'bot');
+            document.getElementById('hostOsInfo').textContent = `${h.os_name} • ${h.cpu_cores} Core`;
+            document.getElementById('badgeMongo').innerHTML = `<i class="bi bi-database"></i> MongoDB: ${sysRes.services.mongo ? 'Online' : 'Offline'}`;
+            document.getElementById('badgeMongo').className = 'status-pill ' + (sysRes.services.mongo ? 'pill-online' : 'pill-offline');
+            document.getElementById('badgeRedis').innerHTML = `<i class="bi bi-lightning-charge"></i> Redis: ${sysRes.services.redis ? 'Online' : 'RAM'}`;
+            document.getElementById('badgeRedis').className = 'status-pill ' + (sysRes.services.redis ? 'pill-online' : 'pill-warn');
+            document.getElementById('badgeCpu').innerHTML = `<i class="bi bi-cpu"></i> CPU: ${h.cpu_pct}%`;
+            document.getElementById('badgeDisk').innerHTML = `<i class="bi bi-hdd-fill"></i> Disk: ${h.disk_pct}% (${h.disk_used_gb}/${h.disk_total_gb} GB)`;
+
+            document.getElementById('statBotsOnline').textContent = `${sysRes.bots.online} / ${sysRes.bots.total}`;
+            document.getElementById('statBotsPlan').textContent = `Fsub: ${sysRes.bots.plan_fsub} • Pro: ${sysRes.bots.plan_fsubpro}`;
+            document.getElementById('kpiRam').textContent = `${h.ram_pct}%`;
+            document.getElementById('barRam').style.width = `${Math.min(100, h.ram_pct)}%`;
+            const ramUsed = Math.max(0, Number((h.ram_total_gb - h.ram_free_gb).toFixed(2)));
+            document.getElementById('statRamHost').textContent = `${ramUsed} / ${h.ram_total_gb} GB • Bot: ${h.proc_rss_mb} MB`;
+            document.getElementById('statEndUsers').textContent = Number(sysRes.users.total_end_users).toLocaleString('id-ID');
+            document.getElementById('statMainUsers').textContent = `Main: ${sysRes.users.main_users} • Akses: ${sysRes.users.pending_akses}`;
+
+            const upStr = fmtUptime(sysRes.uptime_secs);
+            document.getElementById('statUptime').textContent = upStr;
+            document.getElementById('sbUptime').textContent = 'Uptime: ' + upStr;
+            document.getElementById('statWebappUrl').textContent = sysRes.webapp_url || '-';
+            document.getElementById('statExpActive').textContent = sysRes.bots.exp_active;
+            document.getElementById('statExpSoon').textContent = sysRes.bots.exp_soon_3d;
+            document.getElementById('statExpDead').textContent = sysRes.bots.exp_expired;
+
+            lastSysData = sysRes;
+            renderOverviewCharts(sysRes);
+        }
+        if (salesRes.success && salesRes.overview) {
+            const o = salesRes.overview;
+            document.getElementById('statMonthRev').textContent = fmtRp(o.month_revenue);
+            document.getElementById('statTodayRev').textContent = 'Hari ini: ' + fmtRp(o.today_revenue);
+            document.getElementById('ovTotalRev').textContent = fmtRp(o.total_revenue);
+            document.getElementById('ovTopSeller').textContent = o.top_seller_revenue > 0 ? `${o.top_seller_name} (${fmtRp(o.top_seller_revenue)})` : '-';
+            lastSalesOv = o;
+        }
     }
 
     async function loadBots() { const data = await fetch('/api/bots').then(r => r.json()); if (data.success) { botsCache = data.bots || []; renderBots(); } }
     function renderBots() {
-      const q = (document.getElementById('botSearch').value || '').toLowerCase().trim();
-      const filtered = botsCache.filter(b => !q || String(b.username).toLowerCase().includes(q) || String(b.bot_id).includes(q) || String(b.owner_id).includes(q));
-      document.getElementById('botsTableBody').innerHTML = filtered.map(b => {
-        const feats = [
-          b.protect ? `<span class="feat-badge" title="Protect">${SVG.shield}</span>` : '',
-          b.listmode ? `<span class="feat-badge" title="List Mode">${SVG.list}</span>` : '',
-          b.vvip ? `<span class="feat-badge" title="Mode VVIP">${SVG.gem}</span>` : '',
-          b.fake_link ? `<span class="feat-badge" title="Fake Button">${SVG.link}</span>` : ''
-        ].join('') || '<span class="sub">-</span>';
-        return `
-        <tr>
-          <td><div style="font-weight:700;">@${esc(b.username || b.bot_id)}</div><div class="sub" style="font-family:monospace;">${b.bot_id}</div></td>
-          <td><span class="pill ${b.online ? 'pill-ok' : 'pill-err'}">${b.online ? 'Online' : 'Offline'}</span></td>
-          <td style="font-family:monospace;">${b.owner_id || '-'}</td>
-          <td><button onclick="togglePlan(${b.bot_id}, '${b.is_pro ? 'fsub' : 'fsubpro'}')" class="pill ${b.is_pro ? 'pill-pro' : ''}" style="cursor:pointer;">${b.is_pro ? (SVG.crown + ' PRO') : 'FSUB'}</button></td>
-          <td><div>${esc(b.expired_at)}</div><div class="sub">${b.days_left !== null ? b.days_left + ' hari' : ''}</div></td>
-          <td>${b.users_count} user · ${b.fsub_count} fsub</td>
-          <td>${feats}</td>
-          <td style="text-align:right; white-space:nowrap;">
-            <button onclick="botAction(${b.bot_id}, '${b.online ? 'restart' : 'start'}')" class="btn btn-ic" title="${b.online ? 'Restart' : 'Start'}">${b.online ? SVG.refresh : SVG.play}</button>
-            <button onclick="botAction(${b.bot_id}, 'stop')" class="btn btn-ic" title="Stop">${SVG.stop}</button>
-            <button onclick="editExpiry(${b.bot_id})" class="btn btn-ic" title="Edit Expired">${SVG.cal}</button>
-            <button onclick="editFake(${b.bot_id}, '${esc(b.fake_link || '')}')" class="btn btn-ic" title="Fake Button">${SVG.link}</button>
-            <button onclick="dmOwner(${b.owner_id})" class="btn btn-ic" title="DM Owner">${SVG.mail}</button>
-            <button onclick="deleteBot(${b.bot_id})" class="btn btn-ic btn-err" title="Hapus">${SVG.trash}</button>
-          </td>
-        </tr>`;
-      }).join('') || '<tr><td colspan="8" style="text-align:center; padding:24px;" class="sub">Belum ada bot terdaftar.</td></tr>';
+        const q = (document.getElementById('botSearch').value || '').toLowerCase().trim();
+        const filtered = botsCache.filter(b => !q || String(b.username).toLowerCase().includes(q) || String(b.bot_id).includes(q) || String(b.owner_id).includes(q));
+        document.getElementById('botsTableBody').innerHTML = filtered.map(b => {
+            const feats = [
+                b.protect ? '<span class="badge bg-primary-subtle text-primary me-1" title="Protect"><i class="bi bi-shield-lock-fill"></i></span>' : '',
+                b.listmode ? '<span class="badge bg-info-subtle text-info me-1" title="List Mode"><i class="bi bi-list-ul"></i></span>' : '',
+                b.vvip ? '<span class="badge bg-warning-subtle text-warning me-1" title="Mode VVIP"><i class="bi bi-gem"></i></span>' : '',
+                b.fake_link ? '<span class="badge bg-secondary-subtle text-secondary me-1" title="Fake Button"><i class="bi bi-link-45deg"></i></span>' : ''
+            ].join('') || '<span class="text-muted">-</span>';
+            return `<tr>
+                <td><div class="fw-semibold">@${esc(b.username || b.bot_id)}</div><div class="small text-muted font-monospace">${b.bot_id}</div></td>
+                <td><span class="status-pill ${b.online ? 'pill-online' : 'pill-offline'}"><i class="bi bi-circle-fill" style="font-size:7px;"></i> ${b.online ? 'Online' : 'Offline'}</span></td>
+                <td class="font-monospace">${b.owner_id || '-'}</td>
+                <td><button onclick="togglePlan(${b.bot_id}, '${b.is_pro ? 'fsub' : 'fsubpro'}')" class="status-pill border-0 ${b.is_pro ? 'pill-pro' : 'pill-sky'}" style="cursor:pointer;">${b.is_pro ? '<i class="bi bi-star-fill"></i> PRO' : 'FSUB'}</button></td>
+                <td><div>${esc(b.expired_at)}</div><div class="small text-muted">${b.days_left !== null ? b.days_left + ' hari' : ''}</div></td>
+                <td>${b.users_count} user • ${b.fsub_count} fsub</td>
+                <td>${feats}</td>
+                <td class="text-end text-nowrap">
+                    <div class="btn-group btn-group-sm">
+                        <button class="btn btn-outline-primary" title="${b.online ? 'Restart' : 'Start'}" onclick="botAction(${b.bot_id}, '${b.online ? 'restart' : 'start'}')"><i class="bi ${b.online ? 'bi-arrow-repeat' : 'bi-play-fill'}"></i></button>
+                        <button class="btn btn-outline-warning" title="Stop" onclick="botAction(${b.bot_id}, 'stop')"><i class="bi bi-stop-fill"></i></button>
+                        <button class="btn btn-outline-secondary" title="Edit Expired" onclick="editExpiry(${b.bot_id})"><i class="bi bi-calendar-event"></i></button>
+                        <button class="btn btn-outline-info" title="Fake Button" onclick="editFake(${b.bot_id}, '${esc(b.fake_link || '')}')"><i class="bi bi-link-45deg"></i></button>
+                        <button class="btn btn-outline-success" title="DM Owner" onclick="dmOwner(${b.owner_id})"><i class="bi bi-chat-dots"></i></button>
+                        <button class="btn btn-outline-danger" title="Hapus" onclick="deleteBot(${b.bot_id})"><i class="bi bi-trash"></i></button>
+                    </div>
+                </td>
+            </tr>`;
+        }).join('') || '<tr><td colspan="8" class="text-center text-muted py-4">Belum ada bot terdaftar.</td></tr>';
     }
     async function botAction(botId, action) { const r = await postForm('/api/bots/action', { bot_id: botId, action }); toast(r.message, r.success); loadBots(); }
     async function deleteBot(botId) { if (!confirm(`Hapus permanen bot ${botId}?`)) return; await botAction(botId, 'delete'); }
     async function togglePlan(botId, plan) { if (!confirm(`Ubah plan bot ${botId} ke ${plan.toUpperCase()}?`)) return; const r = await postForm('/api/bots/plan', { bot_id: botId, plan }); toast(r.message, r.success); loadBots(); }
     async function editExpiry(botId) {
-      const val = prompt('Masukkan tanggal expired (YYYY-MM-DD) atau +30 untuk tambah hari:', '+30'); if (!val) return;
-      const payload = (val.startsWith('+') || val.startsWith('-')) ? { bot_id: botId, add_days: parseInt(val, 10) } : { bot_id: botId, date_str: val };
-      const r = await postForm('/api/bots/expiry', payload); toast(r.message, r.success); loadBots();
+        const val = prompt('Masukkan tanggal expired (YYYY-MM-DD) atau +30 untuk tambah hari:', '+30'); if (!val) return;
+        const payload = (val.startsWith('+') || val.startsWith('-')) ? { bot_id: botId, add_days: parseInt(val, 10) } : { bot_id: botId, date_str: val };
+        const r = await postForm('/api/bots/expiry', payload); toast(r.message, r.success); loadBots();
     }
     async function editFake(botId, cur) { const link = prompt('Link Fake Button (kosongkan untuk menonaktifkan):', cur); if (link === null) return; const r = await postForm('/api/bots/fake', { bot_id: botId, link }); toast(r.message, r.success); loadBots(); }
     async function dmOwner(uid) { if (!uid) return toast('Owner ID tidak tersedia.', false); const text = prompt(`Kirim DM ke owner ${uid}:`); if (!text) return; const r = await postForm('/api/bots/send_dm', { user_id: uid, text }); toast(r.message, r.success); }
-    function openAddBotModal() { document.getElementById('addBotModal').classList.remove('hidden'); }
+    function openAddBotModal() { document.getElementById('addBotModal').classList.remove('d-none'); }
     async function submitAddBot() {
-      const r = await postForm('/api/bots/add', { bot_token: document.getElementById('newBotToken').value, owner_id: document.getElementById('newBotOwner').value, plan: document.getElementById('newBotPlan').value, days: document.getElementById('newBotDays').value });
-      toast(r.message, r.success); if (r.success) { document.getElementById('addBotModal').classList.add('hidden'); loadBots(); }
+        const r = await postForm('/api/bots/add', { bot_token: document.getElementById('newBotToken').value, owner_id: document.getElementById('newBotOwner').value, plan: document.getElementById('newBotPlan').value, days: document.getElementById('newBotDays').value });
+        toast(r.message, r.success); if (r.success) { document.getElementById('addBotModal').classList.add('d-none'); loadBots(); }
     }
     async function bulkRestartBots() { if (!confirm('Hot-reload semua Child Bot sekarang?')) return; const r = await postForm('/api/bots/bulk_restart', {}); toast(r.message, r.success); refreshOverview(); }
     async function runExpiryCheck() { const r = await postForm('/api/bots/run_expiry_check', {}); toast(r.message, r.success); refreshOverview(); }
 
     async function loadAkses() {
-      const data = await fetch('/api/akses').then(r => r.json()); if (!data.success) return;
-      document.getElementById('aksesTableBody').innerHTML = (data.akses || []).map(a => `
-        <tr><td style="font-family:monospace;">${a.user_id}</td><td style="text-transform:uppercase; font-weight:700;">${esc(a.plan)}</td><td>${esc(a.expired_at)}</td><td style="text-align:right;"><button onclick="removeAkses(${a.user_id})" class="btn btn-err">Hapus</button></td></tr>
-      `).join('') || '<tr><td colspan="4" style="text-align:center; padding:24px;" class="sub">Tidak ada akses pending.</td></tr>';
+        const data = await fetch('/api/akses').then(r => r.json()); if (!data.success) return;
+        document.getElementById('aksesTableBody').innerHTML = (data.akses || []).map(a => `
+            <tr><td class="font-monospace fw-semibold">${a.user_id}</td><td><span class="status-pill ${String(a.plan).includes('pro') ? 'pill-blue' : 'pill-sky'}">${esc(a.plan).toUpperCase()}</span></td><td>${esc(a.expired_at)}</td><td class="text-end"><button onclick="removeAkses(${a.user_id})" class="btn btn-sm btn-outline-danger rounded-3"><i class="bi bi-trash me-1"></i> Hapus</button></td></tr>
+        `).join('') || '<tr><td colspan="4" class="text-center text-muted py-4">Tidak ada akses pending.</td></tr>';
     }
     async function removeAkses(uid) { const r = await postForm('/api/akses/remove', { user_id: uid }); toast(r.message, r.success); loadAkses(); }
     async function cleanupStaleAkses() { const r = await postForm('/api/akses/cleanup_stale', {}); toast(r.message, r.success); loadAkses(); }
 
     async function loadSalesAll() {
-      const [ov, prices, sellers, stls, adjs, txs] = await Promise.all([
-        fetch('/api/sales/overview').then(r => r.json()),
-        fetch('/api/sales/prices').then(r => r.json()), fetch('/api/sales/sellers').then(r => r.json()),
-        fetch('/api/sales/settlements').then(r => r.json()), fetch('/api/sales/adjustments').then(r => r.json()),
-        fetch('/api/sales/transactions?limit=60').then(r => r.json())
-      ]);
-      if (ov.success && ov.overview) {
-        lastSalesOv = ov.overview;
-        renderSalesCharts(ov.overview);
-      }
-      if (prices.success) { document.getElementById('priceFsub').value = prices.prices.fsub; document.getElementById('priceFsubPro').value = prices.prices.fsubpro; document.getElementById('priceUpdatedAt').textContent = 'Diubah: ' + prices.prices.updated_at; }
-      if (sellers.success) {
-        document.getElementById('sellersTableBody').innerHTML = (sellers.sellers || []).map(s => `
-          <tr>
-            <td><div style="font-weight:700;">${esc(s.name)}</div><div class="sub">${esc(s.seller_id)} · @${esc(s.username || '-')} (${s.telegram_user_id})</div></td>
-            <td>${s.total_transactions}</td><td style="font-weight:700; color:var(--ok);">${fmtRp(s.total_revenue)}</td>
-            <td style="color:var(--primary);">${fmtRp(s.paid_amount)}</td>
-            <td style="font-weight:700; color:${s.amount_due>0?'var(--warn)':'var(--muted)'};">${fmtRp(s.amount_due)}</td>
-            <td><span class="pill ${s.status==='Active'?'pill-ok':''}">${esc(s.status)}</span></td>
-            <td style="text-align:right;"><button onclick="paySeller('${esc(s.seller_id)}', ${s.amount_due})" class="btn btn-ok">Catat Setor</button></td>
-          </tr>
-        `).join('') || '<tr><td colspan="7" style="text-align:center; padding:24px;" class="sub">Belum ada seller.</td></tr>';
-      }
-      if (stls.success) {
-        document.getElementById('settlementsList').innerHTML = (stls.settlements || []).map(s => `
-          <div class="list-item">
-            <div><div style="font-weight:700;">${esc(s.settlement_id)} · ${esc(s.seller_name)}</div><div class="sub">${fmtRp(s.amount)} (${s.tx_count} trx) · ${esc(s.period_start)} s/d ${esc(s.period_end)}</div></div>
-            <div class="btn-row">${s.status === 'Pending' ? `<button onclick="actSettlement('${esc(s.settlement_id)}','approve')" class="btn btn-ok">Terima</button><button onclick="actSettlement('${esc(s.settlement_id)}','reject')" class="btn btn-err">Tolak</button>` : `<span class="pill ${s.status==='Approved'?'pill-ok':'pill-err'}">${esc(s.status)}</span>`}</div>
-          </div>
-        `).join('') || '<div class="sub">Belum ada pengajuan setoran.</div>';
-      }
-      if (adjs.success) {
-        document.getElementById('adjustmentsList').innerHTML = (adjs.adjustments || []).map(a => `
-          <div class="list-item">
-            <div><div style="font-weight:700;">${esc(a.adjustment_id)} · ${esc(a.seller_name)} (${esc(a.kind)})</div><div class="sub">${esc(a.transaction_id)}: ${a.old_months}→${a.new_months} bln · ${fmtRp(a.old_price)}→${fmtRp(a.new_price)}</div></div>
-            <div class="btn-row">${a.status === 'Pending' ? `<button onclick="actAdjustment('${esc(a.adjustment_id)}','approve')" class="btn btn-ok">Setujui</button><button onclick="actAdjustment('${esc(a.adjustment_id)}','reject')" class="btn btn-err">Tolak</button>` : `<span class="pill">${esc(a.status)}</span>`}</div>
-          </div>
-        `).join('') || '<div class="sub">Belum ada pengajuan koreksi.</div>';
-      }
-      if (txs.success) {
-        document.getElementById('txTableBody').innerHTML = (txs.transactions || []).map(t => `
-          <tr>
-            <td><div style="font-family:monospace; font-weight:700;">${esc(t.transaction_id)}</div><div class="sub">${esc(t.date_wib)} ${esc(t.time_wib)}</div></td>
-            <td>${esc(t.seller_name)}</td><td style="font-family:monospace;">${esc(t.target_name || t.target_user_id)}</td>
-            <td style="text-transform:uppercase;">${esc(t.plan)} · ${t.months} bln</td>
-            <td style="font-weight:700; color:var(--ok);">${fmtRp(t.price)}</td>
-            <td><span class="pill">${esc(t.status)} / ${esc(t.settlement_status)}</span></td>
-            <td style="text-align:right;"><button onclick="editTxMonths('${esc(t.transaction_id)}', ${t.months})" class="btn">Edit Bln</button></td>
-          </tr>
-        `).join('') || '<tr><td colspan="7" style="text-align:center; padding:24px;" class="sub">Belum ada transaksi.</td></tr>';
-      }
-      loadMonthly();
+        const [ov, prices, sellers, stls, adjs, txs] = await Promise.all([
+            fetch('/api/sales/overview').then(r => r.json()),
+            fetch('/api/sales/prices').then(r => r.json()), fetch('/api/sales/sellers').then(r => r.json()),
+            fetch('/api/sales/settlements').then(r => r.json()), fetch('/api/sales/adjustments').then(r => r.json()),
+            fetch('/api/sales/transactions?limit=60').then(r => r.json())
+        ]);
+        if (ov.success && ov.overview) { lastSalesOv = ov.overview; renderSalesCharts(ov.overview); }
+        if (prices.success) { document.getElementById('priceFsub').value = prices.prices.fsub; document.getElementById('priceFsubPro').value = prices.prices.fsubpro; document.getElementById('priceUpdatedAt').textContent = 'Diubah: ' + prices.prices.updated_at; }
+        if (sellers.success) {
+            document.getElementById('sellersTableBody').innerHTML = (sellers.sellers || []).map(s => `
+                <tr>
+                    <td><div class="fw-semibold">${esc(s.name)}</div><div class="small text-muted">${esc(s.seller_id)} • @${esc(s.username || '-')} (${s.telegram_user_id})</div></td>
+                    <td>${s.total_transactions}</td><td class="fw-bold text-primary">${fmtRp(s.total_revenue)}</td>
+                    <td class="text-success fw-semibold">${fmtRp(s.paid_amount)}</td>
+                    <td class="fw-bold ${s.amount_due>0?'text-danger':'text-success'}">${fmtRp(s.amount_due)}</td>
+                    <td><span class="status-pill ${s.status==='Active'?'pill-online':'pill-offline'}">${esc(s.status)}</span></td>
+                    <td class="text-end"><button onclick="paySeller('${esc(s.seller_id)}', ${s.amount_due})" class="btn btn-sm btn-outline-success rounded-3"><i class="bi bi-cash-coin me-1"></i> Catat Setor</button></td>
+                </tr>
+            `).join('') || '<tr><td colspan="7" class="text-center text-muted py-4">Belum ada seller.</td></tr>';
+        }
+        if (stls.success) {
+            document.getElementById('settlementsList').innerHTML = (stls.settlements || []).map(s => `
+                <div class="surface-box d-flex justify-content-between align-items-center gap-2 mb-2">
+                    <div><div class="fw-semibold small">${esc(s.settlement_id)} • ${esc(s.seller_name)}</div><div class="small text-muted">${fmtRp(s.amount)} (${s.tx_count} trx) • ${esc(s.period_start)} s/d ${esc(s.period_end)}</div></div>
+                    <div class="d-flex gap-1">${s.status === 'Pending' ? `<button onclick="actSettlement('${esc(s.settlement_id)}','approve')" class="btn btn-sm btn-success"><i class="bi bi-check-lg"></i></button><button onclick="actSettlement('${esc(s.settlement_id)}','reject')" class="btn btn-sm btn-outline-danger"><i class="bi bi-x-lg"></i></button>` : `<span class="status-pill ${s.status==='Approved'?'pill-online':'pill-offline'}">${esc(s.status)}</span>`}</div>
+                </div>
+            `).join('') || '<div class="small text-muted">Belum ada pengajuan setoran.</div>';
+        }
+        if (adjs.success) {
+            document.getElementById('adjustmentsList').innerHTML = (adjs.adjustments || []).map(a => `
+                <div class="surface-box d-flex justify-content-between align-items-center gap-2 mb-2">
+                    <div><div class="fw-semibold small">${esc(a.adjustment_id)} • ${esc(a.seller_name)} (${esc(a.kind)})</div><div class="small text-muted">${esc(a.transaction_id)}: ${a.old_months}→${a.new_months} bln • ${fmtRp(a.old_price)}→${fmtRp(a.new_price)}</div></div>
+                    <div class="d-flex gap-1">${a.status === 'Pending' ? `<button onclick="actAdjustment('${esc(a.adjustment_id)}','approve')" class="btn btn-sm btn-success"><i class="bi bi-check-lg"></i></button><button onclick="actAdjustment('${esc(a.adjustment_id)}','reject')" class="btn btn-sm btn-outline-danger"><i class="bi bi-x-lg"></i></button>` : `<span class="status-pill pill-gray">${esc(a.status)}</span>`}</div>
+                </div>
+            `).join('') || '<div class="small text-muted">Belum ada pengajuan koreksi.</div>';
+        }
+        if (txs.success) {
+            document.getElementById('txTableBody').innerHTML = (txs.transactions || []).map(t => `
+                <tr>
+                    <td><div class="font-monospace small fw-semibold">${esc(t.transaction_id)}</div><div class="small text-muted">${esc(t.date_wib)} ${esc(t.time_wib)}</div></td>
+                    <td>${esc(t.seller_name)}</td><td class="font-monospace">${esc(t.target_name || t.target_user_id)}</td>
+                    <td><span class="status-pill ${String(t.plan).includes('pro') ? 'pill-blue' : 'pill-sky'}">${esc(t.plan).toUpperCase()} (${t.months} bln)</span></td>
+                    <td class="fw-bold text-primary">${fmtRp(t.price)}</td>
+                    <td><span class="status-pill pill-gray">${esc(t.status)} / ${esc(t.settlement_status)}</span></td>
+                    <td class="text-end"><button onclick="editTxMonths('${esc(t.transaction_id)}', ${t.months})" class="btn btn-sm btn-outline-blue"><i class="bi bi-pencil me-1"></i> Bln</button></td>
+                </tr>
+            `).join('') || '<tr><td colspan="7" class="text-center text-muted py-4">Belum ada transaksi.</td></tr>';
+        }
+        loadMonthly();
     }
     async function savePrices() { const r = await postForm('/api/sales/prices', { fsub: document.getElementById('priceFsub').value, fsubpro: document.getElementById('priceFsubPro').value }); toast(r.message, r.success); loadSalesAll(); }
     async function paySeller(sellerId, due) { const amt = prompt(`Nominal setor untuk ${sellerId} (tagihan ${fmtRp(due)}):`, due); if (!amt) return; const r = await postForm('/api/sales/sellers/pay', { seller_id: sellerId, amount: parseInt(amt, 10) }); toast(r.message, r.success); loadSalesAll(); }
@@ -1129,77 +1243,82 @@
     async function actAdjustment(id, action) { const r = await postForm('/api/sales/adjustments/action', { adjustment_id: id, action }); toast(r.message, r.success); loadSalesAll(); }
     async function editTxMonths(id, cur) { const m = prompt(`Ubah durasi bulan untuk ${id}:`, cur); if (!m) return; const r = await postForm('/api/sales/transactions/edit_months', { transaction_id: id, months: parseInt(m, 10) }); toast(r.message, r.success); loadSalesAll(); }
     async function loadMonthly() {
-      const y = document.getElementById('repYear').value, m = document.getElementById('repMonth').value;
-      const r = await fetch(`/api/sales/monthly?year=${y}&month=${m}`).then(x => x.json()); if (!r.success) return;
-      const rep = r.report, c = rep.comparison;
-      document.getElementById('monthlyStatsBox').innerHTML = `
-        <div class="box-stat"><div class="sub">Omset ${esc(rep.month_name)}</div><div class="jakarta" style="font-weight:800; color:var(--ok); margin-top:2px;">${fmtRp(rep.total_revenue)}</div></div>
-        <div class="box-stat"><div class="sub">MoM Growth</div><div class="jakarta" style="font-weight:800; color:${c.mom_growth_pct>=0?'var(--primary)':'var(--err)'}; margin-top:2px;">${c.mom_growth_pct.toFixed(1)}%</div></div>
-        <div class="box-stat"><div class="sub">YTD ${rep.year}</div><div class="jakarta" style="font-weight:800; color:var(--warn); margin-top:2px;">${fmtRp(c.ytd_revenue)}</div></div>
-      `;
-      lastMonthlyRep = rep;
-      renderMonthly12Chart(rep.yearly_series || [], rep.year);
+        const y = document.getElementById('repYear').value, m = document.getElementById('repMonth').value;
+        const r = await fetch(`/api/sales/monthly?year=${y}&month=${m}`).then(x => x.json()); if (!r.success) return;
+        const rep = r.report, c = rep.comparison;
+        document.getElementById('monthlyStatsBox').innerHTML = `
+            <div class="col-4"><div class="surface-box text-center"><div class="small text-muted">Omset ${esc(rep.month_name)}</div><div class="fw-bold text-success">${fmtRp(rep.total_revenue)}</div></div></div>
+            <div class="col-4"><div class="surface-box text-center"><div class="small text-muted">MoM Growth</div><div class="fw-bold ${c.mom_growth_pct>=0?'text-primary':'text-danger'}">${c.mom_growth_pct.toFixed(1)}%</div></div></div>
+            <div class="col-4"><div class="surface-box text-center"><div class="small text-muted">YTD ${rep.year}</div><div class="fw-bold text-warning">${fmtRp(c.ytd_revenue)}</div></div></div>
+        `;
+        lastMonthlyRep = rep;
+        renderMonthly12Chart(rep.yearly_series || [], rep.year);
     }
 
-    async function startBroadcast() {
-      const target = document.getElementById('bcTarget').value, message = document.getElementById('bcMessage').value.trim();
-      if (!message) return toast('Pesan broadcast wajib diisi.', false);
-      const r = await postForm('/api/broadcast', { target, message }); if (!r.success) return toast(r.message, false);
-      document.getElementById('bcModal').classList.remove('hidden');
-      document.getElementById('bcSpinner').classList.remove('hidden');
-      document.getElementById('bcDoneIcon').classList.add('hidden');
-      document.getElementById('bcCloseBtn').classList.add('hidden');
-      document.getElementById('bcModalTitle').textContent = 'Mengirim Broadcast...';
-      document.getElementById('bcModalSub').textContent = `Total penerima: ${r.total}`;
-      document.getElementById('bcBar').style.width = '0%';
-      document.getElementById('bcSent').textContent = `0 / ${r.total}`;
-      document.getElementById('bcOk').textContent = '0'; document.getElementById('bcFail').textContent = '0';
-      if (bcTimer) clearInterval(bcTimer);
-      const poll = async () => {
-        const st = await fetch('/api/broadcast/status/' + r.job_id).then(x => x.json()); if (!st.success) return;
-        const j = st.job, pct = j.total > 0 ? Math.round((j.sent / j.total) * 100) : 100;
-        document.getElementById('bcBar').style.width = pct + '%';
-        document.getElementById('bcSent').textContent = `${j.sent} / ${j.total}`;
-        document.getElementById('bcOk').textContent = j.success; document.getElementById('bcFail').textContent = j.failed;
-        if (j.done) {
-          clearInterval(bcTimer);
-          document.getElementById('bcSpinner').classList.add('hidden');
-          document.getElementById('bcDoneIcon').classList.remove('hidden');
-          document.getElementById('bcCloseBtn').classList.remove('hidden');
-          document.getElementById('bcModalTitle').textContent = 'Broadcast Selesai!';
-          document.getElementById('bcModalSub').textContent = j.message;
-        }
-      };
-      bcTimer = setInterval(poll, 700); poll();
+    function setBcRing(pct, done) {
+        const circ = 351.86;
+        const circle = document.getElementById('bcCircle'), orbit = document.getElementById('bcOrbit');
+        circle.style.strokeDashoffset = String(circ - (circ * Math.min(100, Math.max(0, pct)) / 100));
+        circle.classList.toggle('done', !!done);
+        orbit.classList.toggle('done', !!done);
+        document.getElementById('bcPct').textContent = Math.round(pct) + '%';
+        document.getElementById('bcStateTxt').textContent = done ? 'Selesai' : 'Mengirim';
     }
-    function closeBcModal() { if (bcTimer) clearInterval(bcTimer); document.getElementById('bcModal').classList.add('hidden'); }
+    async function startBroadcast() {
+        const target = document.getElementById('bcTarget').value, message = document.getElementById('bcMessage').value.trim();
+        if (!message) return toast('Pesan broadcast wajib diisi.', false);
+        const r = await postForm('/api/broadcast', { target, message }); if (!r.success) return toast(r.message, false);
+        document.getElementById('bcModal').classList.remove('d-none');
+        document.getElementById('bcCloseBtn').classList.add('d-none');
+        document.getElementById('bcModalTitle').textContent = 'Mengirim Broadcast...';
+        document.getElementById('bcModalSub').textContent = `Total penerima: ${r.total}`;
+        document.getElementById('bcSent').textContent = `0 / ${r.total}`;
+        document.getElementById('bcOk').textContent = '0'; document.getElementById('bcFail').textContent = '0';
+        setBcRing(0, false);
+        if (bcTimer) clearInterval(bcTimer);
+        const poll = async () => {
+            const st = await fetch('/api/broadcast/status/' + r.job_id).then(x => x.json()); if (!st.success) return;
+            const j = st.job, pct = j.total > 0 ? Math.round((j.sent / j.total) * 100) : 100;
+            setBcRing(pct, j.done);
+            document.getElementById('bcSent').textContent = `${j.sent} / ${j.total}`;
+            document.getElementById('bcOk').textContent = j.success; document.getElementById('bcFail').textContent = j.failed;
+            if (j.done) {
+                clearInterval(bcTimer);
+                document.getElementById('bcCloseBtn').classList.remove('d-none');
+                document.getElementById('bcModalTitle').textContent = 'Broadcast Selesai!';
+                document.getElementById('bcModalSub').textContent = j.message;
+            }
+        };
+        bcTimer = setInterval(poll, 700); poll();
+    }
+    function closeBcModal() { if (bcTimer) clearInterval(bcTimer); document.getElementById('bcModal').classList.add('d-none'); }
 
     function connectLogs() {
-      if (ws) { try { ws.close(); } catch (_) {} }
-      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-      ws = new WebSocket(`${proto}//${location.host}/ws/logs`);
-      const statusEl = document.getElementById('wsStatus'), box = document.getElementById('logBox');
-      ws.onopen = () => { statusEl.innerHTML = '<span class="dot dot-ok"></span> Terhubung ke Live Logs'; };
-      ws.onclose = () => { statusEl.innerHTML = '<span class="dot dot-err"></span> Terputus dari Live Logs'; ws = null; };
-      ws.onmessage = (e) => {
-        box.textContent += e.data + '\n';
-        if (box.textContent.length > 180000) box.textContent = box.textContent.slice(-120000);
-        box.scrollTop = box.scrollHeight;
-      };
+        if (ws) { try { ws.close(); } catch (_) {} }
+        const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+        ws = new WebSocket(`${proto}//${location.host}/ws/logs`);
+        const statusEl = document.getElementById('wsStatus'), box = document.getElementById('logBox');
+        ws.onopen = () => { statusEl.innerHTML = '<i class="bi bi-circle-fill text-success me-1" style="font-size:8px;"></i> Terhubung ke Live Console'; };
+        ws.onclose = () => { statusEl.innerHTML = '<i class="bi bi-circle-fill text-danger me-1" style="font-size:8px;"></i> Terputus dari Live Console'; ws = null; };
+        ws.onmessage = (e) => {
+            box.textContent += e.data + '\n';
+            if (box.textContent.length > 180000) box.textContent = box.textContent.slice(-120000);
+            box.scrollTop = box.scrollHeight;
+        };
     }
 
     (function initSelectors() {
-      const now = new Date(), sel = document.getElementById('repMonth');
-      ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'].forEach((label, idx) => {
-        const opt = document.createElement('option'); opt.value = idx + 1; opt.textContent = label;
-        if (idx === now.getMonth()) opt.selected = true;
-        sel.appendChild(opt);
-      });
-      document.getElementById('repYear').value = now.getFullYear();
+        const now = new Date(), sel = document.getElementById('repMonth');
+        ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'].forEach((label, idx) => {
+            const opt = document.createElement('option'); opt.value = idx + 1; opt.textContent = label;
+            if (idx === now.getMonth()) opt.selected = true;
+            sel.appendChild(opt);
+        });
+        document.getElementById('repYear').value = now.getFullYear();
     })();
 
     refreshOverview();
-    setInterval(() => { if (!document.getElementById('tab-overview').classList.contains('hidden')) refreshOverview(); }, 15000);
-  </script>
+    setInterval(() => { if (curTab === 'overview') refreshOverview(); }, 15000);
+</script>
 </body>
 </html>

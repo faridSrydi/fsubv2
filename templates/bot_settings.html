@@ -1,845 +1,937 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Pengaturan Bot — Fsub v2</title>
-  <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-  <style>
-    :root {
-      --primary: #2563eb; --sky: #0284c7;
-      --bg: #f0f6ff; --card: #ffffff; --soft: #f8fbff; --border: #dbeafe;
-      --text: #0f172a; --muted: #64748b; --input-bg: #f8fbff; --input-bd: #cbd5e1;
-      --ok: #059669; --ok-bg: #d1fae5; --ok-bd: #a7f3d0;
-      --warn: #b45309; --warn-bg: #fef3c7; --warn-bd: #fde68a;
-      --err: #b91c1c; --err-bg: #fee2e2; --err-bd: #fecaca;
-      --blue-soft: #dbeafe; --sky-soft: #e0f2fe;
-      --shadow: 0 4px 16px rgba(37, 99, 235, 0.06);
-    }
-    html.dark {
-      --primary: #3b82f6; --sky: #0ea5e9;
-      --bg: #0b1120; --card: #111827; --soft: #0f172a; --border: #1e293b;
-      --text: #f1f5f9; --muted: #94a3b8; --input-bg: #0b1120; --input-bd: #334155;
-      --ok: #34d399; --ok-bg: rgba(16,185,129,0.16); --ok-bd: rgba(16,185,129,0.35);
-      --warn: #fbbf24; --warn-bg: rgba(245,158,11,0.16); --warn-bd: rgba(245,158,11,0.35);
-      --err: #f87171; --err-bg: rgba(239,68,68,0.16); --err-bd: rgba(239,68,68,0.35);
-      --blue-soft: rgba(59,130,246,0.18); --sky-soft: rgba(14,165,233,0.18);
-      --shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body {
-      min-height: 100vh; background: var(--bg); color: var(--text);
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      transition: background .2s, color .2s;
-    }
-    h1, h2, h3, .jakarta { font-family: 'Plus Jakarta Sans', -apple-system, sans-serif; }
-    body { padding: 14px 12px 48px; }
-    .wrap { max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Pengaturan Bot — Fsub v2</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+    <style>
+        :root {
+            --primary: #2563eb;
+            --primary-soft: #dbeafe;
+            --sky: #0284c7;
+            --sky-soft: #e0f2fe;
+            --success: #10b981;
+            --success-soft: #d1fae5;
+            --warning: #f59e0b;
+            --warning-soft: #fef3c7;
+            --danger: #ef4444;
+            --danger-soft: #fee2e2;
+            --bg: #f0f6ff;
+            --card: #ffffff;
+            --surface: #f8fbff;
+            --border: #dbeafe;
+            --dark: #0f172a;
+            --muted: #64748b;
+            --input-bg: #f8fbff;
+            --input-bd: #cbd5e1;
+        }
+        html.dark {
+            --primary: #3b82f6;
+            --primary-soft: rgba(59, 130, 246, 0.18);
+            --sky: #0ea5e9;
+            --sky-soft: rgba(14, 165, 233, 0.18);
+            --success-soft: rgba(16, 185, 129, 0.18);
+            --warning-soft: rgba(245, 158, 11, 0.18);
+            --danger-soft: rgba(239, 68, 68, 0.18);
+            --bg: #0b1120;
+            --card: #111827;
+            --surface: #0f172a;
+            --border: #1e293b;
+            --dark: #f1f5f9;
+            --muted: #94a3b8;
+            --input-bg: #0b1120;
+            --input-bd: #334155;
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg);
+            color: var(--dark);
+            margin: 0;
+            padding: 14px 12px 44px;
+            transition: background 0.2s, color 0.2s;
+        }
+        html.dark .text-dark { color: #f1f5f9 !important; }
+        html.dark .text-muted { color: #94a3b8 !important; }
+        h5, h6, .jakarta { font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 700; }
+        .wrap { max-width: 520px; margin: 0 auto; }
 
-    .hero {
-      background: linear-gradient(135deg, #2563eb, #0284c7); color: #fff;
-      border-radius: 18px; padding: 16px 17px; box-shadow: 0 12px 28px rgba(37, 99, 235, 0.25);
-    }
-    .hero-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
-    .hero-kicker { font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; opacity: .85; }
-    .hero-title { font-size: 19px; font-weight: 800; margin-top: 2px; word-break: break-word; }
-    .hero-sub { font-size: 12px; opacity: .88; margin-top: 2px; }
-    .hero-btn {
-      border: 1px solid rgba(255,255,255,0.28); background: rgba(255,255,255,0.16); color: #fff;
-      border-radius: 10px; width: 34px; height: 34px; cursor: pointer;
-      display: inline-flex; align-items: center; justify-content: center;
-    }
-    .hero-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 13px; }
-    .hero-stat {
-      background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.22);
-      border-radius: 12px; padding: 8px 6px; text-align: center;
-    }
-    .hero-stat-k { font-size: 10.5px; opacity: .85; }
-    .hero-stat-v { font-size: 13.5px; font-weight: 800; margin-top: 2px; }
-    .hero-badges { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
-    .hero-pill {
-      display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px;
-      font-size: 11px; font-weight: 700; background: rgba(255,255,255,0.2); color: #fff;
-    }
-    .hero-pill.pro { background: linear-gradient(90deg, #f59e0b, #ea580c); }
-    .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
-    .dot-ok { background: #34d399; }
-    .dot-err { background: #fca5a5; }
+        .hero-card {
+            background: linear-gradient(135deg, #2563eb, #0284c7);
+            color: #fff;
+            border-radius: 18px;
+            padding: 18px;
+            box-shadow: 0 12px 28px rgba(37, 99, 235, 0.25);
+            margin-bottom: 14px;
+        }
+        .hero-btn {
+            border: 1px solid rgba(255,255,255,0.28);
+            background: rgba(255,255,255,0.16);
+            color: #fff;
+            border-radius: 10px;
+            width: 34px;
+            height: 34px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+        .hero-stat {
+            background: rgba(255, 255, 255, 0.16);
+            border: 1px solid rgba(255, 255, 255, 0.24);
+            border-radius: 12px;
+            padding: 8px 6px;
+            text-align: center;
+        }
+        .hero-pill {
+            display: inline-flex; align-items: center; gap: 5px;
+            padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 700;
+            background: rgba(255,255,255,0.2); color: #fff;
+        }
+        .hero-pill.pro { background: linear-gradient(90deg, #f59e0b, #ea580c); }
 
-    .card {
-      background: var(--card); border: 1px solid var(--border);
-      border-radius: 16px; padding: 15px; box-shadow: var(--shadow);
-    }
-    .section-label {
-      font-size: 11px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase;
-      color: var(--muted); padding: 4px 4px 0; display: flex; align-items: center; justify-content: space-between;
-    }
-    .menu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .menu-tile {
-      background: var(--card); border: 1px solid var(--border); border-radius: 15px;
-      padding: 13px 12px; text-align: left; cursor: pointer; box-shadow: var(--shadow);
-      display: flex; flex-direction: column; gap: 9px; transition: transform .12s, border-color .15s;
-      color: var(--text);
-    }
-    .menu-tile:active { transform: scale(0.98); }
-    .menu-tile:hover { border-color: var(--primary); }
-    .menu-tile.locked { opacity: .86; border-style: dashed; border-color: var(--warn-bd); }
-    .menu-tile.wide { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: space-between; }
-    .tile-wide-left { display: flex; align-items: center; gap: 11px; }
-    .qris-box {
-      background: var(--soft); border: 1.5px dashed var(--border); border-radius: 13px;
-      padding: 12px; text-align: center; margin-top: 8px;
-    }
-    .qris-preview {
-      max-width: 100%; max-height: 240px; border-radius: 10px; object-fit: contain;
-      border: 1px solid var(--border); background: #fff; padding: 4px; margin: 0 auto 8px; display: block;
-    }
-    .modal-bg { position: fixed; inset: 0; z-index: 120; background: rgba(15, 23, 42, 0.62); display: flex; align-items: center; justify-content: center; padding: 16px; }
-    .modal-card { width: 100%; max-width: 390px; text-align: center; display: flex; flex-direction: column; gap: 12px; }
-    .bc-spinner { width: 48px; height: 48px; margin: 0 auto; border: 4px solid var(--border); border-top-color: var(--primary); border-radius: 50%; animation: spin .85s linear infinite; }
-    .done-circle { width: 50px; height: 50px; margin: 0 auto; border-radius: 50%; background: var(--ok-bg); color: var(--ok); border: 2px solid var(--ok-bd); display: flex; align-items: center; justify-content: center; }
-    .bar-bg { width: 100%; height: 9px; border-radius: 99px; background: var(--soft); border: 1px solid var(--border); overflow: hidden; }
-    .bar-fill { height: 100%; background: linear-gradient(90deg, #2563eb, #0ea5e9); transition: width .3s; }
-    .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-    .stat-mini { background: var(--soft); border: 1px solid var(--border); border-radius: 11px; padding: 9px 6px; text-align: center; }
-    .tile-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-    .tile-icon {
-      width: 38px; height: 38px; border-radius: 11px; display: flex; align-items: center; justify-content: center;
-      background: var(--blue-soft); color: var(--primary);
-    }
-    .tile-icon.sky { background: var(--sky-soft); color: var(--sky); }
-    .tile-icon.ok { background: var(--ok-bg); color: var(--ok); }
-    .tile-icon.warn { background: var(--warn-bg); color: var(--warn); }
-    .tile-name { font-size: 13px; font-weight: 700; font-family: 'Plus Jakarta Sans', sans-serif; }
-    .tile-sub { font-size: 11px; color: var(--muted); line-height: 1.3; margin-top: 2px; }
+        .panel {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 16px;
+            margin-bottom: 12px;
+            box-shadow: 0 3px 12px rgba(37, 99, 235, 0.05);
+        }
+        .section-label {
+            font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.7px;
+            color: var(--muted); padding: 2px 4px 8px;
+        }
+        .menu-tile {
+            width: 100%; height: 100%; text-align: left; cursor: pointer;
+            background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+            padding: 14px 13px; color: var(--dark);
+            box-shadow: 0 3px 12px rgba(37, 99, 235, 0.04);
+            display: flex; flex-direction: column; gap: 10px;
+            transition: transform 0.12s, border-color 0.15s;
+        }
+        .menu-tile:hover { border-color: var(--primary); }
+        .menu-tile:active { transform: scale(0.98); }
+        .menu-tile.locked { opacity: 0.88; border-style: dashed; border-color: #fbbf24; }
+        .menu-tile.wide { flex-direction: row; align-items: center; justify-content: space-between; }
+        .tile-icon {
+            width: 40px; height: 40px; border-radius: 12px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 18px; flex-shrink: 0;
+        }
+        .bg-blue-soft { background: var(--primary-soft); color: var(--primary); }
+        .bg-sky-soft { background: var(--sky-soft); color: var(--sky); }
+        .bg-green-soft { background: var(--success-soft); color: var(--success); }
+        .bg-amber-soft { background: var(--warning-soft); color: var(--warning); }
 
-    .sub-bar {
-      display: flex; align-items: center; justify-content: space-between; gap: 10px;
-      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
-      padding: 10px 12px; box-shadow: var(--shadow);
-    }
-    .back-btn {
-      border: 1px solid var(--border); background: var(--soft); color: var(--primary);
-      border-radius: 10px; padding: 7px 11px; font-size: 12px; font-weight: 700; cursor: pointer;
-      display: inline-flex; align-items: center; gap: 5px;
-    }
-    .sub-bar-title { font-size: 14.5px; font-weight: 800; font-family: 'Plus Jakarta Sans', sans-serif; display: inline-flex; align-items: center; gap: 6px; }
+        .sub-bar {
+            display: flex; align-items: center; justify-content: space-between; gap: 10px;
+            background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+            padding: 10px 12px; margin-bottom: 12px;
+            box-shadow: 0 3px 12px rgba(37, 99, 235, 0.04);
+        }
+        .btn-blue {
+            background: linear-gradient(135deg, #2563eb, #0284c7);
+            border: none; color: #fff; font-weight: 600; border-radius: 10px;
+        }
+        .btn-blue:hover { background: linear-gradient(135deg, #1d4ed8, #0369a1); color: #fff; }
+        .btn-outline-blue {
+            border: 1.5px solid #93c5fd; color: var(--primary); background: #eff6ff;
+            font-weight: 600; border-radius: 10px;
+        }
+        html.dark .btn-outline-blue {
+            background: rgba(59,130,246,0.14); border-color: rgba(59,130,246,0.4); color: #93c5fd;
+        }
+        .btn-outline-blue:hover { background: var(--primary); border-color: var(--primary); color: #fff; }
 
-    .btn-row { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; }
-    .btn {
-      border: 1px solid var(--border); background: var(--soft); color: var(--text);
-      border-radius: 10px; padding: 9px 13px; font-size: 12.5px; font-weight: 700;
-      cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-    }
-    .btn:disabled { opacity: .45; cursor: not-allowed; }
-    .btn-blue {
-      background: linear-gradient(135deg, #2563eb, #0284c7); color: #fff; border: none;
-      box-shadow: 0 6px 14px rgba(37, 99, 235, 0.22);
-    }
-    .btn-err { background: var(--err-bg); color: var(--err); border-color: var(--err-bd); }
-    .btn-warn { background: var(--warn-bg); color: var(--warn); border-color: var(--warn-bd); }
-    .btn-full { width: 100%; padding: 11px; }
-    .pill {
-      display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px;
-      border-radius: 999px; font-size: 10.5px; font-weight: 700;
-    }
-    .pill-ok { background: var(--ok-bg); color: var(--ok); }
-    .pill-err { background: var(--err-bg); color: var(--err); }
-    .pill-warn { background: var(--warn-bg); color: var(--warn); }
-    .pill-blue { background: var(--blue-soft); color: var(--primary); }
-    .pill-pro { background: linear-gradient(90deg, #f59e0b, #ea580c); color: #fff; }
-    label { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin: 12px 0 5px; }
-    input, textarea {
-      width: 100%; min-width: 0; background: var(--input-bg); border: 1.5px solid var(--input-bd);
-      color: var(--text); border-radius: 11px; padding: 10px 12px; font-size: 13.5px;
-      font-family: inherit; outline: none;
-    }
-    input.mono, textarea.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
-    input:focus, textarea:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37,99,235,0.14); }
-    .row { display: flex; gap: 8px; }
-    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .item {
-      background: var(--soft); border: 1px solid var(--border); border-radius: 12px;
-      padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px;
-      font-size: 12.5px; margin-bottom: 8px;
-    }
-    .switch-row {
-      display: flex; align-items: center; justify-content: space-between; gap: 12px;
-      background: var(--soft); border: 1px solid var(--border); border-radius: 13px; padding: 13px;
-    }
-    .toggle {
-      width: 50px; height: 28px; border-radius: 99px; border: none; cursor: pointer;
-      background: #94a3b8; position: relative; transition: background .2s; flex-shrink: 0;
-    }
-    .toggle.on { background: #10b981; }
-    .toggle::after {
-      content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px;
-      border-radius: 50%; background: #fff; transition: transform .2s; box-shadow: 0 2px 5px rgba(0,0,0,0.2);
-    }
-    .toggle.on::after { transform: translateX(22px); }
-    .lock-screen {
-      text-align: center; padding: 26px 16px; display: flex; flex-direction: column; align-items: center; gap: 12px;
-    }
-    .lock-circle {
-      width: 58px; height: 58px; border-radius: 16px; background: var(--warn-bg); color: var(--warn);
-      display: flex; align-items: center; justify-content: center;
-    }
-    .lock-banner {
-      background: var(--warn-bg); border: 1px solid var(--warn-bd); color: var(--warn);
-      border-radius: 12px; padding: 10px 12px; font-size: 12px; font-weight: 600;
-      display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    }
-    .kv-row {
-      display: flex; justify-content: space-between; padding: 9px 0;
-      border-bottom: 1px dashed var(--border); font-size: 13px;
-    }
-    .kv-row:last-child { border-bottom: none; }
-    .chip {
-      padding: 4px 8px; border-radius: 8px; font-size: 11.5px; font-family: monospace;
-      background: var(--blue-soft); color: var(--primary); font-weight: 700; cursor: pointer;
-    }
-    .toast {
-      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 99;
-      max-width: 92vw; border-radius: 12px; padding: 10px 16px; font-size: 12.5px; font-weight: 700;
-      box-shadow: 0 12px 30px rgba(0,0,0,0.22); border: 1px solid var(--border);
-    }
-    .toast.ok { background: var(--ok-bg); border-color: var(--ok-bd); color: var(--ok); }
-    .toast.err { background: var(--err-bg); border-color: var(--err-bd); color: var(--err); }
-    .alert-err {
-      border-radius: 13px; padding: 13px 14px; font-size: 13px; line-height: 1.45;
-      border: 1px solid var(--err-bd); background: var(--err-bg); color: var(--err);
-    }
-    .spinner {
-      width: 28px; height: 28px; margin: 0 auto 8px;
-      border: 3px solid var(--border); border-top-color: var(--primary);
-      border-radius: 50%; animation: spin .8s linear infinite;
-    }
-    @keyframes spin { to { transform: rotate(360deg); } }
-    .hidden { display: none !important; }
-  </style>
+        .pill {
+            display: inline-flex; align-items: center; gap: 4px;
+            padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 600;
+        }
+        .pill-ok { background: var(--success-soft); color: #047857; }
+        .pill-fail { background: var(--danger-soft); color: #b91c1c; }
+        .pill-warn { background: var(--warning-soft); color: #b45309; }
+        .pill-blue { background: var(--primary-soft); color: #1d4ed8; }
+        .pill-pro { background: linear-gradient(90deg, #f59e0b, #ea580c); color: #fff; }
+        html.dark .pill-ok { color: #34d399; }
+        html.dark .pill-fail { color: #f87171; }
+        html.dark .pill-warn { color: #fbbf24; }
+        html.dark .pill-blue { color: #93c5fd; }
+
+        .form-control {
+            border-radius: 10px; border: 1.5px solid var(--input-bd);
+            background: var(--input-bg); color: var(--dark); font-size: 13.5px;
+        }
+        .form-control:focus {
+            background: var(--card); color: var(--dark);
+            border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+        }
+        .item-row {
+            background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+            padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+            font-size: 12.5px; margin-bottom: 8px;
+        }
+        .switch-row {
+            display: flex; align-items: center; justify-content: space-between; gap: 12px;
+            background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px;
+        }
+        .toggle {
+            width: 48px; height: 26px; border-radius: 99px; border: none; cursor: pointer;
+            background: #94a3b8; position: relative; transition: background 0.2s; flex-shrink: 0;
+        }
+        .toggle.on { background: #10b981; }
+        .toggle::after {
+            content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px;
+            border-radius: 50%; background: #fff; transition: transform 0.2s; box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+        .toggle.on::after { transform: translateX(22px); }
+
+        .lock-banner {
+            background: var(--warning-soft); border: 1px solid #fde68a; color: #b45309;
+            border-radius: 12px; padding: 10px 12px; font-size: 12px; font-weight: 600;
+            display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px;
+        }
+        html.dark .lock-banner { border-color: rgba(245,158,11,0.35); color: #fbbf24; }
+        .kv-row {
+            display: flex; justify-content: space-between; padding: 9px 0;
+            border-bottom: 1px dashed var(--border); font-size: 13px;
+        }
+        .kv-row:last-child { border-bottom: none; }
+        .chip {
+            padding: 3px 8px; border-radius: 8px; font-size: 11.5px; font-family: monospace;
+            background: var(--primary-soft); color: var(--primary); font-weight: 700; cursor: pointer;
+        }
+        .qris-box {
+            background: var(--surface); border: 1.5px dashed var(--border);
+            border-radius: 12px; padding: 12px; text-align: center;
+        }
+        .qris-preview {
+            max-width: 100%; max-height: 230px; border-radius: 10px; object-fit: contain;
+            border: 1px solid var(--border); background: #fff; padding: 4px; margin: 0 auto 8px; display: block;
+        }
+
+        /* Animated Circular Broadcast Progress Spinner (exact v2) */
+        .modal-backdrop-custom {
+            position: fixed; inset: 0; z-index: 1060;
+            background: rgba(15, 23, 42, 0.62);
+            display: flex; align-items: center; justify-content: center; padding: 16px;
+        }
+        .bc-ring-wrap {
+            position: relative; width: 136px; height: 136px; margin: 0 auto 12px;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .bc-orbit {
+            position: absolute; inset: -6px; border-radius: 50%;
+            border: 3px solid transparent; border-top-color: #2563eb; border-right-color: #38bdf8;
+            animation: bcSpinOrbit 1s linear infinite; pointer-events: none;
+        }
+        .bc-orbit.done {
+            animation: none; border-color: rgba(16, 185, 129, 0.35);
+            box-shadow: 0 0 22px rgba(16, 185, 129, 0.28);
+        }
+        .bc-svg { width: 128px; height: 128px; transform: rotate(-90deg); }
+        .bc-track { fill: none; stroke: #e2e8f0; stroke-width: 9; }
+        html.dark .bc-track { stroke: #1e293b; }
+        .bc-progress {
+            fill: none; stroke: url(#bcGradBot); stroke-width: 9; stroke-linecap: round;
+            stroke-dasharray: 351.86; stroke-dashoffset: 351.86;
+            transition: stroke-dashoffset 0.35s ease, stroke 0.3s ease;
+        }
+        .bc-progress.done { stroke: #10b981; }
+        .bc-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        .bc-pct { font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 800; font-size: 1.45rem; line-height: 1.1; }
+        .bc-stat-box { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 9px 6px; text-align: center; }
+        @keyframes bcSpinOrbit { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+        .toast-fixed {
+            position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 2000;
+            max-width: 92vw; border-radius: 12px; padding: 10px 16px; font-size: 12.5px; font-weight: 600;
+            box-shadow: 0 12px 30px rgba(0,0,0,0.22);
+        }
+        @media (max-width: 767.98px) {
+            body { font-size: 12.5px; }
+            .btn, .btn-sm, .form-control { font-size: 12px !important; }
+        }
+    </style>
 </head>
 <body>
-  <div class="wrap">
+<div class="wrap">
     <!-- HERO -->
-    <div class="hero">
-      <div class="hero-top">
-        <div style="min-width:0;">
-          <div class="hero-kicker" id="brandLabel">Fsub v2 · Pengaturan Bot</div>
-          <div class="hero-title jakarta" id="botTitle">Memuat bot...</div>
-          <div class="hero-sub" id="botSub">Memverifikasi sesi Telegram...</div>
+    <div class="hero-card">
+        <div class="d-flex justify-content-between align-items-start gap-2">
+            <div style="min-width:0;">
+                <div class="small opacity-75" id="brandLabel">Fsub v2 • Bot Settings</div>
+                <h5 class="mb-0 text-truncate" id="botTitle">Memuat bot...</h5>
+                <div class="small opacity-75" id="botSub">Memverifikasi sesi Telegram...</div>
+            </div>
+            <div class="d-flex gap-2 flex-shrink-0">
+                <button id="themeBtn" class="hero-btn" onclick="toggleTheme()" title="Ganti Tema"></button>
+                <button class="hero-btn" onclick="loadState()" title="Refresh"><i class="bi bi-arrow-clockwise"></i></button>
+            </div>
         </div>
-        <div class="btn-row" style="flex-shrink:0;">
-          <button id="themeBtn" class="hero-btn" onclick="toggleTheme()" title="Ganti Tema"></button>
-          <button class="hero-btn" onclick="loadState()" title="Refresh">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
-          </button>
+        <div class="d-flex flex-wrap gap-2 mt-2">
+            <span id="planBadge" class="hero-pill">FSUB</span>
+            <span id="onlineBadge" class="hero-pill"><i class="bi bi-circle-fill text-success" style="font-size:7px;"></i> Online</span>
         </div>
-      </div>
-      <div class="hero-badges">
-        <span id="planBadge" class="hero-pill">FSUB</span>
-        <span id="onlineBadge" class="hero-pill"><span class="dot dot-ok"></span> Online</span>
-      </div>
-      <div class="hero-stats">
-        <div class="hero-stat"><div class="hero-stat-k">Total Users</div><div class="hero-stat-v" id="stUsers">0</div></div>
-        <div class="hero-stat"><div class="hero-stat-k">Force-Sub</div><div class="hero-stat-v" id="stFsub">0 / 2</div></div>
-        <div class="hero-stat"><div class="hero-stat-k">Sisa Aktif</div><div class="hero-stat-v" id="stDays">-</div></div>
-      </div>
+        <div class="row g-2 mt-2">
+            <div class="col-4"><div class="hero-stat"><div style="font-size:10.5px;opacity:.85;">Total Users</div><div class="fw-bold jakarta" style="font-size:13.5px;" id="stUsers">0</div></div></div>
+            <div class="col-4"><div class="hero-stat"><div style="font-size:10.5px;opacity:.85;">Force-Sub</div><div class="fw-bold jakarta" style="font-size:13.5px;" id="stFsub">0 / 2</div></div></div>
+            <div class="col-4"><div class="hero-stat"><div style="font-size:10.5px;opacity:.85;">Sisa Aktif</div><div class="fw-bold jakarta" style="font-size:13.5px;" id="stDays">-</div></div></div>
+        </div>
     </div>
 
-    <div id="loadingBox" class="card" style="text-align:center; padding:28px;">
-      <div class="spinner"></div>
-      <div style="font-size:12.5px; color:var(--muted);">Memuat konfigurasi bot...</div>
+    <div id="loadingBox" class="panel text-center py-4">
+        <div class="spinner-border text-primary mb-2"></div>
+        <div class="text-muted small">Memuat konfigurasi bot...</div>
     </div>
 
-    <div id="fatalErr" class="alert-err hidden"></div>
+    <div id="fatalErr" class="alert alert-danger rounded-3 small d-none"></div>
 
     <!-- MAIN APP -->
-    <div id="appArea" class="hidden" style="display:flex; flex-direction:column; gap:12px;">
-      <!-- HOME MENU -->
-      <div id="view-home" style="display:flex; flex-direction:column; gap:12px;">
-        <div id="upgradeBanner" class="lock-banner hidden">
-          <span style="display:flex; align-items:center; gap:7px;">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-            <span>Paket <b>Fsub Biasa</b> — fitur PRO terkunci.</span>
-          </span>
-          <a id="upgradeLinkTop" href="https://t.me/" target="_blank" class="btn btn-warn" style="padding:5px 10px; font-size:11px; flex-shrink:0;">Upgrade Pro</a>
-        </div>
-
-        <div class="section-label"><span>Menu Pengaturan</span></div>
-        <div class="menu-grid">
-          <button class="menu-tile" onclick="openPage('fsub')">
-            <div class="tile-top">
-              <div class="tile-icon"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></div>
-              <span id="mFsubPill" class="pill pill-blue">0/2</span>
+    <div id="appArea" class="d-none">
+        <!-- HOME MENU (SATU GRID TANPA PEMISAH PRO & TANPA LABEL SEMUA PAKET) -->
+        <div id="view-home">
+            <div id="upgradeBanner" class="lock-banner d-none">
+                <span><i class="bi bi-lock-fill me-1"></i> Paket <b>Fsub Biasa</b> — fitur PRO terkunci.</span>
+                <a id="upgradeLinkTop" href="https://t.me/" target="_blank" class="btn btn-warning btn-sm fw-bold rounded-3 text-dark flex-shrink-0">Upgrade Pro</a>
             </div>
-            <div><div class="tile-name">Channel Force-Sub</div><div class="tile-sub">Atur channel wajib join</div></div>
-          </button>
 
-          <button class="menu-tile" onclick="openPage('chdb')">
-            <div class="tile-top">
-              <div class="tile-icon sky"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/></svg></div>
-              <span id="mChdbPill" class="pill pill-warn">Belum</span>
+            <div class="section-label">Menu Pengaturan</div>
+            <div class="row g-2">
+                <div class="col-6">
+                    <button class="menu-tile" onclick="openPage('fsub')">
+                        <div class="d-flex justify-content-between align-items-center w-100">
+                            <div class="tile-icon bg-blue-soft"><i class="bi bi-link-45deg"></i></div>
+                            <span id="mFsubPill" class="pill pill-blue">0/2</span>
+                        </div>
+                        <div>
+                            <div class="jakarta fw-bold" style="font-size:13px;">Channel Force-Sub</div>
+                            <div class="text-muted" style="font-size:11px;">Atur channel wajib join</div>
+                        </div>
+                    </button>
+                </div>
+
+                <div class="col-6">
+                    <button class="menu-tile" onclick="openPage('chdb')">
+                        <div class="d-flex justify-content-between align-items-center w-100">
+                            <div class="tile-icon bg-sky-soft"><i class="bi bi-database-fill"></i></div>
+                            <span id="mChdbPill" class="pill pill-warn">Belum</span>
+                        </div>
+                        <div>
+                            <div class="jakarta fw-bold" style="font-size:13px;">Channel Database</div>
+                            <div class="text-muted" style="font-size:11px;">Tempat simpan file bot</div>
+                        </div>
+                    </button>
+                </div>
+
+                <div class="col-6">
+                    <button class="menu-tile" onclick="openPage('admin')">
+                        <div class="d-flex justify-content-between align-items-center w-100">
+                            <div class="tile-icon bg-blue-soft"><i class="bi bi-people-fill"></i></div>
+                            <span id="mAdminPill" class="pill pill-blue">0/6</span>
+                        </div>
+                        <div>
+                            <div class="jakarta fw-bold" style="font-size:13px;">Admin Bot</div>
+                            <div class="text-muted" style="font-size:11px;">Kelola admin pengelola</div>
+                        </div>
+                    </button>
+                </div>
+
+                <div class="col-6">
+                    <button class="menu-tile" onclick="openPage('protect')">
+                        <div class="d-flex justify-content-between align-items-center w-100">
+                            <div class="tile-icon bg-green-soft"><i class="bi bi-shield-lock-fill"></i></div>
+                            <span id="mProtPill" class="pill pill-fail">OFF</span>
+                        </div>
+                        <div>
+                            <div class="jakarta fw-bold" style="font-size:13px;">Protect Konten</div>
+                            <div class="text-muted" style="font-size:11px;">Anti-forward &amp; save file</div>
+                        </div>
+                    </button>
+                </div>
+
+                <div class="col-6">
+                    <button class="menu-tile" onclick="openPage('starttext')">
+                        <div class="d-flex justify-content-between align-items-center w-100">
+                            <div class="tile-icon bg-sky-soft"><i class="bi bi-chat-left-text-fill"></i></div>
+                            <span class="pill pill-blue">Edit</span>
+                        </div>
+                        <div>
+                            <div class="jakarta fw-bold" style="font-size:13px;">Start Text</div>
+                            <div class="text-muted" style="font-size:11px;">Pesan sambutan /start</div>
+                        </div>
+                    </button>
+                </div>
+
+                <div class="col-6">
+                    <button class="menu-tile" onclick="openPage('broadcast')">
+                        <div class="d-flex justify-content-between align-items-center w-100">
+                            <div class="tile-icon bg-blue-soft"><i class="bi bi-megaphone-fill"></i></div>
+                            <span id="mBcPill" class="pill pill-blue">0 user</span>
+                        </div>
+                        <div>
+                            <div class="jakarta fw-bold" style="font-size:13px;">Broadcast</div>
+                            <div class="text-muted" style="font-size:11px;">Kirim pesan ke semua user</div>
+                        </div>
+                    </button>
+                </div>
+
+                <div class="col-6">
+                    <button id="tile-listmode" class="menu-tile" onclick="openPage('listmode')">
+                        <div class="d-flex justify-content-between align-items-center w-100">
+                            <div class="tile-icon bg-amber-soft"><i class="bi bi-list-ul"></i></div>
+                            <span class="pill pro-tile-pill pill-warn">PRO</span>
+                        </div>
+                        <div>
+                            <div class="jakarta fw-bold" style="font-size:13px;">List Mode</div>
+                            <div class="text-muted" style="font-size:11px;">Tombol folder addlist</div>
+                        </div>
+                    </button>
+                </div>
+
+                <div class="col-6">
+                    <button id="tile-btntext" class="menu-tile" onclick="openPage('btntext')">
+                        <div class="d-flex justify-content-between align-items-center w-100">
+                            <div class="tile-icon bg-amber-soft"><i class="bi bi-toggles"></i></div>
+                            <span class="pill pro-tile-pill pill-warn">PRO</span>
+                        </div>
+                        <div>
+                            <div class="jakarta fw-bold" style="font-size:13px;">Button Text</div>
+                            <div class="text-muted" style="font-size:11px;">Custom teks tombol Fsub</div>
+                        </div>
+                    </button>
+                </div>
+
+                <div class="col-6">
+                    <button id="tile-vvip" class="menu-tile" onclick="openPage('vvip')">
+                        <div class="d-flex justify-content-between align-items-center w-100">
+                            <div class="tile-icon bg-amber-soft"><i class="bi bi-gem"></i></div>
+                            <span class="pill pro-tile-pill pill-warn">PRO</span>
+                        </div>
+                        <div>
+                            <div class="jakarta fw-bold" style="font-size:13px;">Mode VVIP</div>
+                            <div class="text-muted" style="font-size:11px;">Channel berbayar &amp; QRIS</div>
+                        </div>
+                    </button>
+                </div>
+
+                <div class="col-6">
+                    <button id="tile-post" class="menu-tile" onclick="openPage('post')">
+                        <div class="d-flex justify-content-between align-items-center w-100">
+                            <div class="tile-icon bg-amber-soft"><i class="bi bi-pencil-square"></i></div>
+                            <span class="pill pro-tile-pill pill-warn">PRO</span>
+                        </div>
+                        <div>
+                            <div class="jakarta fw-bold" style="font-size:13px;">Konten Editor</div>
+                            <div class="text-muted" style="font-size:11px;">Teks, URL button &amp; media</div>
+                        </div>
+                    </button>
+                </div>
+
+                <div class="col-12">
+                    <button class="menu-tile wide" onclick="openPage('info')">
+                        <div class="d-flex align-items-center gap-3">
+                            <div class="tile-icon bg-green-soft"><i class="bi bi-bar-chart-fill"></i></div>
+                            <div>
+                                <div class="jakarta fw-bold" style="font-size:13px;">Statistik &amp; Status Bot</div>
+                                <div class="text-muted" style="font-size:11px;">Lihat detail paket, expired, total user &amp; status fitur</div>
+                            </div>
+                        </div>
+                        <span class="pill pill-ok">Info</span>
+                    </button>
+                </div>
             </div>
-            <div><div class="tile-name">Channel Database</div><div class="tile-sub">Tempat simpan file bot</div></div>
-          </button>
-
-          <button class="menu-tile" onclick="openPage('admin')">
-            <div class="tile-top">
-              <div class="tile-icon"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></div>
-              <span id="mAdminPill" class="pill pill-blue">0/6</span>
-            </div>
-            <div><div class="tile-name">Admin Bot</div><div class="tile-sub">Kelola admin pengelola</div></div>
-          </button>
-
-          <button class="menu-tile" onclick="openPage('protect')">
-            <div class="tile-top">
-              <div class="tile-icon ok"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg></div>
-              <span id="mProtPill" class="pill pill-err">OFF</span>
-            </div>
-            <div><div class="tile-name">Protect Konten</div><div class="tile-sub">Anti-forward &amp; save file</div></div>
-          </button>
-
-          <button class="menu-tile" onclick="openPage('starttext')">
-            <div class="tile-top">
-              <div class="tile-icon sky"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg></div>
-              <span class="pill pill-blue">Edit</span>
-            </div>
-            <div><div class="tile-name">Start Text</div><div class="tile-sub">Pesan sambutan /start</div></div>
-          </button>
-
-          <button class="menu-tile" onclick="openPage('broadcast')">
-            <div class="tile-top">
-              <div class="tile-icon"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg></div>
-              <span id="mBcPill" class="pill pill-blue">Kirim</span>
-            </div>
-            <div><div class="tile-name">Broadcast</div><div class="tile-sub">Kirim pesan ke semua user</div></div>
-          </button>
-
-          <button id="tile-listmode" class="menu-tile" onclick="openPage('listmode')">
-            <div class="tile-top">
-              <div class="tile-icon warn"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" x2="21" y1="6" y2="6"/><line x1="8" x2="21" y1="12" y2="12"/><line x1="8" x2="21" y1="18" y2="18"/><line x1="3" x2="3.01" y1="6" y2="6"/><line x1="3" x2="3.01" y1="12" y2="12"/><line x1="3" x2="3.01" y1="18" y2="18"/></svg></div>
-              <span class="pill pro-tile-pill pill-warn">PRO</span>
-            </div>
-            <div><div class="tile-name">List Mode</div><div class="tile-sub">Tombol folder addlist</div></div>
-          </button>
-
-          <button id="tile-btntext" class="menu-tile" onclick="openPage('btntext')">
-            <div class="tile-top">
-              <div class="tile-icon warn"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="12" x="2" y="6" rx="6"/><circle cx="16" cy="12" r="2"/></svg></div>
-              <span class="pill pro-tile-pill pill-warn">PRO</span>
-            </div>
-            <div><div class="tile-name">Button Text</div><div class="tile-sub">Custom teks tombol Fsub</div></div>
-          </button>
-
-          <button id="tile-vvip" class="menu-tile" onclick="openPage('vvip')">
-            <div class="tile-top">
-              <div class="tile-icon warn"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12l4 6-10 13L2 9Z"/><path d="M11 3 8 9l4 13 4-13-3-6"/><path d="M2 9h20"/></svg></div>
-              <span class="pill pro-tile-pill pill-warn">PRO</span>
-            </div>
-            <div><div class="tile-name">Mode VVIP</div><div class="tile-sub">Channel berbayar &amp; QRIS</div></div>
-          </button>
-
-          <button id="tile-post" class="menu-tile" onclick="openPage('post')">
-            <div class="tile-top">
-              <div class="tile-icon warn"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></div>
-              <span class="pill pro-tile-pill pill-warn">PRO</span>
-            </div>
-            <div><div class="tile-name">Konten Editor</div><div class="tile-sub">Teks, URL button &amp; media</div></div>
-          </button>
-
-          <button class="menu-tile wide" onclick="openPage('info')">
-            <div class="tile-wide-left">
-              <div class="tile-icon ok"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg></div>
-              <div><div class="tile-name">Statistik &amp; Status Bot</div><div class="tile-sub">Lihat detail paket, expired, total user &amp; status fitur</div></div>
-            </div>
-            <span class="pill pill-ok">Info</span>
-          </button>
         </div>
-      </div>
 
-      <!-- SUBPAGE HEADER -->
-      <div id="subBar" class="sub-bar hidden">
-        <button class="back-btn" onclick="openPage('home')">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
-          <span>Menu</span>
-        </button>
-        <div id="subTitle" class="sub-bar-title">Pengaturan</div>
-        <span style="width:54px;"></span>
-      </div>
-
-      <!-- SUBPAGE: FORCE-SUB -->
-      <div id="page-fsub" class="card hidden">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-          <span id="fsubLimitBadge" class="pill pill-blue">0 / 2 Channel</span>
-          <button class="btn" style="padding:6px 10px; font-size:11.5px;" onclick="refreshFsub()">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
-            <span>Refresh Link</span>
-          </button>
-        </div>
-        <div id="fsubList"></div>
-        <div id="fsubLockNotice" class="lock-banner hidden" style="margin:8px 0;">
-          <span>Maksimal 2 channel untuk Fsub Biasa. Upgrade ke <b>Fsub Pro</b> untuk Unlimited.</span>
-        </div>
-        <label>Tambah Channel / Grup Force-Sub (jadikan bot Admin dulu)</label>
-        <div class="row">
-          <input id="inFsub" class="mono" type="text" placeholder="-1001234567890" />
-          <button id="btnAddFsub" class="btn btn-blue" onclick="addFsub()">Tambah</button>
-        </div>
-      </div>
-
-      <!-- SUBPAGE: CHANNEL DB -->
-      <div id="page-chdb" class="card hidden">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-          <span style="font-size:13px; font-weight:700;">Status Channel Database</span>
-          <span id="chdbBadge" class="pill pill-warn">Belum diset</span>
-        </div>
-        <div id="chdbInfo" style="font-size:12.5px; color:var(--muted); margin-bottom:8px;">-</div>
-        <label>ID Channel Database (contoh: -1001234567890)</label>
-        <input id="inChdb" class="mono" type="text" placeholder="-1001234567890" />
-        <div class="grid2" style="margin-top:10px;">
-          <button class="btn btn-blue" onclick="saveChdb()">Simpan</button>
-          <button class="btn btn-err" onclick="delChdb()">Hapus</button>
-        </div>
-      </div>
-
-      <!-- SUBPAGE: ADMIN -->
-      <div id="page-admin" class="card hidden">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-          <span style="font-size:13px; font-weight:700;">Daftar Admin Bot</span>
-          <span id="adminCountBadge" class="pill pill-blue">0 / 6</span>
-        </div>
-        <div id="adminList"></div>
-        <div id="adminOwnerOnly" class="hidden" style="font-size:12px; color:var(--muted); margin-top:6px;">Hanya Owner bot yang dapat menambah atau menghapus Admin.</div>
-        <div id="adminAddBox">
-          <label>Tambah Admin (Telegram User ID)</label>
-          <div class="row">
-            <input id="inAdmin" class="mono" type="number" placeholder="123456789" />
-            <button class="btn btn-blue" onclick="addAdmin()">Tambah</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- SUBPAGE: PROTECT -->
-      <div id="page-protect" class="card hidden">
-        <div class="switch-row">
-          <div>
-            <div style="font-size:14px; font-weight:700;">Protect Konten</div>
-            <div style="font-size:12px; color:var(--muted); margin-top:3px;">Mencegah user meneruskan (forward), menyimpan, atau screenshot media yang dikirim bot.</div>
-          </div>
-          <button id="toggleProtect" class="toggle" onclick="toggleProtect()"></button>
-        </div>
-      </div>
-
-      <!-- SUBPAGE: START TEXT -->
-      <div id="page-starttext" class="card hidden">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-          <span style="font-size:12.5px; color:var(--muted);">Klik tag untuk menyisipkan:</span>
-          <button class="btn" style="padding:5px 9px; font-size:11px;" onclick="resetStartText()">Reset Default</button>
-        </div>
-        <div class="btn-row" style="margin-bottom:8px;">
-          <span class="chip" onclick="insertTag('inStartText','{mention}')">{mention}</span>
-          <span class="chip" onclick="insertTag('inStartText','{name}')">{name}</span>
-          <span class="chip" onclick="insertTag('inStartText','{id}')">{id}</span>
-          <span class="chip" onclick="insertTag('inStartText','{username}')">{username}</span>
-        </div>
-        <textarea id="inStartText" rows="6" placeholder="Tulis pesan sambutan /start..."></textarea>
-        <button class="btn btn-blue btn-full" style="margin-top:10px;" onclick="saveStartText()">Simpan Start Text</button>
-      </div>
-
-      <!-- SUBPAGE: BROADCAST -->
-      <div id="page-broadcast" class="card hidden">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-          <span style="font-size:13px; font-weight:700;">Kirim Broadcast ke User Bot</span>
-          <span id="bcUserBadge" class="pill pill-blue">0 user</span>
-        </div>
-        <div style="font-size:12px; color:var(--muted); margin-bottom:10px;">
-          Pesan mendukung format <code>**bold**</code>, <code>__italic__</code>, <code>`code`</code>, dan HTML Telegram.
-        </div>
-        <textarea id="inBcMessage" rows="5" placeholder="Tulis pesan broadcast untuk semua user bot..."></textarea>
-        <div class="switch-row" style="margin-top:10px; padding:10px 12px;">
-          <div>
-            <div style="font-size:12.5px; font-weight:700;">Lewati Owner &amp; Admin</div>
-            <div style="font-size:11px; color:var(--muted);">Jangan kirim pesan ke Owner/Admin bot</div>
-          </div>
-          <button id="toggleBcSkipAdmin" class="toggle" onclick="this.classList.toggle('on')"></button>
-        </div>
-        <button class="btn btn-blue btn-full" style="margin-top:12px;" onclick="startBotBroadcast()">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
-          <span>Kirim Broadcast Sekarang</span>
-        </button>
-      </div>
-
-      <!-- SUBPAGE: INFO -->
-      <div id="page-info" class="card hidden">
-        <div class="kv-row"><span style="color:var(--muted);">Username Bot</span><b id="infUname">-</b></div>
-        <div class="kv-row"><span style="color:var(--muted);">Bot ID</span><b style="font-family:monospace;" id="infId">-</b></div>
-        <div class="kv-row"><span style="color:var(--muted);">Paket Aktif</span><b id="infPlan">-</b></div>
-        <div class="kv-row"><span style="color:var(--muted);">Expired</span><b id="infExp">-</b></div>
-        <div class="kv-row"><span style="color:var(--muted);">Total Users</span><b id="infUsers">0</b></div>
-        <div class="kv-row"><span style="color:var(--muted);">Channel Force-Sub</span><b id="infFsub">0</b></div>
-        <div class="kv-row"><span style="color:var(--muted);">Admin Tambahan</span><b id="infAdmins">0</b></div>
-        <div class="kv-row"><span style="color:var(--muted);">Protect Konten</span><b id="infProtect">-</b></div>
-        <div class="kv-row"><span style="color:var(--muted);">List Mode / VVIP</span><b id="infProFlags">-</b></div>
-      </div>
-
-      <!-- PRO LOCKED SCREEN -->
-      <div id="page-pro-locked" class="card hidden">
-        <div class="lock-screen">
-          <div class="lock-circle">
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-          </div>
-          <div class="jakarta" style="font-size:17px; font-weight:800;">Fitur Khusus Fsub Pro</div>
-          <div style="font-size:13px; color:var(--muted); max-width:340px; line-height:1.5;">
-            Menu ini terkunci karena bot Anda menggunakan paket <b>Fsub Biasa</b>. Upgrade ke <b>Fsub Pro</b> untuk membuka List Mode, Custom Button Text, Mode VVIP, Konten Editor, dan Force-Sub Unlimited.
-          </div>
-          <a id="upgradeLinkLock" href="https://t.me/" target="_blank" class="btn btn-blue" style="margin-top:4px; padding:11px 22px;">Hubungi Admin untuk Upgrade Pro</a>
-        </div>
-      </div>
-
-      <!-- SUBPAGE: LIST MODE -->
-      <div id="page-listmode" class="card hidden">
-        <div class="switch-row" style="margin-bottom:12px;">
-          <div>
-            <div style="font-size:13.5px; font-weight:700;">Aktifkan List Mode</div>
-            <div style="font-size:12px; color:var(--muted); margin-top:2px;">Gabungkan tombol Force-Sub menjadi 1 tombol folder Telegram (addlist)</div>
-          </div>
-          <button id="toggleListMode" class="toggle" onclick="toggleListMode()"></button>
-        </div>
-        <label>Link Folder Telegram (https://t.me/addlist/...)</label>
-        <input id="inListLink" type="text" placeholder="https://t.me/addlist/xxxx" />
-        <button class="btn btn-blue btn-full" style="margin-top:10px;" onclick="saveListLink()">Simpan Link List Mode</button>
-      </div>
-
-      <!-- SUBPAGE: BUTTON TEXT -->
-      <div id="page-btntext" class="card hidden">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-          <span style="font-size:13px; font-weight:700;">Teks Tombol Force-Sub</span>
-          <button class="btn" style="padding:5px 9px; font-size:11px;" onclick="resetButtonText()">Reset Default</button>
-        </div>
-        <label>Default: Join dulu</label>
-        <input id="inBtnText" type="text" placeholder="Join dulu" />
-        <button class="btn btn-blue btn-full" style="margin-top:10px;" onclick="saveButtonText()">Simpan Button Text</button>
-      </div>
-
-      <!-- SUBPAGE: MODE VVIP -->
-      <div id="page-vvip" class="card hidden">
-        <div class="switch-row" style="margin-bottom:12px;">
-          <div>
-            <div style="font-size:13.5px; font-weight:700;">Status Mode VVIP</div>
-            <div style="font-size:12px; color:var(--muted); margin-top:2px;">Aktifkan /joinvvip &amp; konfirmasi bukti transfer otomatis</div>
-          </div>
-          <button id="toggleVvip" class="toggle" onclick="toggleVvip()"></button>
-        </div>
-        <label>Teks Awal Menu VVIP</label>
-        <textarea id="inVvipText" rows="3"></textarea>
-        <button class="btn btn-blue btn-full" style="margin-top:6px;" onclick="saveVvipText()">Simpan Teks Awal</button>
-
-        <label>Teks Payment / Rekening</label>
-        <textarea id="inVvipPay" rows="4"></textarea>
-        <button class="btn btn-blue btn-full" style="margin-top:6px;" onclick="saveVvipPay()">Simpan Teks Payment</button>
-
-        <label style="margin-top:14px;">Gambar QRIS Payment (Opsional)</label>
-        <div class="qris-box">
-          <img id="vvipQrisImg" class="qris-preview hidden" alt="Preview QRIS" />
-          <div id="vvipQrisEmpty" style="font-size:12px; color:var(--muted); padding:8px 0;">
-            Belum ada gambar QRIS. Jika diupload, gambar QRIS akan otomatis dikirim bersama teks payment saat pembeli memilih paket VVIP.
-          </div>
-          <input id="inVvipQrisFile" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" onchange="onPickVvipQris(event)" />
-          <div class="grid2" style="margin-top:6px;">
-            <button id="btnUploadQris" class="btn btn-blue" onclick="document.getElementById('inVvipQrisFile').click()">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
-              <span>Upload QRIS</span>
+        <!-- SUBPAGE HEADER -->
+        <div id="subBar" class="sub-bar d-none">
+            <button class="btn btn-outline-blue btn-sm" onclick="openPage('home')">
+                <i class="bi bi-chevron-left me-1"></i> Menu
             </button>
-            <button id="btnDelQris" class="btn btn-err" onclick="delVvipQris()">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
-              <span>Hapus QRIS</span>
+            <div id="subTitle" class="jakarta fw-bold" style="font-size:14px;">Pengaturan</div>
+            <span style="width:60px;"></span>
+        </div>
+
+        <!-- SUBPAGE: FORCE-SUB -->
+        <div id="page-fsub" class="panel d-none">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <span id="fsubLimitBadge" class="pill pill-blue">0 / 2 Channel</span>
+                <button class="btn btn-outline-blue btn-sm" onclick="refreshFsub()"><i class="bi bi-arrow-clockwise me-1"></i> Refresh Link</button>
+            </div>
+            <div id="fsubList"></div>
+            <div id="fsubLockNotice" class="lock-banner d-none mt-2">
+                <span><i class="bi bi-lock-fill me-1"></i> Maksimal 2 channel untuk Fsub Biasa. Upgrade ke <b>Fsub Pro</b> untuk Unlimited.</span>
+            </div>
+            <label class="form-label small fw-semibold text-muted mt-2 mb-1">Tambah Channel / Grup Force-Sub (jadikan bot Admin dulu)</label>
+            <div class="d-flex gap-2">
+                <input id="inFsub" class="form-control font-monospace" type="text" placeholder="-1001234567890">
+                <button id="btnAddFsub" class="btn btn-blue btn-sm px-3 text-nowrap" onclick="addFsub()"><i class="bi bi-plus-lg me-1"></i> Tambah</button>
+            </div>
+        </div>
+
+        <!-- SUBPAGE: CHANNEL DB -->
+        <div id="page-chdb" class="panel d-none">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="fw-bold small">Status Channel Database</span>
+                <span id="chdbBadge" class="pill pill-warn">Belum diset</span>
+            </div>
+            <div id="chdbInfo" class="text-muted small mb-3">-</div>
+            <label class="form-label small fw-semibold text-muted mb-1">ID Channel Database (contoh: -1001234567890)</label>
+            <input id="inChdb" class="form-control font-monospace" type="text" placeholder="-1001234567890">
+            <div class="row g-2 mt-2">
+                <div class="col-6"><button class="btn btn-blue btn-sm w-100 py-2" onclick="saveChdb()"><i class="bi bi-check-lg me-1"></i> Simpan</button></div>
+                <div class="col-6"><button class="btn btn-outline-danger btn-sm w-100 py-2 rounded-3" onclick="delChdb()"><i class="bi bi-trash me-1"></i> Hapus</button></div>
+            </div>
+        </div>
+
+        <!-- SUBPAGE: ADMIN -->
+        <div id="page-admin" class="panel d-none">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <span class="fw-bold small">Daftar Admin Bot</span>
+                <span id="adminCountBadge" class="pill pill-blue">0 / 6</span>
+            </div>
+            <div id="adminList"></div>
+            <div id="adminOwnerOnly" class="text-muted small mt-2 d-none">Hanya Owner bot yang dapat menambah atau menghapus Admin.</div>
+            <div id="adminAddBox" class="mt-2">
+                <label class="form-label small fw-semibold text-muted mb-1">Tambah Admin (Telegram User ID)</label>
+                <div class="d-flex gap-2">
+                    <input id="inAdmin" class="form-control font-monospace" type="number" placeholder="123456789">
+                    <button class="btn btn-blue btn-sm px-3 text-nowrap" onclick="addAdmin()"><i class="bi bi-person-plus-fill me-1"></i> Tambah</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- SUBPAGE: PROTECT -->
+        <div id="page-protect" class="panel d-none">
+            <div class="switch-row">
+                <div>
+                    <div class="fw-bold small">Protect Konten</div>
+                    <div class="text-muted" style="font-size:12px;">Mencegah user meneruskan (forward), menyimpan, atau screenshot media yang dikirim bot.</div>
+                </div>
+                <button id="toggleProtect" class="toggle" onclick="toggleProtect()"></button>
+            </div>
+        </div>
+
+        <!-- SUBPAGE: START TEXT -->
+        <div id="page-starttext" class="panel d-none">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="text-muted small">Klik tag untuk menyisipkan:</span>
+                <button class="btn btn-outline-secondary btn-sm rounded-3" onclick="resetStartText()"><i class="bi bi-arrow-counterclockwise me-1"></i> Reset Default</button>
+            </div>
+            <div class="d-flex flex-wrap gap-2 mb-2">
+                <span class="chip" onclick="insertTag('inStartText','{mention}')">{mention}</span>
+                <span class="chip" onclick="insertTag('inStartText','{name}')">{name}</span>
+                <span class="chip" onclick="insertTag('inStartText','{id}')">{id}</span>
+                <span class="chip" onclick="insertTag('inStartText','{username}')">{username}</span>
+            </div>
+            <textarea id="inStartText" class="form-control" rows="6" placeholder="Tulis pesan sambutan /start..."></textarea>
+            <button class="btn btn-blue btn-sm w-100 py-2 mt-3" onclick="saveStartText()"><i class="bi bi-check-lg me-1"></i> Simpan Start Text</button>
+        </div>
+
+        <!-- SUBPAGE: BROADCAST -->
+        <div id="page-broadcast" class="panel d-none">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="fw-bold small"><i class="bi bi-megaphone-fill text-primary me-1"></i> Broadcast ke User Bot</span>
+                <span id="bcUserBadge" class="pill pill-blue">0 user</span>
+            </div>
+            <div class="text-muted small mb-2">
+                Mendukung format <code>**bold**</code>, <code>__italic__</code>, <code>`code`</code>, dan HTML Telegram.
+            </div>
+            <textarea id="inBcMessage" class="form-control" rows="5" placeholder="Tulis pesan broadcast untuk semua user bot..."></textarea>
+            <div class="switch-row mt-3">
+                <div>
+                    <div class="fw-bold" style="font-size:12.5px;">Lewati Owner &amp; Admin</div>
+                    <div class="text-muted" style="font-size:11px;">Jangan kirim pesan ke Owner/Admin bot</div>
+                </div>
+                <button id="toggleBcSkipAdmin" class="toggle" onclick="this.classList.toggle('on')"></button>
+            </div>
+            <button class="btn btn-blue btn-sm w-100 py-2 mt-3" onclick="startBotBroadcast()">
+                <i class="bi bi-send-fill me-1"></i> Kirim Broadcast Sekarang
             </button>
-          </div>
         </div>
 
-        <label style="margin-top:16px;">Channel / Grup VVIP</label>
-        <div id="vvipChList"></div>
-        <div class="grid2" style="margin-top:8px;">
-          <input id="inVvipChId" class="mono" type="text" placeholder="ID Ch (-100...)" />
-          <input id="inVvipChHarga" type="number" placeholder="Harga (Rp)" />
-        </div>
-        <button class="btn btn-blue btn-full" style="margin-top:8px;" onclick="addVvipChannel()">Tambah Channel VVIP</button>
-      </div>
-
-      <!-- SUBPAGE: KONTEN EDITOR -->
-      <div id="page-post" class="card hidden">
-        <div class="item">
-          <div>
-            <div style="font-weight:700;">Media Post</div>
-            <div style="font-size:11.5px; color:var(--muted);" id="postMediaInfo">-</div>
-          </div>
-          <button id="btnDelPostMedia" class="btn btn-err hidden" style="padding:6px 10px; font-size:11.5px;" onclick="delPostMedia()">Hapus</button>
+        <!-- SUBPAGE: INFO -->
+        <div id="page-info" class="panel d-none">
+            <div class="kv-row"><span class="text-muted">Username Bot</span><b id="infUname">-</b></div>
+            <div class="kv-row"><span class="text-muted">Bot ID</span><b class="font-monospace" id="infId">-</b></div>
+            <div class="kv-row"><span class="text-muted">Paket Aktif</span><b id="infPlan">-</b></div>
+            <div class="kv-row"><span class="text-muted">Expired</span><b id="infExp">-</b></div>
+            <div class="kv-row"><span class="text-muted">Total Users</span><b id="infUsers">0</b></div>
+            <div class="kv-row"><span class="text-muted">Channel Force-Sub</span><b id="infFsub">0</b></div>
+            <div class="kv-row"><span class="text-muted">Admin Tambahan</span><b id="infAdmins">0</b></div>
+            <div class="kv-row"><span class="text-muted">Protect Konten</span><b id="infProtect">-</b></div>
+            <div class="kv-row"><span class="text-muted">List Mode / VVIP</span><b id="infProFlags">-</b></div>
         </div>
 
-        <label>Teks Post Konten</label>
-        <textarea id="inPostText" rows="4" placeholder="Tulis caption / teks konten..."></textarea>
-        <div class="grid2" style="margin-top:8px;">
-          <button class="btn btn-blue" onclick="savePostText()">Simpan Teks</button>
-          <button class="btn btn-err" onclick="delPostText()">Hapus Teks</button>
+        <!-- PRO LOCKED SCREEN -->
+        <div id="page-pro-locked" class="panel text-center py-4 d-none">
+            <div class="d-inline-flex align-items-center justify-content-center rounded-4 mb-3" style="width:58px;height:58px;background:var(--warning-soft);color:var(--warning);font-size:26px;">
+                <i class="bi bi-lock-fill"></i>
+            </div>
+            <h6 class="mb-1">Fitur Khusus Fsub Pro</h6>
+            <div class="text-muted small mx-auto mb-3" style="max-width:340px;">
+                Menu ini terkunci karena bot Anda menggunakan paket <b>Fsub Biasa</b>. Upgrade ke <b>Fsub Pro</b> untuk membuka List Mode, Custom Button Text, Mode VVIP, Konten Editor, dan Force-Sub Unlimited.
+            </div>
+            <a id="upgradeLinkLock" href="https://t.me/" target="_blank" class="btn btn-blue btn-sm px-4 py-2">
+                <i class="bi bi-star-fill me-1"></i> Hubungi Admin untuk Upgrade Pro
+            </a>
         </div>
 
-        <label>URL Buttons (1 baris/tombol: Nama - https://... | 'same' untuk sebaris)</label>
-        <textarea id="inPostBtns" class="mono" rows="4" placeholder="Join Channel - https://t.me/channel&#10;Admin - https://t.me/admin same"></textarea>
-        <div class="grid2" style="margin-top:8px;">
-          <button class="btn btn-blue" onclick="savePostBtns()">Simpan Button</button>
-          <button class="btn btn-err" onclick="delPostBtns()">Hapus Button</button>
+        <!-- SUBPAGE: LIST MODE -->
+        <div id="page-listmode" class="panel d-none">
+            <div class="switch-row mb-3">
+                <div>
+                    <div class="fw-bold small">Aktifkan List Mode</div>
+                    <div class="text-muted" style="font-size:12px;">Gabungkan tombol Force-Sub menjadi 1 tombol folder Telegram (addlist)</div>
+                </div>
+                <button id="toggleListMode" class="toggle" onclick="toggleListMode()"></button>
+            </div>
+            <label class="form-label small fw-semibold text-muted mb-1">Link Folder Telegram (https://t.me/addlist/...)</label>
+            <input id="inListLink" class="form-control" type="text" placeholder="https://t.me/addlist/xxxx">
+            <button class="btn btn-blue btn-sm w-100 py-2 mt-3" onclick="saveListLink()"><i class="bi bi-check-lg me-1"></i> Simpan Link List Mode</button>
         </div>
-      </div>
+
+        <!-- SUBPAGE: BUTTON TEXT -->
+        <div id="page-btntext" class="panel d-none">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="fw-bold small">Teks Tombol Force-Sub</span>
+                <button class="btn btn-outline-secondary btn-sm rounded-3" onclick="resetButtonText()"><i class="bi bi-arrow-counterclockwise me-1"></i> Reset Default</button>
+            </div>
+            <label class="form-label small fw-semibold text-muted mb-1">Default: Join dulu</label>
+            <input id="inBtnText" class="form-control" type="text" placeholder="Join dulu">
+            <button class="btn btn-blue btn-sm w-100 py-2 mt-3" onclick="saveButtonText()"><i class="bi bi-check-lg me-1"></i> Simpan Button Text</button>
+        </div>
+
+        <!-- SUBPAGE: MODE VVIP -->
+        <div id="page-vvip" class="panel d-none">
+            <div class="switch-row mb-3">
+                <div>
+                    <div class="fw-bold small">Status Mode VVIP</div>
+                    <div class="text-muted" style="font-size:12px;">Aktifkan /joinvvip &amp; konfirmasi bukti transfer otomatis</div>
+                </div>
+                <button id="toggleVvip" class="toggle" onclick="toggleVvip()"></button>
+            </div>
+
+            <label class="form-label small fw-semibold text-muted mb-1">Teks Awal Menu VVIP</label>
+            <textarea id="inVvipText" class="form-control" rows="3"></textarea>
+            <button class="btn btn-blue btn-sm w-100 py-2 mt-2" onclick="saveVvipText()"><i class="bi bi-check-lg me-1"></i> Simpan Teks Awal</button>
+
+            <label class="form-label small fw-semibold text-muted mt-3 mb-1">Teks Payment / Rekening</label>
+            <textarea id="inVvipPay" class="form-control" rows="4"></textarea>
+            <button class="btn btn-blue btn-sm w-100 py-2 mt-2" onclick="saveVvipPay()"><i class="bi bi-check-lg me-1"></i> Simpan Teks Payment</button>
+
+            <label class="form-label small fw-semibold text-muted mt-3 mb-1">Gambar QRIS Payment (Opsional)</label>
+            <div class="qris-box">
+                <img id="vvipQrisImg" class="qris-preview d-none" alt="Preview QRIS">
+                <div id="vvipQrisEmpty" class="text-muted small py-2">
+                    Belum ada gambar QRIS. Jika diupload, gambar QRIS otomatis dikirim bersama teks payment saat pembeli memilih paket VVIP.
+                </div>
+                <input id="inVvipQrisFile" type="file" accept="image/png,image/jpeg,image/webp" class="d-none" onchange="onPickVvipQris(event)">
+                <div class="row g-2 mt-1">
+                    <div class="col-6">
+                        <button id="btnUploadQris" class="btn btn-blue btn-sm w-100 py-2" onclick="document.getElementById('inVvipQrisFile').click()">
+                            <i class="bi bi-upload me-1"></i> Upload QRIS
+                        </button>
+                    </div>
+                    <div class="col-6">
+                        <button id="btnDelQris" class="btn btn-outline-danger btn-sm w-100 py-2 rounded-3" onclick="delVvipQris()">
+                            <i class="bi bi-trash me-1"></i> Hapus QRIS
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <label class="form-label small fw-semibold text-muted mt-3 mb-1">Channel / Grup VVIP</label>
+            <div id="vvipChList"></div>
+            <div class="row g-2 mt-1">
+                <div class="col-6"><input id="inVvipChId" class="form-control font-monospace" type="text" placeholder="ID Ch (-100...)"></div>
+                <div class="col-6"><input id="inVvipChHarga" class="form-control" type="number" placeholder="Harga (Rp)"></div>
+            </div>
+            <button class="btn btn-blue btn-sm w-100 py-2 mt-2" onclick="addVvipChannel()"><i class="bi bi-plus-lg me-1"></i> Tambah Channel VVIP</button>
+        </div>
+
+        <!-- SUBPAGE: KONTEN EDITOR -->
+        <div id="page-post" class="panel d-none">
+            <div class="item-row">
+                <div>
+                    <div class="fw-bold">Media Post</div>
+                    <div class="text-muted" style="font-size:11.5px;" id="postMediaInfo">-</div>
+                </div>
+                <button id="btnDelPostMedia" class="btn btn-outline-danger btn-sm rounded-3 d-none" onclick="delPostMedia()"><i class="bi bi-trash me-1"></i> Hapus</button>
+            </div>
+
+            <label class="form-label small fw-semibold text-muted mt-2 mb-1">Teks Post Konten</label>
+            <textarea id="inPostText" class="form-control" rows="4" placeholder="Tulis caption / teks konten..."></textarea>
+            <div class="row g-2 mt-2">
+                <div class="col-6"><button class="btn btn-blue btn-sm w-100 py-2" onclick="savePostText()"><i class="bi bi-check-lg me-1"></i> Simpan Teks</button></div>
+                <div class="col-6"><button class="btn btn-outline-danger btn-sm w-100 py-2 rounded-3" onclick="delPostText()"><i class="bi bi-trash me-1"></i> Hapus Teks</button></div>
+            </div>
+
+            <label class="form-label small fw-semibold text-muted mt-3 mb-1">URL Buttons (1 baris/tombol: Nama - https://... | 'same' untuk sebaris)</label>
+            <textarea id="inPostBtns" class="form-control font-monospace" rows="4" placeholder="Join Channel - https://t.me/channel&#10;Admin - https://t.me/admin same"></textarea>
+            <div class="row g-2 mt-2">
+                <div class="col-6"><button class="btn btn-blue btn-sm w-100 py-2" onclick="savePostBtns()"><i class="bi bi-check-lg me-1"></i> Simpan Button</button></div>
+                <div class="col-6"><button class="btn btn-outline-danger btn-sm w-100 py-2 rounded-3" onclick="delPostBtns()"><i class="bi bi-trash me-1"></i> Hapus Button</button></div>
+            </div>
+        </div>
     </div>
-  </div>
+</div>
 
-  <!-- BROADCAST PROGRESS MODAL -->
-  <div id="bcModal" class="modal-bg hidden">
-    <div class="card modal-card">
-      <div>
-        <div id="bcSpinner" class="bc-spinner"></div>
-        <div id="bcDoneIcon" class="done-circle hidden">
-          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+<!-- BROADCAST PROGRESS MODAL (EXACT V2 CIRCULAR RING) -->
+<div id="bcModal" class="modal-backdrop-custom d-none">
+    <div class="panel text-center w-100 mb-0" style="max-width:390px;">
+        <div class="bc-ring-wrap">
+            <div id="bcOrbit" class="bc-orbit"></div>
+            <svg class="bc-svg" viewBox="0 0 128 128">
+                <defs>
+                    <linearGradient id="bcGradBot" x1="0%" y1="0%" x2="100%" y2="0%">
+                        <stop offset="0%" stop-color="#2563eb"/>
+                        <stop offset="100%" stop-color="#0ea5e9"/>
+                    </linearGradient>
+                </defs>
+                <circle class="bc-track" cx="64" cy="64" r="56"/>
+                <circle id="bcCircle" class="bc-progress" cx="64" cy="64" r="56"/>
+            </svg>
+            <div class="bc-center">
+                <div id="bcPct" class="bc-pct">0%</div>
+                <div class="text-muted" style="font-size:10.5px;" id="bcStateTxt">Mengirim</div>
+            </div>
         </div>
-      </div>
-      <div>
-        <div class="jakarta" id="bcModalTitle" style="font-size:16px; font-weight:800;">Mengirim Broadcast...</div>
-        <div id="bcModalSub" style="font-size:12px; color:var(--muted); margin-top:2px;">Mohon tunggu, pesan sedang dikirim</div>
-      </div>
-      <div class="bar-bg"><div id="bcBar" class="bar-fill" style="width:0%;"></div></div>
-      <div class="grid3">
-        <div class="stat-mini"><div style="font-size:10.5px; color:var(--muted);">Diproses</div><div class="jakarta" style="font-size:14px; font-weight:800;" id="bcSent">0 / 0</div></div>
-        <div class="stat-mini"><div style="font-size:10.5px; color:var(--ok);">Berhasil</div><div class="jakarta" style="font-size:14px; font-weight:800; color:var(--ok);" id="bcOk">0</div></div>
-        <div class="stat-mini"><div style="font-size:10.5px; color:var(--err);">Gagal</div><div class="jakarta" style="font-size:14px; font-weight:800; color:var(--err);" id="bcFail">0</div></div>
-      </div>
-      <button id="bcCloseBtn" onclick="closeBcModal()" class="btn btn-blue btn-full hidden">Tutup</button>
+        <h6 id="bcModalTitle" class="mb-1">Mengirim Broadcast...</h6>
+        <div id="bcModalSub" class="text-muted small mb-3">Mohon tunggu, pesan sedang dikirim</div>
+        <div class="row g-2 mb-3">
+            <div class="col-4"><div class="bc-stat-box"><div class="text-muted" style="font-size:10.5px;">Diproses</div><div class="fw-bold jakarta" style="font-size:13.5px;" id="bcSent">0 / 0</div></div></div>
+            <div class="col-4"><div class="bc-stat-box"><div class="text-success" style="font-size:10.5px;">Berhasil</div><div class="fw-bold jakarta text-success" style="font-size:13.5px;" id="bcOk">0</div></div></div>
+            <div class="col-4"><div class="bc-stat-box"><div class="text-danger" style="font-size:10.5px;">Gagal</div><div class="fw-bold jakarta text-danger" style="font-size:13.5px;" id="bcFail">0</div></div></div>
+        </div>
+        <button id="bcCloseBtn" onclick="closeBcModal()" class="btn btn-blue btn-sm w-100 py-2 d-none">Tutup</button>
     </div>
-  </div>
+</div>
 
-  <div id="toast" class="toast hidden"></div>
+<div id="toast" class="toast-fixed d-none"></div>
 
-  <script>
-    const SUN_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>';
-    const MOON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>';
-    const LOCK_SVG = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>';
-    const CROWN_SVG = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z"/></svg>';
-    const EDIT_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
-    const TRASH_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>';
-
+<script>
     const tg = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
     if (tg) { try { tg.ready(); tg.expand(); } catch (_) {} }
-
-    function applyTheme(mode) {
-      const dark = mode === 'dark';
-      document.documentElement.classList.toggle('dark', dark);
-      document.getElementById('themeBtn').innerHTML = dark ? SUN_SVG : MOON_SVG;
-      if (tg) {
-        try {
-          if (tg.setHeaderColor) tg.setHeaderColor('#2563eb');
-          if (tg.setBackgroundColor) tg.setBackgroundColor(dark ? '#0b1120' : '#f0f6ff');
-        } catch (_) {}
-      }
-      localStorage.setItem('fsub_theme', dark ? 'dark' : 'light');
-    }
-    function toggleTheme() { applyTheme(document.documentElement.classList.contains('dark') ? 'light' : 'dark'); }
-    applyTheme(localStorage.getItem('fsub_theme') || 'light');
 
     const params = new URLSearchParams(window.location.search);
     const botId = parseInt(params.get('bot_id') || '0', 10);
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
-    const fmtRp = (n) => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
+    const fmtRp = (n) => 'Rp' + Number(n || 0).toLocaleString('id-ID');
     let curState = null, curPage = 'home', bcTimer = null;
 
     const PAGE_TITLES = {
-      fsub: 'Channel Force-Sub', chdb: 'Channel Database', admin: 'Admin Bot',
-      protect: 'Protect Konten', starttext: 'Start Text', broadcast: 'Broadcast User', info: 'Statistik & Status',
-      listmode: 'List Mode (PRO)', btntext: 'Button Text (PRO)', vvip: 'Mode VVIP (PRO)', post: 'Konten Editor (PRO)'
+        fsub: 'Channel Force-Sub', chdb: 'Channel Database', admin: 'Admin Bot',
+        protect: 'Protect Konten', starttext: 'Start Text', broadcast: 'Broadcast User', info: 'Statistik & Status',
+        listmode: 'List Mode (PRO)', btntext: 'Button Text (PRO)', vvip: 'Mode VVIP (PRO)', post: 'Konten Editor (PRO)'
     };
     const PRO_PAGES = new Set(['listmode', 'btntext', 'vvip', 'post']);
     const ALL_SUBPAGES = ['fsub', 'chdb', 'admin', 'protect', 'starttext', 'broadcast', 'info', 'listmode', 'btntext', 'vvip', 'post', 'pro-locked'];
 
+    function applyTheme(mode) {
+        const dark = mode === 'dark';
+        document.documentElement.classList.toggle('dark', dark);
+        const btn = document.getElementById('themeBtn');
+        if (btn) btn.innerHTML = dark ? '<i class="bi bi-sun-fill"></i>' : '<i class="bi bi-moon-stars-fill"></i>';
+        if (tg) {
+            try {
+                if (tg.setHeaderColor) tg.setHeaderColor('#2563eb');
+                if (tg.setBackgroundColor) tg.setBackgroundColor(dark ? '#0b1120' : '#f0f6ff');
+            } catch (_) {}
+        }
+        localStorage.setItem('fsub_theme', dark ? 'dark' : 'light');
+    }
+    function toggleTheme() { applyTheme(document.documentElement.classList.contains('dark') ? 'light' : 'dark'); }
+    applyTheme(localStorage.getItem('fsub_theme') || 'light');
+
     if (tg && tg.BackButton) tg.BackButton.onClick(() => { if (curPage !== 'home') openPage('home'); });
 
     function openPage(name) {
-      curPage = name;
-      const isHome = name === 'home';
-      document.getElementById('view-home').classList.toggle('hidden', !isHome);
-      document.getElementById('subBar').classList.toggle('hidden', isHome);
-      ALL_SUBPAGES.forEach(p => document.getElementById('page-' + p).classList.add('hidden'));
-      if (!isHome) {
-        document.getElementById('subTitle').textContent = PAGE_TITLES[name] || 'Pengaturan';
-        const isPro = curState && curState.bot && curState.bot.is_pro;
-        document.getElementById('page-' + (PRO_PAGES.has(name) && !isPro ? 'pro-locked' : name)).classList.remove('hidden');
-        if (tg && tg.BackButton) tg.BackButton.show();
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      } else if (tg && tg.BackButton) tg.BackButton.hide();
+        curPage = name;
+        const isHome = name === 'home';
+        document.getElementById('view-home').classList.toggle('d-none', !isHome);
+        document.getElementById('subBar').classList.toggle('d-none', isHome);
+        ALL_SUBPAGES.forEach(p => document.getElementById('page-' + p).classList.add('d-none'));
+        if (!isHome) {
+            document.getElementById('subTitle').textContent = PAGE_TITLES[name] || 'Pengaturan';
+            const isPro = curState && curState.bot && curState.bot.is_pro;
+            document.getElementById('page-' + (PRO_PAGES.has(name) && !isPro ? 'pro-locked' : name)).classList.remove('d-none');
+            if (tg && tg.BackButton) tg.BackButton.show();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        } else if (tg && tg.BackButton) tg.BackButton.hide();
     }
 
     function getInitData() { return tg ? (tg.initData || '') : ''; }
     function showToast(msg, ok = true) {
-      const el = document.getElementById('toast');
-      el.textContent = msg; el.className = 'toast ' + (ok ? 'ok' : 'err');
-      el.classList.remove('hidden');
-      clearTimeout(window._tTimer);
-      window._tTimer = setTimeout(() => el.classList.add('hidden'), 3200);
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.className = 'toast-fixed ' + (ok ? 'bg-success text-white' : 'bg-danger text-white');
+        el.classList.remove('d-none');
+        clearTimeout(window._tTimer);
+        window._tTimer = setTimeout(() => el.classList.add('d-none'), 3200);
     }
     function insertTag(id, tag) {
-      const el = document.getElementById(id);
-      if (!el) return;
-      const s = el.selectionStart || el.value.length;
-      el.value = el.value.slice(0, s) + tag + el.value.slice(el.selectionEnd || s);
-      el.focus();
+        const el = document.getElementById(id);
+        if (!el) return;
+        const s = el.selectionStart || el.value.length;
+        el.value = el.value.slice(0, s) + tag + el.value.slice(el.selectionEnd || s);
+        el.focus();
     }
     async function apiPost(url, payload) {
-      const res = await fetch(url, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ init_data: getInitData(), bot_id: botId, ...payload })
-      });
-      return res.json();
+        const res = await fetch(url, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ init_data: getInitData(), bot_id: botId, ...payload })
+        });
+        return res.json();
     }
     async function doUpdate(payload) {
-      try {
-        const res = await apiPost('/api/bot-settings/update', payload);
-        showToast(res.message || (res.success ? 'Tersimpan!' : 'Gagal'), !!res.success);
-        if (res.success) await loadState();
-      } catch (_) { showToast('Gagal menghubungi server.', false); }
+        try {
+            const res = await apiPost('/api/bot-settings/update', payload);
+            showToast(res.message || (res.success ? 'Tersimpan!' : 'Gagal'), !!res.success);
+            if (res.success) await loadState();
+        } catch (_) { showToast('Gagal menghubungi server.', false); }
     }
 
     async function loadState() {
-      const loading = document.getElementById('loadingBox'), fatal = document.getElementById('fatalErr');
-      if (!botId) { loading.classList.add('hidden'); fatal.textContent = 'Parameter bot_id tidak ditemukan. Buka dari tombol /setting di bot Anda.'; fatal.classList.remove('hidden'); return; }
-      if (!getInitData()) { loading.classList.add('hidden'); fatal.textContent = 'Buka halaman ini langsung lewat tombol "Setting Bot via Web" di dalam Telegram.'; fatal.classList.remove('hidden'); return; }
-      try {
-        const data = await apiPost('/api/bot-settings/state', {});
-        loading.classList.add('hidden');
-        if (!data.success) { fatal.textContent = data.message || 'Gagal memuat pengaturan bot.'; fatal.classList.remove('hidden'); return; }
-        fatal.classList.add('hidden');
-        document.getElementById('appArea').classList.remove('hidden');
-        curState = data; renderState(data);
-      } catch (_) {
-        loading.classList.add('hidden');
-        fatal.textContent = 'Koneksi ke server gagal. Coba muat ulang.'; fatal.classList.remove('hidden');
-      }
+        const loading = document.getElementById('loadingBox'), fatal = document.getElementById('fatalErr');
+        if (!botId) { loading.classList.add('d-none'); fatal.textContent = 'Parameter bot_id tidak ditemukan. Buka dari tombol /setting di bot Anda.'; fatal.classList.remove('d-none'); return; }
+        if (!getInitData()) { loading.classList.add('d-none'); fatal.textContent = 'Buka halaman ini langsung lewat tombol "Setting Bot via Web" di dalam Telegram.'; fatal.classList.remove('d-none'); return; }
+        try {
+            const data = await apiPost('/api/bot-settings/state', {});
+            loading.classList.add('d-none');
+            if (!data.success) { fatal.textContent = data.message || 'Gagal memuat pengaturan bot.'; fatal.classList.remove('d-none'); return; }
+            fatal.classList.add('d-none');
+            document.getElementById('appArea').classList.remove('d-none');
+            curState = data; renderState(data);
+        } catch (_) {
+            loading.classList.add('d-none');
+            fatal.textContent = 'Koneksi ke server gagal. Coba muat ulang.'; fatal.classList.remove('d-none');
+        }
     }
 
     function renderState(data) {
-      const b = data.bot, isPro = !!b.is_pro, isOwner = !!data.actor.is_owner;
-      const fsubs = b.fsub_channels || [], admins = b.admins || [];
+        const b = data.bot, isPro = !!b.is_pro, isOwner = !!data.actor.is_owner;
+        const fsubs = b.fsub_channels || [], admins = b.admins || [];
 
-      document.getElementById('brandLabel').textContent = (data.brand || 'Fsub v2') + ' · Bot Settings';
-      document.getElementById('botTitle').textContent = '@' + (b.username || b.bot_id);
-      document.getElementById('botSub').textContent = `ID: ${b.bot_id} · ${data.actor.name} (${isOwner ? 'Owner' : 'Admin'})`;
+        document.getElementById('brandLabel').textContent = (data.brand || 'Fsub v2') + ' • Bot Settings';
+        document.getElementById('botTitle').textContent = '@' + (b.username || b.bot_id);
+        document.getElementById('botSub').textContent = `ID: ${b.bot_id} • ${data.actor.name} (${isOwner ? 'Owner' : 'Admin'})`;
 
-      const pb = document.getElementById('planBadge');
-      pb.innerHTML = isPro ? (CROWN_SVG + ' FSUB PRO') : 'FSUB BIASA';
-      pb.className = 'hero-pill ' + (isPro ? 'pro' : '');
-      document.getElementById('onlineBadge').innerHTML = b.is_expired
-        ? '<span class="dot dot-err"></span> Expired'
-        : (b.online ? '<span class="dot dot-ok"></span> Online' : '<span class="dot dot-err"></span> Offline');
+        const pb = document.getElementById('planBadge');
+        pb.innerHTML = isPro ? '<i class="bi bi-star-fill"></i> FSUB PRO' : 'FSUB BIASA';
+        pb.className = 'hero-pill ' + (isPro ? 'pro' : '');
+        document.getElementById('onlineBadge').innerHTML = b.is_expired
+            ? '<i class="bi bi-circle-fill text-danger" style="font-size:7px;"></i> Expired'
+            : (b.online ? '<i class="bi bi-circle-fill text-success" style="font-size:7px;"></i> Online' : '<i class="bi bi-circle-fill text-danger" style="font-size:7px;"></i> Offline');
 
-      document.getElementById('stUsers').textContent = Number(b.users_count || 0).toLocaleString('id-ID');
-      document.getElementById('stFsub').textContent = `${fsubs.length} / ${isPro ? '∞' : b.max_fsub}`;
-      document.getElementById('stDays').textContent = b.days_left !== null ? (b.days_left <= 0 ? 'Expired' : `${b.days_left} hr`) : '-';
+        document.getElementById('stUsers').textContent = Number(b.users_count || 0).toLocaleString('id-ID');
+        document.getElementById('stFsub').textContent = `${fsubs.length} / ${isPro ? '∞' : b.max_fsub}`;
+        document.getElementById('stDays').textContent = b.days_left !== null ? (b.days_left <= 0 ? 'Expired' : `${b.days_left} hr`) : '-';
 
-      const supportHref = 'https://t.me/' + encodeURIComponent(data.support_username || '');
-      document.getElementById('upgradeBanner').classList.toggle('hidden', isPro);
-      document.getElementById('upgradeLinkTop').href = supportHref;
-      document.getElementById('upgradeLinkLock').href = supportHref;
+        const supportHref = 'https://t.me/' + encodeURIComponent(data.support_username || '');
+        document.getElementById('upgradeBanner').classList.toggle('d-none', isPro);
+        document.getElementById('upgradeLinkTop').href = supportHref;
+        document.getElementById('upgradeLinkLock').href = supportHref;
 
-      document.getElementById('mFsubPill').textContent = `${fsubs.length}/${isPro ? '∞' : b.max_fsub}`;
-      document.getElementById('mChdbPill').textContent = b.chdb ? 'Aktif' : 'Belum';
-      document.getElementById('mChdbPill').className = 'pill ' + (b.chdb ? 'pill-ok' : 'pill-warn');
-      document.getElementById('mAdminPill').textContent = `${admins.length}/6`;
-      document.getElementById('mProtPill').textContent = b.protect ? 'ON' : 'OFF';
-      document.getElementById('mProtPill').className = 'pill ' + (b.protect ? 'pill-ok' : 'pill-err');
-      document.getElementById('mBcPill').textContent = `${Number(b.users_count || 0).toLocaleString('id-ID')} user`;
-      document.getElementById('bcUserBadge').textContent = `${Number(b.users_count || 0).toLocaleString('id-ID')} user`;
+        document.getElementById('mFsubPill').textContent = `${fsubs.length}/${isPro ? '∞' : b.max_fsub}`;
+        document.getElementById('mChdbPill').textContent = b.chdb ? 'Aktif' : 'Belum';
+        document.getElementById('mChdbPill').className = 'pill ' + (b.chdb ? 'pill-ok' : 'pill-warn');
+        document.getElementById('mAdminPill').textContent = `${admins.length}/6`;
+        document.getElementById('mProtPill').textContent = b.protect ? 'ON' : 'OFF';
+        document.getElementById('mProtPill').className = 'pill ' + (b.protect ? 'pill-ok' : 'pill-fail');
+        document.getElementById('mBcPill').textContent = `${Number(b.users_count || 0).toLocaleString('id-ID')} user`;
+        document.getElementById('bcUserBadge').textContent = `${Number(b.users_count || 0).toLocaleString('id-ID')} user`;
 
-      ['tile-listmode', 'tile-btntext', 'tile-vvip', 'tile-post'].forEach(id => document.getElementById(id).classList.toggle('locked', !isPro));
-      document.querySelectorAll('.pro-tile-pill').forEach(el => {
-        el.innerHTML = isPro ? (CROWN_SVG + ' PRO') : (LOCK_SVG + ' PRO');
-        el.className = 'pill pro-tile-pill ' + (isPro ? 'pill-pro' : 'pill-warn');
-      });
+        ['tile-listmode', 'tile-btntext', 'tile-vvip', 'tile-post'].forEach(id => document.getElementById(id).classList.toggle('locked', !isPro));
+        document.querySelectorAll('.pro-tile-pill').forEach(el => {
+            el.innerHTML = isPro ? '<i class="bi bi-star-fill"></i> PRO' : '<i class="bi bi-lock-fill"></i> PRO';
+            el.className = 'pill pro-tile-pill ' + (isPro ? 'pill-pro' : 'pill-warn');
+        });
 
-      document.getElementById('fsubLimitBadge').textContent = `${fsubs.length} / ${isPro ? '100' : b.max_fsub} Channel`;
-      document.getElementById('fsubList').innerHTML = fsubs.map(c => `
-        <div class="item">
-          <div style="min-width:0;"><div style="font-weight:700; word-break:break-word;">${esc(c.title)}</div><div style="font-size:11px; color:var(--muted); font-family:monospace;">${c.id}</div></div>
-          <button class="btn btn-err" style="padding:5px 9px; font-size:11px;" onclick="delFsub(${c.id})">Hapus</button>
-        </div>
-      `).join('') || '<div style="font-size:12.5px; color:var(--muted); margin-bottom:8px;">Belum ada channel Force-Sub.</div>';
-      const fsubReached = !isPro && fsubs.length >= b.max_fsub;
-      document.getElementById('fsubLockNotice').classList.toggle('hidden', !fsubReached);
-      document.getElementById('inFsub').disabled = fsubReached;
-      document.getElementById('btnAddFsub').disabled = fsubReached;
+        document.getElementById('fsubLimitBadge').textContent = `${fsubs.length} / ${isPro ? '100' : b.max_fsub} Channel`;
+        document.getElementById('fsubList').innerHTML = fsubs.map(c => `
+            <div class="item-row">
+                <div style="min-width:0;"><div class="fw-bold text-break">${esc(c.title)}</div><div class="text-muted font-monospace" style="font-size:11px;">${c.id}</div></div>
+                <button class="btn btn-outline-danger btn-sm rounded-3" onclick="delFsub(${c.id})"><i class="bi bi-trash"></i></button>
+            </div>
+        `).join('') || '<div class="text-muted small mb-2">Belum ada channel Force-Sub.</div>';
+        const fsubReached = !isPro && fsubs.length >= b.max_fsub;
+        document.getElementById('fsubLockNotice').classList.toggle('d-none', !fsubReached);
+        document.getElementById('inFsub').disabled = fsubReached;
+        document.getElementById('btnAddFsub').disabled = fsubReached;
 
-      document.getElementById('chdbBadge').textContent = b.chdb ? 'Terhubung' : 'Belum diset';
-      document.getElementById('chdbBadge').className = 'pill ' + (b.chdb ? 'pill-ok' : 'pill-warn');
-      document.getElementById('chdbInfo').textContent = b.chdb
-        ? `${b.chdb_title || 'Channel Database'} (${b.chdb})`
-        : 'Masukkan ID Channel Database (-100...) dan jadikan bot sebagai Admin.';
-      document.getElementById('inChdb').value = b.chdb || '';
+        document.getElementById('chdbBadge').textContent = b.chdb ? 'Terhubung' : 'Belum diset';
+        document.getElementById('chdbBadge').className = 'pill ' + (b.chdb ? 'pill-ok' : 'pill-warn');
+        document.getElementById('chdbInfo').textContent = b.chdb
+            ? `${b.chdb_title || 'Channel Database'} (${b.chdb})`
+            : 'Masukkan ID Channel Database (-100...) dan jadikan bot sebagai Admin.';
+        document.getElementById('inChdb').value = b.chdb || '';
 
-      document.getElementById('adminCountBadge').textContent = `${admins.length} / 6`;
-      document.getElementById('adminList').innerHTML = admins.map(uid => `
-        <div class="item">
-          <div style="font-family:monospace; font-weight:700;">ID: ${uid}</div>
-          ${isOwner ? `<button class="btn btn-err" style="padding:5px 9px; font-size:11px;" onclick="delAdmin(${uid})">Hapus</button>` : ''}
-        </div>
-      `).join('') || '<div style="font-size:12.5px; color:var(--muted); margin-bottom:8px;">Belum ada admin tambahan.</div>';
-      document.getElementById('adminOwnerOnly').classList.toggle('hidden', isOwner);
-      document.getElementById('adminAddBox').classList.toggle('hidden', !isOwner);
+        document.getElementById('adminCountBadge').textContent = `${admins.length} / 6`;
+        document.getElementById('adminList').innerHTML = admins.map(uid => `
+            <div class="item-row">
+                <div class="font-monospace fw-bold">ID: ${uid}</div>
+                ${isOwner ? `<button class="btn btn-outline-danger btn-sm rounded-3" onclick="delAdmin(${uid})"><i class="bi bi-trash"></i></button>` : ''}
+            </div>
+        `).join('') || '<div class="text-muted small mb-2">Belum ada admin tambahan.</div>';
+        document.getElementById('adminOwnerOnly').classList.toggle('d-none', isOwner);
+        document.getElementById('adminAddBox').classList.toggle('d-none', !isOwner);
 
-      document.getElementById('toggleProtect').classList.toggle('on', !!b.protect);
-      document.getElementById('inStartText').value = b.start_text || '';
+        document.getElementById('toggleProtect').classList.toggle('on', !!b.protect);
+        document.getElementById('inStartText').value = b.start_text || '';
 
-      document.getElementById('infUname').textContent = '@' + (b.username || '-');
-      document.getElementById('infId').textContent = b.bot_id;
-      document.getElementById('infPlan').textContent = isPro ? 'Fsub Pro' : 'Fsub Biasa';
-      document.getElementById('infExp').textContent = b.expired_at || '-';
-      document.getElementById('infUsers').textContent = Number(b.users_count || 0).toLocaleString('id-ID');
-      document.getElementById('infFsub').textContent = `${fsubs.length} channel`;
-      document.getElementById('infAdmins').textContent = `${admins.length} admin`;
-      document.getElementById('infProtect').textContent = b.protect ? 'Aktif' : 'Nonaktif';
-      document.getElementById('infProFlags').textContent = `List: ${b.listmode ? 'ON' : 'OFF'} · VVIP: ${b.vvip_enabled ? 'ON' : 'OFF'}`;
+        document.getElementById('infUname').textContent = '@' + (b.username || '-');
+        document.getElementById('infId').textContent = b.bot_id;
+        document.getElementById('infPlan').textContent = isPro ? 'Fsub Pro' : 'Fsub Biasa';
+        document.getElementById('infExp').textContent = b.expired_at || '-';
+        document.getElementById('infUsers').textContent = Number(b.users_count || 0).toLocaleString('id-ID');
+        document.getElementById('infFsub').textContent = `${fsubs.length} channel`;
+        document.getElementById('infAdmins').textContent = `${admins.length} admin`;
+        document.getElementById('infProtect').textContent = b.protect ? 'Aktif' : 'Nonaktif';
+        document.getElementById('infProFlags').textContent = `List: ${b.listmode ? 'ON' : 'OFF'} • VVIP: ${b.vvip_enabled ? 'ON' : 'OFF'}`;
 
-      document.getElementById('toggleListMode').classList.toggle('on', !!b.listmode);
-      document.getElementById('inListLink').value = b.link_listmode || '';
-      document.getElementById('inBtnText').value = b.button_text || '';
-      document.getElementById('toggleVvip').classList.toggle('on', !!b.vvip_enabled);
-      document.getElementById('inVvipText').value = b.vvip_text || '';
-      document.getElementById('inVvipPay').value = b.vvip_payment_text || '';
-      const qrisImg = document.getElementById('vvipQrisImg');
-      const qrisEmpty = document.getElementById('vvipQrisEmpty');
-      const btnDelQris = document.getElementById('btnDelQris');
-      if (b.vvip_qris_image) {
-        qrisImg.src = b.vvip_qris_image;
-        qrisImg.classList.remove('hidden');
-        qrisEmpty.classList.add('hidden');
-        btnDelQris.disabled = false;
-      } else {
-        qrisImg.src = '';
-        qrisImg.classList.add('hidden');
-        qrisEmpty.classList.remove('hidden');
-        btnDelQris.disabled = true;
-      }
-      document.getElementById('vvipChList').innerHTML = (b.vvip_channels || []).map(c => `
-        <div class="item">
-          <div style="min-width:0;"><div style="font-weight:700;">${esc(c.title)}</div><div style="font-size:11px; color:var(--muted); font-family:monospace;">${c.id} · <b>${fmtRp(c.harga)}</b></div></div>
-          <div class="btn-row">
-            <button class="btn" style="padding:6px 8px;" onclick="editVvipHarga(${c.id}, ${c.harga})" title="Edit Harga">${EDIT_SVG}</button>
-            <button class="btn btn-err" style="padding:6px 8px;" onclick="delVvipChannel(${c.id})" title="Hapus">${TRASH_SVG}</button>
-          </div>
-        </div>
-      `).join('') || '<div style="font-size:12px; color:var(--muted);">Belum ada channel VVIP.</div>';
+        document.getElementById('toggleListMode').classList.toggle('on', !!b.listmode);
+        document.getElementById('inListLink').value = b.link_listmode || '';
+        document.getElementById('inBtnText').value = b.button_text || '';
+        document.getElementById('toggleVvip').classList.toggle('on', !!b.vvip_enabled);
+        document.getElementById('inVvipText').value = b.vvip_text || '';
+        document.getElementById('inVvipPay').value = b.vvip_payment_text || '';
 
-      document.getElementById('postMediaInfo').textContent = b.post_has_media
-        ? `Media tersimpan (${b.post_media_type || 'photo'}). Ganti media via /edit di chat bot.`
-        : 'Belum ada media (upload foto/video via /edit di chat bot).';
-      document.getElementById('btnDelPostMedia').classList.toggle('hidden', !b.post_has_media);
-      document.getElementById('inPostText').value = b.post_text || '';
-      document.getElementById('inPostBtns').value = (b.post_buttons || []).join('\n');
+        const qrisImg = document.getElementById('vvipQrisImg');
+        const qrisEmpty = document.getElementById('vvipQrisEmpty');
+        const btnDelQris = document.getElementById('btnDelQris');
+        if (b.vvip_qris_image) {
+            qrisImg.src = b.vvip_qris_image;
+            qrisImg.classList.remove('d-none');
+            qrisEmpty.classList.add('d-none');
+            btnDelQris.disabled = false;
+        } else {
+            qrisImg.src = '';
+            qrisImg.classList.add('d-none');
+            qrisEmpty.classList.remove('d-none');
+            btnDelQris.disabled = true;
+        }
+
+        document.getElementById('vvipChList').innerHTML = (b.vvip_channels || []).map(c => `
+            <div class="item-row">
+                <div style="min-width:0;"><div class="fw-bold">${esc(c.title)}</div><div class="text-muted font-monospace" style="font-size:11px;">${c.id} • <b>${fmtRp(c.harga)}</b></div></div>
+                <div class="d-flex gap-1">
+                    <button class="btn btn-outline-blue btn-sm" onclick="editVvipHarga(${c.id}, ${c.harga})" title="Edit Harga"><i class="bi bi-pencil"></i></button>
+                    <button class="btn btn-outline-danger btn-sm rounded-3" onclick="delVvipChannel(${c.id})" title="Hapus"><i class="bi bi-trash"></i></button>
+                </div>
+            </div>
+        `).join('') || '<div class="text-muted small mb-2">Belum ada channel VVIP.</div>';
+
+        document.getElementById('postMediaInfo').textContent = b.post_has_media
+            ? `Media tersimpan (${b.post_media_type || 'photo'}). Ganti media via /edit di chat bot.`
+            : 'Belum ada media (upload foto/video via /edit di chat bot).';
+        document.getElementById('btnDelPostMedia').classList.toggle('d-none', !b.post_has_media);
+        document.getElementById('inPostText').value = b.post_text || '';
+        document.getElementById('inPostBtns').value = (b.post_buttons || []).join('\n');
     }
 
     function toggleProtect() { doUpdate({ action: 'protect', enabled: !curState.bot.protect }); }
@@ -859,97 +951,102 @@
     function toggleVvip() { doUpdate({ action: 'vvip_toggle', enabled: !curState.bot.vvip_enabled }); }
     function saveVvipText() { doUpdate({ action: 'set_vvip_text', text: document.getElementById('inVvipText').value }); }
     function saveVvipPay() { doUpdate({ action: 'set_vvip_payment', text: document.getElementById('inVvipPay').value }); }
+
     function onPickVvipQris(ev) {
-      const file = ev.target.files && ev.target.files[0];
-      ev.target.value = '';
-      if (!file) return;
-      if (!file.type.startsWith('image/')) return showToast('Pilih file gambar (PNG/JPG/WEBP).', false);
-      const reader = new FileReader();
-      reader.onload = () => {
-        const img = new Image();
-        img.onload = async () => {
-          const maxSide = 1080;
-          let w = img.width, h = img.height;
-          if (w > maxSide || h > maxSide) {
-            if (w >= h) { h = Math.round(h * maxSide / w); w = maxSide; }
-            else { w = Math.round(w * maxSide / h); h = maxSide; }
-          }
-          const cv = document.createElement('canvas');
-          cv.width = w; cv.height = h;
-          const ctx = cv.getContext('2d');
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(0, 0, w, h);
-          ctx.drawImage(img, 0, 0, w, h);
-          const dataUrl = cv.toDataURL('image/jpeg', 0.88);
-          await doUpdate({ action: 'set_vvip_qris', text: dataUrl });
+        const file = ev.target.files && ev.target.files[0];
+        ev.target.value = '';
+        if (!file) return;
+        if (!file.type.startsWith('image/')) return showToast('Pilih file gambar (PNG/JPG/WEBP).', false);
+        const reader = new FileReader();
+        reader.onload = () => {
+            const img = new Image();
+            img.onload = async () => {
+                const maxSide = 1080;
+                let w = img.width, h = img.height;
+                if (w > maxSide || h > maxSide) {
+                    if (w >= h) { h = Math.round(h * maxSide / w); w = maxSide; }
+                    else { w = Math.round(w * maxSide / h); h = maxSide; }
+                }
+                const cv = document.createElement('canvas');
+                cv.width = w; cv.height = h;
+                const ctx = cv.getContext('2d');
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, w, h);
+                ctx.drawImage(img, 0, 0, w, h);
+                const dataUrl = cv.toDataURL('image/jpeg', 0.88);
+                await doUpdate({ action: 'set_vvip_qris', text: dataUrl });
+            };
+            img.onerror = () => showToast('Gagal membaca file gambar.', false);
+            img.src = reader.result;
         };
-        img.onerror = () => showToast('Gagal membaca file gambar.', false);
-        img.src = reader.result;
-      };
-      reader.readAsDataURL(file);
+        reader.readAsDataURL(file);
     }
     function delVvipQris() { if (confirm('Hapus gambar QRIS payment?')) doUpdate({ action: 'del_vvip_qris' }); }
+
+    function setBcRing(pct, done) {
+        const circ = 351.86;
+        const circle = document.getElementById('bcCircle');
+        const orbit = document.getElementById('bcOrbit');
+        circle.style.strokeDashoffset = String(circ - (circ * Math.min(100, Math.max(0, pct)) / 100));
+        circle.classList.toggle('done', !!done);
+        orbit.classList.toggle('done', !!done);
+        document.getElementById('bcPct').textContent = Math.round(pct) + '%';
+        document.getElementById('bcStateTxt').textContent = done ? 'Selesai' : 'Mengirim';
+    }
+
     async function startBotBroadcast() {
-      const message = (document.getElementById('inBcMessage').value || '').trim();
-      if (!message) return showToast('Tulis pesan broadcast terlebih dahulu.', false);
-      const exclude_admins = document.getElementById('toggleBcSkipAdmin').classList.contains('on');
-      if (!confirm('Kirim broadcast ke semua pengguna bot sekarang?')) return;
-      try {
-        const r = await apiPost('/api/bot-settings/broadcast', { message, exclude_admins });
-        if (!r.success) return showToast(r.message || 'Gagal memulai broadcast.', false);
-        document.getElementById('bcModal').classList.remove('hidden');
-        document.getElementById('bcSpinner').classList.remove('hidden');
-        document.getElementById('bcDoneIcon').classList.add('hidden');
-        document.getElementById('bcCloseBtn').classList.add('hidden');
-        document.getElementById('bcModalTitle').textContent = 'Mengirim Broadcast...';
-        document.getElementById('bcModalSub').textContent = `Total penerima: ${r.total} user`;
-        document.getElementById('bcBar').style.width = '0%';
-        document.getElementById('bcSent').textContent = `0 / ${r.total}`;
-        document.getElementById('bcOk').textContent = '0';
-        document.getElementById('bcFail').textContent = '0';
-        if (bcTimer) clearInterval(bcTimer);
-        const poll = async () => {
-          try {
-            const st = await apiPost('/api/bot-settings/broadcast/status', { job_id: r.job_id });
-            if (!st.success || !st.job) return;
-            const j = st.job;
-            const pct = j.total > 0 ? Math.round((j.sent / j.total) * 100) : 100;
-            document.getElementById('bcBar').style.width = pct + '%';
-            document.getElementById('bcSent').textContent = `${j.sent} / ${j.total}`;
-            document.getElementById('bcOk').textContent = j.success;
-            document.getElementById('bcFail').textContent = j.failed;
-            if (j.done) {
-              clearInterval(bcTimer); bcTimer = null;
-              document.getElementById('bcSpinner').classList.add('hidden');
-              document.getElementById('bcDoneIcon').classList.remove('hidden');
-              document.getElementById('bcCloseBtn').classList.remove('hidden');
-              document.getElementById('bcModalTitle').textContent = 'Broadcast Selesai!';
-              document.getElementById('bcModalSub').textContent = j.message;
-            }
-          } catch (_) {}
-        };
-        bcTimer = setInterval(poll, 700);
-        poll();
-      } catch (_) {
-        showToast('Gagal menghubungi server.', false);
-      }
+        const message = (document.getElementById('inBcMessage').value || '').trim();
+        if (!message) return showToast('Tulis pesan broadcast terlebih dahulu.', false);
+        const exclude_admins = document.getElementById('toggleBcSkipAdmin').classList.contains('on');
+        if (!confirm('Kirim broadcast ke semua pengguna bot sekarang?')) return;
+        try {
+            const r = await apiPost('/api/bot-settings/broadcast', { message, exclude_admins });
+            if (!r.success) return showToast(r.message || 'Gagal memulai broadcast.', false);
+            document.getElementById('bcModal').classList.remove('d-none');
+            document.getElementById('bcCloseBtn').classList.add('d-none');
+            document.getElementById('bcModalTitle').textContent = 'Mengirim Broadcast...';
+            document.getElementById('bcModalSub').textContent = `Total penerima: ${r.total} user`;
+            document.getElementById('bcSent').textContent = `0 / ${r.total}`;
+            document.getElementById('bcOk').textContent = '0';
+            document.getElementById('bcFail').textContent = '0';
+            setBcRing(0, false);
+            if (bcTimer) clearInterval(bcTimer);
+            const poll = async () => {
+                try {
+                    const st = await apiPost('/api/bot-settings/broadcast/status', { job_id: r.job_id });
+                    if (!st.success || !st.job) return;
+                    const j = st.job;
+                    const pct = j.total > 0 ? Math.round((j.sent / j.total) * 100) : 100;
+                    setBcRing(pct, j.done);
+                    document.getElementById('bcSent').textContent = `${j.sent} / ${j.total}`;
+                    document.getElementById('bcOk').textContent = j.success;
+                    document.getElementById('bcFail').textContent = j.failed;
+                    if (j.done) {
+                        clearInterval(bcTimer); bcTimer = null;
+                        document.getElementById('bcCloseBtn').classList.remove('d-none');
+                        document.getElementById('bcModalTitle').textContent = 'Broadcast Selesai!';
+                        document.getElementById('bcModalSub').textContent = j.message;
+                    }
+                } catch (_) {}
+            };
+            bcTimer = setInterval(poll, 700);
+            poll();
+        } catch (_) { showToast('Gagal menghubungi server.', false); }
     }
-    function closeBcModal() {
-      if (bcTimer) { clearInterval(bcTimer); bcTimer = null; }
-      document.getElementById('bcModal').classList.add('hidden');
-    }
+    function closeBcModal() { if (bcTimer) { clearInterval(bcTimer); bcTimer = null; } document.getElementById('bcModal').classList.add('d-none'); }
+
     function addVvipChannel() {
-      const cid = parseInt(document.getElementById('inVvipChId').value.trim(), 10);
-      const harga = parseInt(document.getElementById('inVvipChHarga').value.trim() || '0', 10);
-      if (isNaN(cid)) return showToast('Masukkan ID channel VVIP (-100...)', false);
-      document.getElementById('inVvipChId').value = ''; document.getElementById('inVvipChHarga').value = '';
-      doUpdate({ action: 'add_vvip_channel', channel_id: cid, harga });
+        const cid = parseInt(document.getElementById('inVvipChId').value.trim(), 10);
+        const harga = parseInt(document.getElementById('inVvipChHarga').value.trim() || '0', 10);
+        if (isNaN(cid)) return showToast('Masukkan ID channel VVIP (-100...)', false);
+        document.getElementById('inVvipChId').value = ''; document.getElementById('inVvipChHarga').value = '';
+        doUpdate({ action: 'add_vvip_channel', channel_id: cid, harga });
     }
     function editVvipHarga(cid, cur) {
-      const h = prompt(`Harga baru (Rp) untuk channel ${cid}:`, cur);
-      if (h === null) return;
-      const val = parseInt(h, 10); if (isNaN(val) || val < 0) return showToast('Harga tidak valid.', false);
-      doUpdate({ action: 'set_vvip_harga', channel_id: cid, harga: val });
+        const h = prompt(`Harga baru (Rp) untuk channel ${cid}:`, cur);
+        if (h === null) return;
+        const val = parseInt(h, 10); if (isNaN(val) || val < 0) return showToast('Harga tidak valid.', false);
+        doUpdate({ action: 'set_vvip_harga', channel_id: cid, harga: val });
     }
     function delVvipChannel(cid) { if (confirm(`Hapus channel VVIP ${cid}?`)) doUpdate({ action: 'del_vvip_channel', channel_id: cid }); }
     function savePostText() { doUpdate({ action: 'set_post_text', text: document.getElementById('inPostText').value }); }
@@ -959,6 +1056,6 @@
     function delPostMedia() { doUpdate({ action: 'del_post_media' }); }
 
     loadState();
-  </script>
+</script>
 </body>
 </html>

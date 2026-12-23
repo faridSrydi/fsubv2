@@ -131,6 +131,20 @@ async fn handle_main_message(mgr: &BotManager, msg: &Value) {
         // ==================== USER PM COMMANDS ====================
         "start" if chat_type == "private" => {
             if let Some(arg0) = args.first() {
+                if arg0.eq_ignore_ascii_case("mysales") {
+                    cmd_mysales(
+                        mgr,
+                        chat_id,
+                        msg_id,
+                        user_id,
+                        username,
+                        &full_name,
+                        true,
+                        &main_me.username,
+                    )
+                    .await;
+                    return;
+                }
                 if let Some(param) = arg0.strip_prefix("gantibot") {
                     if let Some((bid_s, sid_s)) = param.split_once('-') {
                         if let (Ok(old_bid), Ok(seller_id)) = (bid_s.parse::<i64>(), sid_s.parse::<i64>()) {
@@ -362,7 +376,17 @@ async fn handle_main_message(mgr: &BotManager, msg: &Value) {
         }
 
         "mysales" => {
-            cmd_mysales(mgr, chat_id, msg_id, user_id, username, &full_name).await;
+            cmd_mysales(
+                mgr,
+                chat_id,
+                msg_id,
+                user_id,
+                username,
+                &full_name,
+                chat_type == "private",
+                &main_me.username,
+            )
+            .await;
         }
 
         "setor" => {
@@ -1597,6 +1621,7 @@ async fn cmd_setowner(mgr: &BotManager, chat_id: i64, msg_id: i64, args: &[&str]
         .await;
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn cmd_mysales(
     mgr: &BotManager,
     chat_id: i64,
@@ -1604,14 +1629,46 @@ async fn cmd_mysales(
     seller_id: i64,
     seller_username: &str,
     seller_name: &str,
+    is_private: bool,
+    main_bot_username: &str,
 ) {
     let api = mgr.main_api();
-    let _ = mgr.db().ensure_seller(seller_id, seller_username, seller_name).await;
-    let Ok(Some(det)) = mgr.db().get_seller_detail_by_tg_id(seller_id).await else {
-        let _ = api
-            .send_html(chat_id, "ℹ️ Belum ada catatan penjualan untuk akun kamu.", None, Some(msg_id), true, None)
-            .await;
-        return;
+    if let Err(e) = mgr
+        .db()
+        .ensure_seller(seller_id, seller_username, seller_name)
+        .await
+    {
+        warn!(seller_id, error = %e, "ensure_seller gagal pada /mysales");
+    }
+    let det = match mgr.db().get_seller_detail_by_tg_id(seller_id).await {
+        Ok(Some(d)) => d,
+        Ok(None) => {
+            let _ = api
+                .send_html(
+                    chat_id,
+                    "ℹ️ Belum ada catatan penjualan untuk akun kamu.",
+                    None,
+                    Some(msg_id),
+                    true,
+                    None,
+                )
+                .await;
+            return;
+        }
+        Err(e) => {
+            warn!(seller_id, error = %e, "get_seller_detail_by_tg_id gagal pada /mysales");
+            let _ = api
+                .send_html(
+                    chat_id,
+                    &format!("⚠️ Gagal memuat data penjualan: <code>{}</code>", escape_html(&e.to_string())),
+                    None,
+                    Some(msg_id),
+                    true,
+                    None,
+                )
+                .await;
+            return;
+        }
     };
     let pending_line = match &det.pending_settlement {
         Some(stl) => format!(
@@ -1623,10 +1680,17 @@ async fn cmd_mysales(
     };
     let web_url = mgr.effective_webapp_url().await;
     let mut rows = Vec::new();
-    if web_url.starts_with("https://") {
+    if is_private && web_url.starts_with("https://") {
+        // Telegram only allows `web_app` inline buttons in private chats
         rows.push(vec![json!({
             "text": "📊 Buka Dashboard Seller",
             "web_app": { "url": format!("{web_url}/seller-webapp") }
+        })]);
+    } else if !is_private && !main_bot_username.is_empty() {
+        // In groups, deep-link to PM `/start mysales` which opens the WebApp button
+        rows.push(vec![json!({
+            "text": "📊 Buka Dashboard Seller (PM Bot)",
+            "url": format!("https://t.me/{main_bot_username}?start=mysales")
         })]);
     }
     let kb = if rows.is_empty() {
@@ -1635,7 +1699,7 @@ async fn cmd_mysales(
         Some(json!({ "inline_keyboard": rows }))
     };
 
-    let _ = api
+    if let Err(e) = api
         .send_html(
             chat_id,
             &format!(
@@ -1664,7 +1728,10 @@ async fn cmd_mysales(
             true,
             None,
         )
-        .await;
+        .await
+    {
+        warn!(chat_id, seller_id, error = %e, "Gagal mengirim balasan /mysales");
+    }
 }
 
 async fn cmd_setor(mgr: &BotManager, chat_id: i64, msg_id: i64, seller_id: i64) {
