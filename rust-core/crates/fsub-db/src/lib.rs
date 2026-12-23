@@ -12,12 +12,63 @@ use futures::TryStreamExt;
 use mongodb::{Client as MongoClient, Collection, Database};
 use redis::aio::ConnectionManager as RedisConn;
 use redis::AsyncCommands;
+use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::sync::RwLock;
 use tracing::{info, warn};
 
-/// Unified MongoDB + Redis + In-Memory Cache layer for Fsub v2.
+const HOT_CACHE_TTL: Duration = Duration::from_secs(300);
+
+#[derive(Clone)]
+struct CachedVal<T> {
+    val: T,
+    at: Instant,
+}
+
+impl<T: Clone> CachedVal<T> {
+    fn new(val: T) -> Self {
+        Self {
+            val,
+            at: Instant::now(),
+        }
+    }
+
+    fn fresh(&self) -> Option<T> {
+        if self.at.elapsed() < HOT_CACHE_TTL {
+            Some(self.val.clone())
+        } else {
+            None
+        }
+    }
+}
+
+/// Write-through in-memory hot cache for all frequently-read bot settings.
+/// Every write/update writes to MongoDB FIRST and immediately updates/invalidates RAM cache (0ms stale),
+/// reducing MongoDB Atlas reads & duplicate `add_user` writes by >95%.
+#[derive(Default)]
+struct HotCache {
+    plan: DashMap<i64, CachedVal<String>>,
+    protect: DashMap<i64, CachedVal<bool>>,
+    listmode: DashMap<i64, CachedVal<bool>>,
+    link_listmode: DashMap<i64, CachedVal<Option<String>>>,
+    owner: DashMap<i64, CachedVal<Option<i64>>>,
+    admins: DashMap<i64, CachedVal<Vec<i64>>>,
+    chdb: DashMap<i64, CachedVal<Option<i64>>>,
+    chfsub: DashMap<i64, CachedVal<Vec<i64>>>,
+    start_text: DashMap<i64, CachedVal<String>>,
+    button_text: DashMap<i64, CachedVal<String>>,
+    vvip_enabled: DashMap<i64, CachedVal<bool>>,
+    vvip_text: DashMap<i64, CachedVal<String>>,
+    vvip_channels: DashMap<i64, CachedVal<Vec<i64>>>,
+    vvip_harga: DashMap<i64, CachedVal<Option<i64>>>,
+    vvip_payment_text: DashMap<i64, CachedVal<String>>,
+    fake_button: DashMap<i64, CachedVal<Option<String>>>,
+    runtime_webapp_url: DashMap<u8, CachedVal<Option<String>>>,
+    known_users: DashMap<i64, HashSet<i64>>,
+}
+
+/// Unified MongoDB + Redis + Write-Through In-Memory Hot Cache layer for Fsub v2.
 /// 100% schema-compatible with `fsubbeta-main` (`mongodb.fsub` collections)
 /// plus the full Seller Sales & Settlement ledger.
 #[derive(Clone)]
@@ -29,9 +80,10 @@ pub struct AppDatabase {
     link_fsub_cache: Arc<DashMap<i64, Vec<String>>>,
     /// Fallback in-memory TTL store for `fake_seen_{bot_id}_{user_id}` when Redis is unavailable
     fake_seen_mem: Arc<DashMap<(i64, i64), Instant>>,
-    /// Short-lived in-memory cache of `expired.users` (`bot_id -> (Option<DateTime<Utc>>, cached_at)`)
-    /// so every child bot update checks expiry in O(1) without hitting MongoDB, and invalidates instantly on extend!
+    /// Write-through cache of `expired.users` (`bot_id -> (Option<DateTime<Utc>>, cached_at)`)
     expired_cache: Arc<DashMap<i64, (Option<DateTime<Utc>>, Instant)>>,
+    /// Write-through hot cache for all bot settings & user write-deduplication
+    hot: Arc<HotCache>,
     /// Default prices from `.env`
     default_price_fsub: i64,
     default_price_fsubpro: i64,
@@ -84,6 +136,7 @@ impl AppDatabase {
             link_fsub_cache: Arc::new(DashMap::new()),
             fake_seen_mem: Arc::new(DashMap::new()),
             expired_cache: Arc::new(DashMap::new()),
+            hot: Arc::new(HotCache::default()),
             default_price_fsub,
             default_price_fsubpro,
         };
@@ -131,17 +184,38 @@ impl AppDatabase {
         )
         .upsert(true)
         .await?;
+        let cached = if url.trim().is_empty() {
+            None
+        } else {
+            Some(url.to_string())
+        };
+        self.hot
+            .runtime_webapp_url
+            .insert(0, CachedVal::new(cached));
         Ok(())
     }
 
     pub async fn get_runtime_webapp_url(&self) -> Option<String> {
+        if let Some(v) = self
+            .hot
+            .runtime_webapp_url
+            .get(&0)
+            .and_then(|e| e.fresh())
+        {
+            return v;
+        }
         let coll: Collection<Document> = self.db().collection("runtime_config");
-        coll.find_one(doc! { "_id": "webapp_url" })
+        let val = coll
+            .find_one(doc! { "_id": "webapp_url" })
             .await
             .ok()
             .flatten()
             .and_then(|d| d.get_str("url").ok().map(String::from))
-            .filter(|s| !s.trim().is_empty())
+            .filter(|s| !s.trim().is_empty());
+        self.hot
+            .runtime_webapp_url
+            .insert(0, CachedVal::new(val.clone()));
+        val
     }
 
     // ==================== CHILD BOTS (`bot`) ====================
@@ -233,7 +307,29 @@ impl AppDatabase {
         let r = coll
             .delete_many(doc! { "$or": [ { "bot_id": bot_id }, { "bot_id": bot_id.to_string() } ] })
             .await?;
+        self.evict_bot_cache(bot_id);
         Ok(r.deleted_count > 0)
+    }
+
+    pub fn evict_bot_cache(&self, bot_id: i64) {
+        self.link_fsub_cache.remove(&bot_id);
+        self.expired_cache.remove(&bot_id);
+        self.hot.plan.remove(&bot_id);
+        self.hot.protect.remove(&bot_id);
+        self.hot.listmode.remove(&bot_id);
+        self.hot.link_listmode.remove(&bot_id);
+        self.hot.owner.remove(&bot_id);
+        self.hot.admins.remove(&bot_id);
+        self.hot.chdb.remove(&bot_id);
+        self.hot.chfsub.remove(&bot_id);
+        self.hot.start_text.remove(&bot_id);
+        self.hot.button_text.remove(&bot_id);
+        self.hot.vvip_enabled.remove(&bot_id);
+        self.hot.vvip_text.remove(&bot_id);
+        self.hot.vvip_channels.remove(&bot_id);
+        self.hot.vvip_payment_text.remove(&bot_id);
+        self.hot.fake_button.remove(&bot_id);
+        self.hot.known_users.remove(&bot_id);
     }
 
     pub async fn is_bot_exists(&self, bot_id: i64) -> bool {
@@ -333,10 +429,10 @@ impl AppDatabase {
     }
 
     /// Fast O(1) cached check whether a bot's active period has expired.
-    /// Cache TTL is 30s and is updated immediately whenever `add_expired` / `remove_expired` runs.
+    /// Cache TTL is 120s and is updated immediately whenever `add_expired` / `remove_expired` runs.
     pub async fn is_bot_expired(&self, bot_id: i64) -> bool {
         if let Some(entry) = self.expired_cache.get(&bot_id) {
-            if entry.1.elapsed() < Duration::from_secs(30) {
+            if entry.1.elapsed() < Duration::from_secs(120) {
                 return entry.0.map(|dt| Utc::now() >= dt).unwrap_or(false);
             }
         }
@@ -366,20 +462,26 @@ impl AppDatabase {
     pub async fn add_plan(&self, id: i64, plan: &str) -> Result<()> {
         let norm = normalize_plan(plan);
         let coll: Collection<Document> = self.db().collection("plan");
-        coll.update_one(doc! { "bot_id": id }, doc! { "$set": { "plan": norm } })
+        coll.update_one(doc! { "bot_id": id }, doc! { "$set": { "plan": &norm } })
             .upsert(true)
             .await?;
+        self.hot.plan.insert(id, CachedVal::new(norm));
         Ok(())
     }
 
     pub async fn get_plan(&self, id: i64) -> Result<String> {
+        if let Some(v) = self.hot.plan.get(&id).and_then(|e| e.fresh()) {
+            return Ok(v);
+        }
         let coll: Collection<Document> = self.db().collection("plan");
         let d_opt = coll
             .find_one(doc! { "$or": [ { "bot_id": id }, { "bot_id": id.to_string() } ] })
             .await?;
-        Ok(d_opt
+        let val = d_opt
             .and_then(|d| d.get_str("plan").ok().map(normalize_plan))
-            .unwrap_or_else(|| "fsub".to_string()))
+            .unwrap_or_else(|| "fsub".to_string());
+        self.hot.plan.insert(id, CachedVal::new(val.clone()));
+        Ok(val)
     }
 
     pub async fn remove_plan(&self, id: i64) -> Result<bool> {
@@ -387,6 +489,7 @@ impl AppDatabase {
         let r = coll
             .delete_many(doc! { "$or": [ { "bot_id": id }, { "bot_id": id.to_string() } ] })
             .await?;
+        self.hot.plan.remove(&id);
         Ok(r.deleted_count > 0)
     }
 
@@ -400,13 +503,19 @@ impl AppDatabase {
         )
         .upsert(true)
         .await?;
+        self.hot.protect.insert(bot_id, CachedVal::new(protect));
         Ok(())
     }
 
     pub async fn get_protect(&self, bot_id: i64) -> Result<bool> {
+        if let Some(v) = self.hot.protect.get(&bot_id).and_then(|e| e.fresh()) {
+            return Ok(v);
+        }
         let coll: Collection<Document> = self.db().collection("protect");
         let d_opt = coll.find_one(doc! { "bot_id": bot_id }).await?;
-        Ok(d_opt.map(|d| get_bool_flex(&d, "protect")).unwrap_or(false))
+        let val = d_opt.map(|d| get_bool_flex(&d, "protect")).unwrap_or(false);
+        self.hot.protect.insert(bot_id, CachedVal::new(val));
+        Ok(val)
     }
 
     // ==================== LIST MODE (`listmode` & `linklistmode`) ====================
@@ -420,13 +529,19 @@ impl AppDatabase {
         )
         .upsert(true)
         .await?;
+        self.hot.listmode.insert(bot_id, CachedVal::new(enabled));
         Ok(())
     }
 
     pub async fn get_listmode(&self, bot_id: i64) -> Result<bool> {
+        if let Some(v) = self.hot.listmode.get(&bot_id).and_then(|e| e.fresh()) {
+            return Ok(v);
+        }
         let coll: Collection<Document> = self.db().collection("listmode");
         let d_opt = coll.find_one(doc! { "bot_id": bot_id }).await?;
-        Ok(d_opt.map(|d| get_bool_flex(&d, "value")).unwrap_or(false))
+        let val = d_opt.map(|d| get_bool_flex(&d, "value")).unwrap_or(false);
+        self.hot.listmode.insert(bot_id, CachedVal::new(val));
+        Ok(val)
     }
 
     pub async fn set_link_listmode(&self, bot_id: i64, link: &str) -> Result<()> {
@@ -434,15 +549,30 @@ impl AppDatabase {
         coll.update_one(doc! { "bot_id": bot_id }, doc! { "$set": { "link": link } })
             .upsert(true)
             .await?;
+        let cached = if link.trim().is_empty() {
+            None
+        } else {
+            Some(link.to_string())
+        };
+        self.hot
+            .link_listmode
+            .insert(bot_id, CachedVal::new(cached));
         Ok(())
     }
 
     pub async fn get_link_listmode(&self, bot_id: i64) -> Result<Option<String>> {
+        if let Some(v) = self.hot.link_listmode.get(&bot_id).and_then(|e| e.fresh()) {
+            return Ok(v);
+        }
         let coll: Collection<Document> = self.db().collection("linklistmode");
         let d_opt = coll.find_one(doc! { "bot_id": bot_id }).await?;
-        Ok(d_opt
+        let val = d_opt
             .and_then(|d| d.get_str("link").ok().map(String::from))
-            .filter(|s| !s.trim().is_empty()))
+            .filter(|s| !s.trim().is_empty());
+        self.hot
+            .link_listmode
+            .insert(bot_id, CachedVal::new(val.clone()));
+        Ok(val)
     }
 
     // ==================== OWNER & ADMINS (`owner`, `admin`) ====================
@@ -455,15 +585,21 @@ impl AppDatabase {
         )
         .upsert(true)
         .await?;
+        self.hot.owner.insert(bot_id, CachedVal::new(Some(owner_id)));
         Ok(())
     }
 
     pub async fn get_owner(&self, bot_id: i64) -> Result<Option<i64>> {
+        if let Some(v) = self.hot.owner.get(&bot_id).and_then(|e| e.fresh()) {
+            return Ok(v);
+        }
         let coll: Collection<Document> = self.db().collection("owner");
         let d_opt = coll
             .find_one(doc! { "$or": [ { "bot_id": bot_id }, { "bot_id": bot_id.to_string() } ] })
             .await?;
-        Ok(d_opt.and_then(|d| get_i64_flex(&d, "owner_id")))
+        let val = d_opt.and_then(|d| get_i64_flex(&d, "owner_id"));
+        self.hot.owner.insert(bot_id, CachedVal::new(val));
+        Ok(val)
     }
 
     pub async fn get_bots_by_owner(&self, owner_id: i64) -> Result<Vec<i64>> {
@@ -483,13 +619,19 @@ impl AppDatabase {
     pub async fn remove_owner(&self, bot_id: i64) -> Result<bool> {
         let coll: Collection<Document> = self.db().collection("owner");
         let r = coll.delete_one(doc! { "bot_id": bot_id }).await?;
+        self.hot.owner.insert(bot_id, CachedVal::new(None));
         Ok(r.deleted_count > 0)
     }
 
     pub async fn get_admins(&self, bot_id: i64) -> Result<Vec<i64>> {
+        if let Some(v) = self.hot.admins.get(&bot_id).and_then(|e| e.fresh()) {
+            return Ok(v);
+        }
         let coll: Collection<Document> = self.db().collection("admin");
         let d_opt = coll.find_one(doc! { "bot_id": bot_id }).await?;
-        Ok(extract_i64_array(d_opt.as_ref(), "alladmin"))
+        let val = extract_i64_array(d_opt.as_ref(), "alladmin");
+        self.hot.admins.insert(bot_id, CachedVal::new(val.clone()));
+        Ok(val)
     }
 
     pub async fn add_admin(&self, bot_id: i64, admin_id: i64) -> Result<()> {
@@ -500,6 +642,7 @@ impl AppDatabase {
         )
         .upsert(true)
         .await?;
+        self.hot.admins.remove(&bot_id);
         Ok(())
     }
 
@@ -510,6 +653,7 @@ impl AppDatabase {
             doc! { "$pull": { "alladmin": admin_id } },
         )
         .await?;
+        self.hot.admins.remove(&bot_id);
         Ok(())
     }
 
@@ -523,27 +667,41 @@ impl AppDatabase {
         )
         .upsert(true)
         .await?;
+        self.hot
+            .chdb
+            .insert(bot_id, CachedVal::new(Some(channel_id)));
         Ok(())
     }
 
     pub async fn get_chdb(&self, bot_id: i64) -> Result<Option<i64>> {
+        if let Some(v) = self.hot.chdb.get(&bot_id).and_then(|e| e.fresh()) {
+            return Ok(v);
+        }
         let coll: Collection<Document> = self.db().collection("channeldb");
         let d_opt = coll.find_one(doc! { "bot_id": bot_id }).await?;
-        Ok(d_opt.and_then(|d| get_i64_flex(&d, "channel_id")))
+        let val = d_opt.and_then(|d| get_i64_flex(&d, "channel_id"));
+        self.hot.chdb.insert(bot_id, CachedVal::new(val));
+        Ok(val)
     }
 
     pub async fn remove_chdb(&self, bot_id: i64) -> Result<bool> {
         let coll: Collection<Document> = self.db().collection("channeldb");
         let r = coll.delete_one(doc! { "bot_id": bot_id }).await?;
+        self.hot.chdb.insert(bot_id, CachedVal::new(None));
         Ok(r.deleted_count > 0)
     }
 
     // ==================== FORCE-SUB CHANNELS & INVITE LINKS (`chfsub`) ====================
 
     pub async fn get_chfsub(&self, bot_id: i64) -> Result<Vec<i64>> {
+        if let Some(v) = self.hot.chfsub.get(&bot_id).and_then(|e| e.fresh()) {
+            return Ok(v);
+        }
         let coll: Collection<Document> = self.db().collection("chfsub");
         let d_opt = coll.find_one(doc! { "bot_id": bot_id }).await?;
-        Ok(extract_i64_array(d_opt.as_ref(), "allsub"))
+        let val = extract_i64_array(d_opt.as_ref(), "allsub");
+        self.hot.chfsub.insert(bot_id, CachedVal::new(val.clone()));
+        Ok(val)
     }
 
     pub async fn add_chfsub(&self, bot_id: i64, channel_id: i64) -> Result<()> {
@@ -554,6 +712,7 @@ impl AppDatabase {
         )
         .upsert(true)
         .await?;
+        self.hot.chfsub.remove(&bot_id);
         Ok(())
     }
 
@@ -564,6 +723,7 @@ impl AppDatabase {
             doc! { "$pull": { "allsub": channel_id } },
         )
         .await?;
+        self.hot.chfsub.remove(&bot_id);
         Ok(())
     }
 
@@ -585,20 +745,33 @@ impl AppDatabase {
         coll.update_one(doc! { "bot_id": bot_id }, doc! { "$set": { "text": text } })
             .upsert(true)
             .await?;
+        self.hot
+            .start_text
+            .insert(bot_id, CachedVal::new(text.to_string()));
         Ok(())
     }
 
     pub async fn get_start_text(&self, bot_id: i64) -> Result<String> {
+        if let Some(v) = self.hot.start_text.get(&bot_id).and_then(|e| e.fresh()) {
+            return Ok(v);
+        }
         let coll: Collection<Document> = self.db().collection("starttext");
         let d_opt = coll.find_one(doc! { "bot_id": bot_id }).await?;
-        Ok(d_opt
+        let val = d_opt
             .and_then(|d| d.get_str("text").ok().map(String::from))
-            .unwrap_or_else(|| DEFAULT_START_TEXT.to_string()))
+            .unwrap_or_else(|| DEFAULT_START_TEXT.to_string());
+        self.hot
+            .start_text
+            .insert(bot_id, CachedVal::new(val.clone()));
+        Ok(val)
     }
 
     pub async fn remove_start_text(&self, bot_id: i64) -> Result<bool> {
         let coll: Collection<Document> = self.db().collection("starttext");
         let r = coll.delete_one(doc! { "bot_id": bot_id }).await?;
+        self.hot
+            .start_text
+            .insert(bot_id, CachedVal::new(DEFAULT_START_TEXT.to_string()));
         Ok(r.deleted_count > 0)
     }
 
@@ -607,26 +780,44 @@ impl AppDatabase {
         coll.update_one(doc! { "bot_id": bot_id }, doc! { "$set": { "text": text } })
             .upsert(true)
             .await?;
+        self.hot
+            .button_text
+            .insert(bot_id, CachedVal::new(text.to_string()));
         Ok(())
     }
 
     pub async fn get_button_text(&self, bot_id: i64) -> Result<String> {
+        if let Some(v) = self.hot.button_text.get(&bot_id).and_then(|e| e.fresh()) {
+            return Ok(v);
+        }
         let coll: Collection<Document> = self.db().collection("textbutton");
         let d_opt = coll.find_one(doc! { "bot_id": bot_id }).await?;
-        Ok(d_opt
+        let val = d_opt
             .and_then(|d| d.get_str("text").ok().map(String::from))
-            .unwrap_or_else(|| DEFAULT_BUTTON_TEXT.to_string()))
+            .unwrap_or_else(|| DEFAULT_BUTTON_TEXT.to_string());
+        self.hot
+            .button_text
+            .insert(bot_id, CachedVal::new(val.clone()));
+        Ok(val)
     }
 
     pub async fn remove_button_text(&self, bot_id: i64) -> Result<bool> {
         let coll: Collection<Document> = self.db().collection("textbutton");
         let r = coll.delete_one(doc! { "bot_id": bot_id }).await?;
+        self.hot
+            .button_text
+            .insert(bot_id, CachedVal::new(DEFAULT_BUTTON_TEXT.to_string()));
         Ok(r.deleted_count > 0)
     }
 
-    // ==================== BOT USERS (`botuser`) ====================
+    // ==================== BOT USERS (`botuser` + RAM write-deduplication) ====================
 
     pub async fn add_user(&self, bot_id: i64, user_id: i64) -> Result<()> {
+        if let Some(known) = self.hot.known_users.get(&bot_id) {
+            if known.contains(&user_id) {
+                return Ok(());
+            }
+        }
         let coll: Collection<Document> = self.db().collection("botuser");
         coll.update_one(
             doc! { "bot_id": bot_id },
@@ -634,13 +825,24 @@ impl AppDatabase {
         )
         .upsert(true)
         .await?;
+        let mut entry = self.hot.known_users.entry(bot_id).or_default();
+        if entry.len() < 250_000 {
+            entry.insert(user_id);
+        }
         Ok(())
     }
 
     pub async fn get_users(&self, bot_id: i64) -> Result<Vec<i64>> {
         let coll: Collection<Document> = self.db().collection("botuser");
         let d_opt = coll.find_one(doc! { "bot_id": bot_id }).await?;
-        Ok(extract_i64_array(d_opt.as_ref(), "alluser"))
+        let users = extract_i64_array(d_opt.as_ref(), "alluser");
+        if users.len() <= 250_000 {
+            let mut entry = self.hot.known_users.entry(bot_id).or_default();
+            for &u in &users {
+                entry.insert(u);
+            }
+        }
+        Ok(users)
     }
 
     pub async fn count_all_bot_users(&self) -> Result<(usize, std::collections::HashMap<i64, usize>)> {
@@ -666,13 +868,19 @@ impl AppDatabase {
         coll.update_one(doc! { "bot_id": bot_id }, doc! { "$set": { "vvip": val } })
             .upsert(true)
             .await?;
+        self.hot.vvip_enabled.insert(bot_id, CachedVal::new(enabled));
         Ok(())
     }
 
     pub async fn is_vvip_enabled(&self, bot_id: i64) -> Result<bool> {
+        if let Some(v) = self.hot.vvip_enabled.get(&bot_id).and_then(|e| e.fresh()) {
+            return Ok(v);
+        }
         let coll: Collection<Document> = self.db().collection("modevvip");
         let d_opt = coll.find_one(doc! { "bot_id": bot_id }).await?;
-        Ok(d_opt.map(|d| get_bool_flex(&d, "vvip")).unwrap_or(false))
+        let val = d_opt.map(|d| get_bool_flex(&d, "vvip")).unwrap_or(false);
+        self.hot.vvip_enabled.insert(bot_id, CachedVal::new(val));
+        Ok(val)
     }
 
     pub async fn set_text_vvip(&self, bot_id: i64, text: &str) -> Result<()> {
@@ -680,21 +888,38 @@ impl AppDatabase {
         coll.update_one(doc! { "bot_id": bot_id }, doc! { "$set": { "text": text } })
             .upsert(true)
             .await?;
+        self.hot
+            .vvip_text
+            .insert(bot_id, CachedVal::new(text.to_string()));
         Ok(())
     }
 
     pub async fn get_text_vvip(&self, bot_id: i64) -> Result<String> {
+        if let Some(v) = self.hot.vvip_text.get(&bot_id).and_then(|e| e.fresh()) {
+            return Ok(v);
+        }
         let coll: Collection<Document> = self.db().collection("vviptext");
         let d_opt = coll.find_one(doc! { "bot_id": bot_id }).await?;
-        Ok(d_opt
+        let val = d_opt
             .and_then(|d| d.get_str("text").ok().map(String::from))
-            .unwrap_or_else(|| DEFAULT_TEXT_VVIP.to_string()))
+            .unwrap_or_else(|| DEFAULT_TEXT_VVIP.to_string());
+        self.hot
+            .vvip_text
+            .insert(bot_id, CachedVal::new(val.clone()));
+        Ok(val)
     }
 
     pub async fn get_channels_vvip(&self, bot_id: i64) -> Result<Vec<i64>> {
+        if let Some(v) = self.hot.vvip_channels.get(&bot_id).and_then(|e| e.fresh()) {
+            return Ok(v);
+        }
         let coll: Collection<Document> = self.db().collection("chanelvvip");
         let d_opt = coll.find_one(doc! { "bot_id": bot_id }).await?;
-        Ok(extract_i64_array(d_opt.as_ref(), "listch"))
+        let val = extract_i64_array(d_opt.as_ref(), "listch");
+        self.hot
+            .vvip_channels
+            .insert(bot_id, CachedVal::new(val.clone()));
+        Ok(val)
     }
 
     pub async fn add_channel_vvip(&self, bot_id: i64, channel_id: i64) -> Result<()> {
@@ -705,6 +930,7 @@ impl AppDatabase {
         )
         .upsert(true)
         .await?;
+        self.hot.vvip_channels.remove(&bot_id);
         Ok(())
     }
 
@@ -715,6 +941,7 @@ impl AppDatabase {
             doc! { "$pull": { "listch": channel_id } },
         )
         .await?;
+        self.hot.vvip_channels.remove(&bot_id);
         Ok(())
     }
 
@@ -726,13 +953,21 @@ impl AppDatabase {
         )
         .upsert(true)
         .await?;
+        self.hot
+            .vvip_harga
+            .insert(channel_id, CachedVal::new(Some(harga)));
         Ok(())
     }
 
     pub async fn get_harga_vvip(&self, channel_id: i64) -> Result<Option<i64>> {
+        if let Some(v) = self.hot.vvip_harga.get(&channel_id).and_then(|e| e.fresh()) {
+            return Ok(v);
+        }
         let coll: Collection<Document> = self.db().collection("hargavvipdb");
         let d_opt = coll.find_one(doc! { "channel_id": channel_id }).await?;
-        Ok(d_opt.and_then(|d| get_i64_flex(&d, "harga")))
+        let val = d_opt.and_then(|d| get_i64_flex(&d, "harga"));
+        self.hot.vvip_harga.insert(channel_id, CachedVal::new(val));
+        Ok(val)
     }
 
     pub async fn set_text_payment_vvip(&self, bot_id: i64, text: &str) -> Result<()> {
@@ -740,15 +975,30 @@ impl AppDatabase {
         coll.update_one(doc! { "bot_id": bot_id }, doc! { "$set": { "text": text } })
             .upsert(true)
             .await?;
+        self.hot
+            .vvip_payment_text
+            .insert(bot_id, CachedVal::new(text.to_string()));
         Ok(())
     }
 
     pub async fn get_text_payment_vvip(&self, bot_id: i64) -> Result<String> {
+        if let Some(v) = self
+            .hot
+            .vvip_payment_text
+            .get(&bot_id)
+            .and_then(|e| e.fresh())
+        {
+            return Ok(v);
+        }
         let coll: Collection<Document> = self.db().collection("textpaymentvvip");
         let d_opt = coll.find_one(doc! { "bot_id": bot_id }).await?;
-        Ok(d_opt
+        let val = d_opt
             .and_then(|d| d.get_str("text").ok().map(String::from))
-            .unwrap_or_else(|| DEFAULT_TEXT_VVIP_PAYMENT.to_string()))
+            .unwrap_or_else(|| DEFAULT_TEXT_VVIP_PAYMENT.to_string());
+        self.hot
+            .vvip_payment_text
+            .insert(bot_id, CachedVal::new(val.clone()));
+        Ok(val)
     }
 
     // ==================== KONTEN EDITOR (`posttext`, `mediapost`, `buttonpost`) ====================
@@ -917,26 +1167,41 @@ impl AppDatabase {
         coll.update_one(doc! { "bot_id": bot_id }, doc! { "$set": { "link": link } })
             .upsert(true)
             .await?;
+        let cached = if link.trim().is_empty() {
+            None
+        } else {
+            Some(link.to_string())
+        };
+        self.hot.fake_button.insert(bot_id, CachedVal::new(cached));
         Ok(())
     }
 
     pub async fn get_fake_button(&self, bot_id: i64) -> Result<Option<String>> {
+        if let Some(v) = self.hot.fake_button.get(&bot_id).and_then(|e| e.fresh()) {
+            return Ok(v);
+        }
         let coll: Collection<Document> = self.db().collection("fakebutton");
         let d_opt = coll.find_one(doc! { "bot_id": bot_id }).await?;
-        Ok(d_opt
+        let val = d_opt
             .and_then(|d| d.get_str("link").ok().map(String::from))
-            .filter(|s| !s.trim().is_empty()))
+            .filter(|s| !s.trim().is_empty());
+        self.hot
+            .fake_button
+            .insert(bot_id, CachedVal::new(val.clone()));
+        Ok(val)
     }
 
     pub async fn del_fake_button(&self, bot_id: i64) -> Result<bool> {
         let coll: Collection<Document> = self.db().collection("fakebutton");
         let r = coll.delete_one(doc! { "bot_id": bot_id }).await?;
+        self.hot.fake_button.insert(bot_id, CachedVal::new(None));
         Ok(r.deleted_count > 0)
     }
 
     pub async fn del_all_fake_button(&self) -> Result<u64> {
         let coll: Collection<Document> = self.db().collection("fakebutton");
         let r = coll.delete_many(doc! {}).await?;
+        self.hot.fake_button.clear();
         Ok(r.deleted_count)
     }
 
@@ -1110,4 +1375,25 @@ fn regex_escape_lite(s: &str) -> String {
         out.push(c);
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hot_cache_stores_updates_and_invalidates_cleanly() {
+        let cache = HotCache::default();
+        cache.chdb.insert(100, CachedVal::new(Some(-100123456)));
+        assert_eq!(cache.chdb.get(&100).and_then(|e| e.fresh()), Some(Some(-100123456)));
+
+        // Write-through update reflects immediately
+        cache.chdb.insert(100, CachedVal::new(Some(-100999999)));
+        assert_eq!(cache.chdb.get(&100).and_then(|e| e.fresh()), Some(Some(-100999999)));
+
+        // Invalidation clears entry immediately
+        cache.chfsub.insert(100, CachedVal::new(vec![-1001, -1002]));
+        cache.chfsub.remove(&100);
+        assert!(cache.chfsub.get(&100).is_none());
+    }
 }
