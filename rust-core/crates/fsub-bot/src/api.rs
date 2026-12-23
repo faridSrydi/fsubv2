@@ -201,6 +201,65 @@ impl TgBotApi {
         }
     }
 
+    pub async fn edit_caption_html(
+        &self,
+        chat_id: i64,
+        message_id: i64,
+        caption_html: &str,
+        reply_markup: Option<Value>,
+    ) -> Result<Value> {
+        let mut payload = json!({
+            "chat_id": chat_id,
+            "message_id": message_id,
+            "caption": caption_html,
+            "parse_mode": "HTML",
+        });
+        if let Some(rm) = reply_markup {
+            payload["reply_markup"] = rm;
+        }
+        match self.call("editMessageCaption", payload.clone()).await {
+            Ok(v) => Ok(v),
+            Err(e) => {
+                let s = e.to_string();
+                if s.contains("message is not modified") {
+                    return Ok(Value::Null);
+                }
+                payload.as_object_mut().map(|m| m.remove("parse_mode"));
+                self.call("editMessageCaption", payload).await
+            }
+        }
+    }
+
+    pub async fn edit_text_or_caption(
+        &self,
+        chat_id: i64,
+        message_id: i64,
+        is_media: bool,
+        html: &str,
+        reply_markup: Option<Value>,
+    ) -> Result<Value> {
+        if is_media {
+            match self
+                .edit_caption_html(chat_id, message_id, html, reply_markup.clone())
+                .await
+            {
+                Ok(v) => Ok(v),
+                Err(_) => self.edit_html(chat_id, message_id, html, reply_markup, true).await,
+            }
+        } else {
+            match self
+                .edit_html(chat_id, message_id, html, reply_markup.clone(), true)
+                .await
+            {
+                Ok(v) => Ok(v),
+                Err(_) => {
+                    self.edit_caption_html(chat_id, message_id, html, reply_markup)
+                        .await
+                }
+            }
+        }
+    }
+
     pub async fn edit_reply_markup(
         &self,
         chat_id: i64,

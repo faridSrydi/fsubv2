@@ -1091,7 +1091,7 @@ async fn handle_conv_input(
             let owner_kb = json!({
                 "inline_keyboard": [[
                     {"text": "✅ Setuju", "callback_data": format!("success {user_id} {channel_id}")},
-                    {"text": "❌ Tolak", "callback_data": format!("failed {user_id}")}
+                    {"text": "❌ Tolak", "callback_data": format!("failed {user_id} {channel_id}")}
                 ]]
             });
             let cap = format!(
@@ -1295,9 +1295,14 @@ async fn handle_child_callback(mgr: &BotManager, me: &BotMe, api: &TgBotApi, cb:
         let (Ok(buyer_id), Ok(cid)) = (b_s.parse::<i64>(), c_s.parse::<i64>()) else {
             return;
         };
-        api.answer_callback(cb_id, "✅ Disetujui!", false).await;
+        let is_media = cb.pointer("/message/photo").is_some()
+            || cb.pointer("/message/document").is_some()
+            || cb.pointer("/message/caption").is_some();
+        let base_info = extract_vvip_proof_base(cb, api, buyer_id, Some(cid)).await;
+
         match api.create_one_time_invite_link(cid).await {
             Ok(inv) => {
+                api.answer_callback(cb_id, "✅ Disetujui!", false).await;
                 let _ = api
                     .send_html(
                         buyer_id,
@@ -1310,19 +1315,16 @@ async fn handle_child_callback(mgr: &BotManager, me: &BotMe, api: &TgBotApi, cb:
                         None,
                     )
                     .await;
-                let buyer_name = fetch_chat_title_or_name(api, buyer_id).await;
                 let kb = json!({"inline_keyboard": [[{"text": "Tutup", "callback_data": "tutup"}]]});
+                let edited_html = format!(
+                    "{base_info}\n\n✅ <b>Status: Disetujui &amp; link terkirim!</b>"
+                );
                 let _ = api
-                    .edit_html(
-                        chat_id,
-                        msg_id,
-                        &format!("<b>✅ {} disetujui &amp; link terkirim!</b>", escape_html(&buyer_name)),
-                        Some(kb),
-                        true,
-                    )
+                    .edit_text_or_caption(chat_id, msg_id, is_media, &edited_html, Some(kb))
                     .await;
             }
             Err(e) => {
+                api.answer_callback(cb_id, "❌ Gagal membuat invite link.", true).await;
                 let _ = api
                     .send_html(chat_id, &format!("❌ Gagal membuat invite link: <code>{}</code>", escape_html(&e.to_string())), None, None, true, None)
                     .await;
@@ -1331,15 +1333,22 @@ async fn handle_child_callback(mgr: &BotManager, me: &BotMe, api: &TgBotApi, cb:
         return;
     }
 
-    if let Some(b_s) = data.strip_prefix("failed ") {
+    if let Some(rest) = data.strip_prefix("failed_yes ") {
         if !is_bot_admin_or_owner(mgr, me.id, user_id).await {
             api.answer_callback(cb_id, "⛔ Hanya owner/admin.", true).await;
             return;
         }
-        let Ok(buyer_id) = b_s.trim().parse::<i64>() else {
+        let mut sp = rest.split_whitespace();
+        let Some(Ok(buyer_id)) = sp.next().map(|s| s.parse::<i64>()) else {
             return;
         };
-        api.answer_callback(cb_id, "❌ Ditolak", false).await;
+        let cid_opt = sp.next().and_then(|s| s.parse::<i64>().ok()).filter(|&c| c != 0);
+        let is_media = cb.pointer("/message/photo").is_some()
+            || cb.pointer("/message/document").is_some()
+            || cb.pointer("/message/caption").is_some();
+        let base_info = extract_vvip_proof_base(cb, api, buyer_id, cid_opt).await;
+
+        api.answer_callback(cb_id, "❌ Pembayaran ditolak", false).await;
         let _ = api
             .send_html(
                 buyer_id,
@@ -1350,16 +1359,77 @@ async fn handle_child_callback(mgr: &BotManager, me: &BotMe, api: &TgBotApi, cb:
                 None,
             )
             .await;
-        let buyer_name = fetch_chat_title_or_name(api, buyer_id).await;
         let kb = json!({"inline_keyboard": [[{"text": "Tutup", "callback_data": "tutup"}]]});
+        let edited_html = format!("{base_info}\n\n❌ <b>Status: Ditolak (tidak disetujui)</b>");
         let _ = api
-            .edit_html(
-                chat_id,
-                msg_id,
-                &format!("<b>❌ {} tidak disetujui</b>", escape_html(&buyer_name)),
-                Some(kb),
-                true,
-            )
+            .edit_text_or_caption(chat_id, msg_id, is_media, &edited_html, Some(kb))
+            .await;
+        return;
+    }
+
+    if let Some(rest) = data.strip_prefix("failed_no ") {
+        if !is_bot_admin_or_owner(mgr, me.id, user_id).await {
+            api.answer_callback(cb_id, "⛔ Hanya owner/admin.", true).await;
+            return;
+        }
+        let mut sp = rest.split_whitespace();
+        let Some(Ok(buyer_id)) = sp.next().map(|s| s.parse::<i64>()) else {
+            return;
+        };
+        let cid = sp.next().and_then(|s| s.parse::<i64>().ok()).unwrap_or(0);
+        let is_media = cb.pointer("/message/photo").is_some()
+            || cb.pointer("/message/document").is_some()
+            || cb.pointer("/message/caption").is_some();
+        let base_info = extract_vvip_proof_base(cb, api, buyer_id, (cid != 0).then_some(cid)).await;
+
+        api.answer_callback(cb_id, "Penolakan dibatalkan", false).await;
+        let kb = if cid != 0 {
+            json!({
+                "inline_keyboard": [[
+                    {"text": "✅ Setuju", "callback_data": format!("success {buyer_id} {cid}")},
+                    {"text": "❌ Tolak", "callback_data": format!("failed {buyer_id} {cid}")}
+                ]]
+            })
+        } else {
+            json!({
+                "inline_keyboard": [[
+                    {"text": "❌ Tolak", "callback_data": format!("failed {buyer_id}")}
+                ]]
+            })
+        };
+        let _ = api
+            .edit_text_or_caption(chat_id, msg_id, is_media, &base_info, Some(kb))
+            .await;
+        return;
+    }
+
+    if let Some(rest) = data.strip_prefix("failed ") {
+        if !is_bot_admin_or_owner(mgr, me.id, user_id).await {
+            api.answer_callback(cb_id, "⛔ Hanya owner/admin.", true).await;
+            return;
+        }
+        let mut sp = rest.split_whitespace();
+        let Some(Ok(buyer_id)) = sp.next().map(|s| s.parse::<i64>()) else {
+            return;
+        };
+        let cid = sp.next().and_then(|s| s.parse::<i64>().ok()).unwrap_or(0);
+        let is_media = cb.pointer("/message/photo").is_some()
+            || cb.pointer("/message/document").is_some()
+            || cb.pointer("/message/caption").is_some();
+        let base_info = extract_vvip_proof_base(cb, api, buyer_id, (cid != 0).then_some(cid)).await;
+
+        api.answer_callback(cb_id, "Konfirmasi penolakan", false).await;
+        let confirm_kb = json!({
+            "inline_keyboard": [[
+                {"text": "✅ Ya, Tolak", "callback_data": format!("failed_yes {buyer_id} {cid}")},
+                {"text": "↩️ Tidak", "callback_data": format!("failed_no {buyer_id} {cid}")}
+            ]]
+        });
+        let confirm_html = format!(
+            "{base_info}\n\n⚠️ <b>Konfirmasi: Yakin ingin menolak pembayaran ini?</b>"
+        );
+        let _ = api
+            .edit_text_or_caption(chat_id, msg_id, is_media, &confirm_html, Some(confirm_kb))
             .await;
         return;
     }
@@ -2454,6 +2524,38 @@ async fn resolve_chat_or_user_id(api: &TgBotApi, raw: &str) -> Option<i64> {
     }
     let chat = api.get_chat(json!(format!("@{clean}"))).await.ok()?;
     chat.get("id").and_then(|v| v.as_i64())
+}
+
+async fn extract_vvip_proof_base(
+    cb: &Value,
+    api: &TgBotApi,
+    buyer_id: i64,
+    cid_opt: Option<i64>,
+) -> String {
+    if let Some(raw) = cb
+        .pointer("/message/caption")
+        .or_else(|| cb.pointer("/message/text"))
+        .and_then(|v| v.as_str())
+    {
+        let base = raw.split("\n\n").next().unwrap_or(raw).trim();
+        if !base.is_empty() {
+            return escape_html(base);
+        }
+    }
+    let buyer_name = fetch_chat_title_or_name(api, buyer_id).await;
+    if let Some(cid) = cid_opt {
+        let title = fetch_chat_title_or_name(api, cid).await;
+        format!(
+            "Grup/Channel: {}\nBuyer: <a href=\"tg://user?id={buyer_id}\">{}</a>",
+            escape_html(&title),
+            escape_html(&buyer_name)
+        )
+    } else {
+        format!(
+            "Buyer: <a href=\"tg://user?id={buyer_id}\">{}</a>",
+            escape_html(&buyer_name)
+        )
+    }
 }
 
 async fn fetch_chat_title_or_name(api: &TgBotApi, id: i64) -> String {
