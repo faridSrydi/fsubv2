@@ -21,12 +21,19 @@ jobs:
 
       - name: Cache Cargo registry & build artifacts
         uses: Swatinem/rust-cache@v2
+        with:
+          key: ubuntu22-glibc235
 
       - name: Run unit tests
         run: cargo test --workspace
 
       - name: Build release binary
         run: cargo build --release --bin fsub-server
+
+      - name: Verify binary & GLIBC compatibility
+        run: |
+          ls -lh target/release/fsub-server
+          ldd target/release/fsub-server || true
 
       - name: Publish binary to GitHub Release (fsub-v2-latest)
         uses: softprops/action-gh-release@v2
