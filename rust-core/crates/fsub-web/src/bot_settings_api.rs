@@ -1,14 +1,16 @@
 use crate::auth::{verify_telegram_webapp_init_data, TelegramWebAppUser};
-use crate::WebState;
+use crate::{BroadcastJobStatus, WebState};
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{Html, IntoResponse, Response};
 use axum::Json;
 use chrono::Utc;
 use chrono_tz::Asia::Jakarta;
+use fsub_bot::{decode_data_url_image, markdown_to_telegram_html};
 use fsub_db::is_pro_plan;
 use serde::Deserialize;
 use serde_json::{json, Value};
+use std::time::Duration;
 
 const BOT_SETTINGS_HTML: &str = include_str!("../../../../templates/bot_settings.html");
 
@@ -96,7 +98,7 @@ fn pro_locked_err() -> Response {
         Json(json!({
             "success": false,
             "pro_locked": true,
-            "message": "🔒 Fitur ini terkunci — khusus paket Fsub Pro! Hubungi admin/seller untuk upgrade."
+            "message": "Fitur ini terkunci — khusus paket Fsub Pro! Hubungi admin/seller untuk upgrade."
         })),
     )
         .into_response()
@@ -185,6 +187,7 @@ pub async fn api_bot_settings_state(
     let vvip_enabled = st.db.is_vvip_enabled(bid).await.unwrap_or(false);
     let vvip_text = st.db.get_text_vvip(bid).await.unwrap_or_default();
     let vvip_payment_text = st.db.get_text_payment_vvip(bid).await.unwrap_or_default();
+    let vvip_qris_image = st.db.get_vvip_qris_image(bid).await.ok().flatten();
     let vvip_ids = st.db.get_channels_vvip(bid).await.unwrap_or_default();
     let mut vvip_channels = Vec::with_capacity(vvip_ids.len());
     for cid in vvip_ids {
@@ -237,6 +240,7 @@ pub async fn api_bot_settings_state(
             "vvip_enabled": vvip_enabled,
             "vvip_text": vvip_text,
             "vvip_payment_text": vvip_payment_text,
+            "vvip_qris_image": vvip_qris_image,
             "vvip_channels": vvip_channels,
             "post_text": post_text,
             "post_has_media": post_media.is_some(),
@@ -492,6 +496,31 @@ pub async fn api_bot_settings_update(
             ok_msg("Teks payment VVIP berhasil diperbarui.".to_string())
         }
 
+        "set_vvip_qris" => {
+            if !ctx.is_pro {
+                return pro_locked_err();
+            }
+            let data_url = req.text.as_deref().unwrap_or("").trim();
+            let Some((_, bytes)) = decode_data_url_image(data_url) else {
+                return err_msg("Format gambar QRIS tidak valid. Gunakan PNG, JPG, atau WEBP (maks 1.5 MB).");
+            };
+            if bytes.len() > 1_500_000 {
+                return err_msg("Ukuran gambar QRIS terlalu besar (maks 1.5 MB).");
+            }
+            if let Err(e) = st.db.set_vvip_qris_image(bid, data_url).await {
+                return err_msg(&format!("Gagal menyimpan gambar QRIS: {e}"));
+            }
+            ok_msg("Gambar QRIS payment berhasil disimpan.".to_string())
+        }
+
+        "del_vvip_qris" => {
+            if !ctx.is_pro {
+                return pro_locked_err();
+            }
+            let _ = st.db.remove_vvip_qris_image(bid).await;
+            ok_msg("Gambar QRIS payment telah dihapus.".to_string())
+        }
+
         "add_vvip_channel" => {
             if !ctx.is_pro {
                 return pro_locked_err();
@@ -602,4 +631,157 @@ fn ok_msg(msg: String) -> Response {
 
 fn err_msg(msg: &str) -> Response {
     Json(json!({ "success": false, "message": msg })).into_response()
+}
+
+// ==================== PER-BOT WEBAPP BROADCAST ====================
+
+#[derive(Deserialize)]
+pub struct BotBroadcastReq {
+    pub init_data: String,
+    pub bot_id: i64,
+    pub message: String,
+    pub exclude_admins: Option<bool>,
+}
+
+pub async fn api_bot_settings_broadcast(
+    State(st): State<WebState>,
+    Json(req): Json<BotBroadcastReq>,
+) -> Response {
+    let ctx = match verify_bot_settings_auth(&st, &req.init_data, req.bot_id).await {
+        Ok(c) => c,
+        Err(e) => return e.into_response(),
+    };
+    let bid = ctx.bot_id;
+
+    if st.db.is_bot_expired(bid).await {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(json!({
+                "success": false,
+                "message": "The bot's active period has expired. Perpanjang terlebih dahulu via /exfsub."
+            })),
+        )
+            .into_response();
+    }
+
+    let text = req.message.trim();
+    if text.is_empty() {
+        return err_msg("Pesan broadcast tidak boleh kosong.");
+    }
+
+    let Some(child_api) = st.bot.get_child_api(bid) else {
+        return err_msg("Bot sedang offline. Pastikan bot aktif sebelum broadcast.");
+    };
+
+    let mut targets = st.db.get_users(bid).await.unwrap_or_default();
+    if req.exclude_admins.unwrap_or(false) {
+        let owner = st.db.get_owner(bid).await.ok().flatten();
+        let admins = st.db.get_admins(bid).await.unwrap_or_default();
+        targets.retain(|uid| owner != Some(*uid) && !admins.contains(uid));
+    }
+
+    if targets.is_empty() {
+        return err_msg("Belum ada pengguna di bot ini untuk dikirimi broadcast.");
+    }
+
+    let total = targets.len();
+    let job_id = format!("bot_{bid}_{}", Utc::now().timestamp_millis());
+    st.broadcast_jobs.insert(
+        job_id.clone(),
+        BroadcastJobStatus {
+            job_id: job_id.clone(),
+            target: format!("bot_{bid}"),
+            total,
+            sent: 0,
+            success: 0,
+            failed: 0,
+            done: false,
+            message: format!("Mengirim broadcast ke {total} pengguna..."),
+        },
+    );
+
+    let html = markdown_to_telegram_html(text);
+    let jobs = st.broadcast_jobs.clone();
+    let jid = job_id.clone();
+
+    tokio::spawn(async move {
+        let mut ok_cnt = 0usize;
+        let mut fail_cnt = 0usize;
+        for (idx, uid) in targets.into_iter().enumerate() {
+            match child_api
+                .send_html(uid, &html, None, None, true, None)
+                .await
+            {
+                Ok(_) => ok_cnt += 1,
+                Err(e) => {
+                    let es = e.to_string();
+                    if let Some(pos) = es.find("FLOOD_WAIT_") {
+                        let secs: u64 = es[pos + 11..]
+                            .chars()
+                            .take_while(|c| c.is_ascii_digit())
+                            .collect::<String>()
+                            .parse()
+                            .unwrap_or(0);
+                        if secs > 0 && secs <= 60 {
+                            tokio::time::sleep(Duration::from_secs(secs)).await;
+                        }
+                    }
+                    fail_cnt += 1;
+                }
+            }
+            if let Some(mut entry) = jobs.get_mut(&jid) {
+                entry.sent = idx + 1;
+                entry.success = ok_cnt;
+                entry.failed = fail_cnt;
+            }
+            tokio::time::sleep(Duration::from_millis(40)).await;
+        }
+        if let Some(mut entry) = jobs.get_mut(&jid) {
+            entry.done = true;
+            entry.message = format!(
+                "Selesai! Berhasil: {ok_cnt}, Gagal: {fail_cnt} dari {total} pengguna."
+            );
+        }
+    });
+
+    Json(json!({
+        "success": true,
+        "job_id": job_id,
+        "total": total
+    }))
+    .into_response()
+}
+
+#[derive(Deserialize)]
+pub struct BotBroadcastStatusReq {
+    pub init_data: String,
+    pub bot_id: i64,
+    pub job_id: String,
+}
+
+pub async fn api_bot_settings_broadcast_status(
+    State(st): State<WebState>,
+    Json(req): Json<BotBroadcastStatusReq>,
+) -> Response {
+    let ctx = match verify_bot_settings_auth(&st, &req.init_data, req.bot_id).await {
+        Ok(c) => c,
+        Err(e) => return e.into_response(),
+    };
+    let expected_prefix = format!("bot_{}_", ctx.bot_id);
+    if !req.job_id.starts_with(&expected_prefix) {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(json!({ "success": false, "message": "Job broadcast bukan milik bot ini." })),
+        )
+            .into_response();
+    }
+    if let Some(job) = st.broadcast_jobs.get(&req.job_id) {
+        Json(json!({ "success": true, "job": job.clone() })).into_response()
+    } else {
+        (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "success": false, "message": "Job broadcast tidak ditemukan." })),
+        )
+            .into_response()
+    }
 }

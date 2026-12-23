@@ -63,6 +63,7 @@ struct HotCache {
     vvip_channels: DashMap<i64, CachedVal<Vec<i64>>>,
     vvip_harga: DashMap<i64, CachedVal<Option<i64>>>,
     vvip_payment_text: DashMap<i64, CachedVal<String>>,
+    vvip_payment_qris: DashMap<i64, CachedVal<Option<String>>>,
     fake_button: DashMap<i64, CachedVal<Option<String>>>,
     runtime_webapp_url: DashMap<u8, CachedVal<Option<String>>>,
     known_users: DashMap<i64, HashSet<i64>>,
@@ -328,6 +329,7 @@ impl AppDatabase {
         self.hot.vvip_text.remove(&bot_id);
         self.hot.vvip_channels.remove(&bot_id);
         self.hot.vvip_payment_text.remove(&bot_id);
+        self.hot.vvip_payment_qris.remove(&bot_id);
         self.hot.fake_button.remove(&bot_id);
         self.hot.known_users.remove(&bot_id);
     }
@@ -999,6 +1001,53 @@ impl AppDatabase {
             .vvip_payment_text
             .insert(bot_id, CachedVal::new(val.clone()));
         Ok(val)
+    }
+
+    pub async fn set_vvip_qris_image(&self, bot_id: i64, data_url: &str) -> Result<()> {
+        let coll: Collection<Document> = self.db().collection("textpaymentvvip");
+        coll.update_one(
+            doc! { "bot_id": bot_id },
+            doc! { "$set": { "qris_image": data_url } },
+        )
+        .upsert(true)
+        .await?;
+        self.hot
+            .vvip_payment_qris
+            .insert(bot_id, CachedVal::new(Some(data_url.to_string())));
+        Ok(())
+    }
+
+    pub async fn get_vvip_qris_image(&self, bot_id: i64) -> Result<Option<String>> {
+        if let Some(v) = self
+            .hot
+            .vvip_payment_qris
+            .get(&bot_id)
+            .and_then(|e| e.fresh())
+        {
+            return Ok(v);
+        }
+        let coll: Collection<Document> = self.db().collection("textpaymentvvip");
+        let d_opt = coll.find_one(doc! { "bot_id": bot_id }).await?;
+        let val = d_opt
+            .and_then(|d| d.get_str("qris_image").ok().map(String::from))
+            .filter(|s| !s.trim().is_empty());
+        self.hot
+            .vvip_payment_qris
+            .insert(bot_id, CachedVal::new(val.clone()));
+        Ok(val)
+    }
+
+    pub async fn remove_vvip_qris_image(&self, bot_id: i64) -> Result<()> {
+        let coll: Collection<Document> = self.db().collection("textpaymentvvip");
+        coll.update_one(
+            doc! { "bot_id": bot_id },
+            doc! { "$unset": { "qris_image": "" } },
+        )
+        .await?;
+        self.hot
+            .vvip_payment_qris
+            .insert(bot_id, CachedVal::new(None));
+        Ok(())
     }
 
     // ==================== KONTEN EDITOR (`posttext`, `mediapost`, `buttonpost`) ====================

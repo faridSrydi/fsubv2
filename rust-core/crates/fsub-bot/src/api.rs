@@ -331,6 +331,46 @@ impl TgBotApi {
         }
     }
 
+    pub async fn send_photo_bytes(
+        &self,
+        chat_id: i64,
+        file_name: &str,
+        bytes: Vec<u8>,
+        caption_html: Option<&str>,
+        reply_markup: Option<Value>,
+    ) -> Result<Value> {
+        let part = multipart::Part::bytes(bytes).file_name(file_name.to_string());
+        let mut form = multipart::Form::new()
+            .text("chat_id", chat_id.to_string())
+            .part("photo", part);
+        if let Some(cap) = caption_html.filter(|s| !s.is_empty()) {
+            form = form
+                .text("caption", cap.to_string())
+                .text("parse_mode", "HTML".to_string());
+        }
+        if let Some(rm) = reply_markup {
+            form = form.text("reply_markup", rm.to_string());
+        }
+        let resp = self
+            .http
+            .post(self.url("sendPhoto"))
+            .multipart(form)
+            .timeout(Duration::from_secs(30))
+            .send()
+            .await?;
+        let val: Value = resp.json().await?;
+        if val.get("ok").and_then(|v| v.as_bool()).unwrap_or(false) {
+            Ok(val.get("result").cloned().unwrap_or(Value::Null))
+        } else {
+            Err(anyhow!(
+                "{}",
+                val.get("description")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("sendPhoto gagal")
+            ))
+        }
+    }
+
     pub async fn send_document_bytes(
         &self,
         chat_id: i64,
@@ -434,6 +474,27 @@ pub fn decode_payload(encoded: &str) -> Option<String> {
         .decode(clean.as_bytes())
         .ok()?;
     String::from_utf8(bytes).ok()
+}
+
+/// Decodes a `data:image/(png|jpeg|jpg|webp);base64,...` data URL into `(filename, bytes)`.
+pub fn decode_data_url_image(data_url: &str) -> Option<(String, Vec<u8>)> {
+    let trimmed = data_url.trim();
+    let rest = trimmed.strip_prefix("data:image/")?;
+    let (mime_sub, b64) = rest.split_once(";base64,")?;
+    let ext = match mime_sub.to_ascii_lowercase().as_str() {
+        "png" => "png",
+        "jpeg" | "jpg" => "jpg",
+        "webp" => "webp",
+        _ => return None,
+    };
+    let clean_b64: String = b64.chars().filter(|c| !c.is_whitespace()).collect();
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(clean_b64.as_bytes())
+        .ok()?;
+    if bytes.is_empty() || bytes.len() > 2 * 1024 * 1024 {
+        return None;
+    }
+    Some((format!("qris.{ext}"), bytes))
 }
 
 /// Convert Pyrogram-style Markdown (`**bold**`, `__italic__`, `` `code` ``, `~~strike~~`,

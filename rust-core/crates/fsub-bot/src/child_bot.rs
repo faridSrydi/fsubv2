@@ -1223,7 +1223,32 @@ async fn handle_child_callback(mgr: &BotManager, me: &BotMe, api: &TgBotApi, cb:
                 [{"text": "❌ Batalkan", "callback_data": format!("home {user_id}")}]
             ]
         });
-        let _ = api.edit_html(chat_id, msg_id, &html, Some(kb), true).await;
+        if let Some((fname, bytes)) = mgr
+            .db()
+            .get_vvip_qris_image(me.id)
+            .await
+            .ok()
+            .flatten()
+            .and_then(|u| crate::api::decode_data_url_image(&u))
+        {
+            let _ = api.delete_message(chat_id, msg_id).await;
+            let sent = if html.chars().count() <= 1000 {
+                api.send_photo_bytes(chat_id, &fname, bytes, Some(&html), Some(kb.clone()))
+                    .await
+            } else {
+                let r = api.send_photo_bytes(chat_id, &fname, bytes, None, None).await;
+                if r.is_ok() {
+                    api.send_html(chat_id, &html, Some(kb.clone()), None, true, None).await
+                } else {
+                    r
+                }
+            };
+            if sent.is_err() {
+                let _ = api.send_html(chat_id, &html, Some(kb), None, true, None).await;
+            }
+        } else {
+            let _ = api.edit_html(chat_id, msg_id, &html, Some(kb), true).await;
+        }
         return;
     }
 
@@ -1235,22 +1260,26 @@ async fn handle_child_callback(mgr: &BotManager, me: &BotMe, api: &TgBotApi, cb:
         mgr.set_conv_state(me.id, user_id, ConvState::AwaitVvipProof { channel_id: cid });
         let mention = user_mention_html(user_id, first_name, None);
         let kb = json!({"inline_keyboard": [[{"text": "❌ Batalkan", "callback_data": format!("home {user_id}")}]]});
-        let _ = api
-            .edit_html(
-                chat_id,
-                msg_id,
-                &format!("👉 Silahkan kirimkan <b>Bukti Screenshot</b> pembayaran anda: {mention}"),
-                Some(kb),
-                true,
-            )
-            .await;
+        let prompt_html = format!("👉 Silahkan kirimkan <b>Bukti Screenshot</b> pembayaran anda: {mention}");
+        if cb.pointer("/message/photo").is_some() {
+            let _ = api.delete_message(chat_id, msg_id).await;
+            let _ = api.send_html(chat_id, &prompt_html, Some(kb), None, true, None).await;
+        } else {
+            let _ = api.edit_html(chat_id, msg_id, &prompt_html, Some(kb), true).await;
+        }
         return;
     }
 
     if data.starts_with("home ") {
         api.answer_callback(cb_id, "", false).await;
         mgr.clear_conv_state(me.id, user_id);
-        handle_join_vvip(mgr, me, api, chat_id, msg_id, user_id, first_name, username, Some(msg_id)).await;
+        let edit_id = if cb.pointer("/message/photo").is_some() {
+            let _ = api.delete_message(chat_id, msg_id).await;
+            None
+        } else {
+            Some(msg_id)
+        };
+        handle_join_vvip(mgr, me, api, chat_id, msg_id, user_id, first_name, username, edit_id).await;
         return;
     }
 

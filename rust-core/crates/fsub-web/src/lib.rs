@@ -67,6 +67,14 @@ pub fn build_router(state: WebState) -> Router {
             "/api/bot-settings/update",
             post(bot_settings_api::api_bot_settings_update),
         )
+        .route(
+            "/api/bot-settings/broadcast",
+            post(bot_settings_api::api_bot_settings_broadcast),
+        )
+        .route(
+            "/api/bot-settings/broadcast/status",
+            post(bot_settings_api::api_bot_settings_broadcast_status),
+        )
         // Buyer Deploy & Manage Bot Mini App API (HMAC-SHA256 verified)
         .route("/api/webapp/status", post(api_webapp_status))
         .route("/api/webapp/check_token", post(api_webapp_check_token))

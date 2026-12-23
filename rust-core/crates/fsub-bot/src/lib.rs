@@ -4,8 +4,9 @@ pub mod fonts;
 pub mod main_bot;
 
 pub use api::{
-    build_post_keyboard, decode_payload, encode_payload, escape_html, format_user_template,
-    markdown_to_telegram_html, parse_post_button_specs, user_mention_html, BotMe, TgBotApi,
+    build_post_keyboard, decode_data_url_image, decode_payload, encode_payload, escape_html,
+    format_user_template, markdown_to_telegram_html, parse_post_button_specs, user_mention_html,
+    BotMe, TgBotApi,
 };
 
 use anyhow::{anyhow, Result};
