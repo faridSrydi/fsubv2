@@ -1,4 +1,5 @@
 pub mod auth;
+pub mod bot_settings_api;
 pub mod sales_api;
 pub mod tunnel;
 
@@ -55,7 +56,17 @@ pub fn build_router(state: WebState) -> Router {
         .route("/login", get(login_page))
         .route("/", get(dashboard_page))
         .route("/webapp", get(webapp_deploy_page))
+        .route("/bot-settings", get(bot_settings_api::bot_settings_page))
         .route("/seller-webapp", get(sales_api::seller_webapp_page))
+        // Per-Bot Web Settings Mini App API (HMAC-SHA256 verified via Child Bot or Main Bot token)
+        .route(
+            "/api/bot-settings/state",
+            post(bot_settings_api::api_bot_settings_state),
+        )
+        .route(
+            "/api/bot-settings/update",
+            post(bot_settings_api::api_bot_settings_update),
+        )
         // Buyer Deploy & Manage Bot Mini App API (HMAC-SHA256 verified)
         .route("/api/webapp/status", post(api_webapp_status))
         .route("/api/webapp/check_token", post(api_webapp_check_token))

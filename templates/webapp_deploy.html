@@ -372,10 +372,11 @@
             <div class="stat-box"><div class="stat-k">Users</div><div class="stat-v" style="color:#7dd3fc;">${b.users_count}</div></div>
             <div class="stat-box"><div class="stat-k">Force-Sub</div><div class="stat-v" style="color:#c7d2fe;">${b.fsub_count} ch</div></div>
           </div>
-          <div class="grid3">
-            <a class="btn-link btn-sky" href="https://t.me/${encodeURIComponent(b.username || '')}" target="_blank">🔗 Buka</a>
+          <div class="grid2" style="margin-top:0;">
+            <a class="btn-link btn-sky" href="/bot-settings?bot_id=${b.bot_id}">⚙️ Setting Web</a>
+            <a class="btn-link btn-dark" href="https://t.me/${encodeURIComponent(b.username || '')}" target="_blank">🔗 Buka Bot</a>
             <button class="btn-link btn-dark" onclick="restartMyBot(${b.bot_id})">♻️ Restart</button>
-            <button class="btn-link btn-amber" onclick="openReplaceModal(${b.bot_id}, '${esc(b.username || b.bot_id)}')">🔁 Ganti</button>
+            <button class="btn-link btn-amber" onclick="openReplaceModal(${b.bot_id}, '${esc(b.username || b.bot_id)}')">🔁 Ganti Bot</button>
           </div>
         </div>
       `).join('');

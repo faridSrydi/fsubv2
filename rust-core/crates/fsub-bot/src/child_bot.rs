@@ -33,37 +33,43 @@ const MARKDOWN_GUIDE_HTML: &str = "<b><u>Markdown Formatting</u></b>\n\
     • <code>{username}</code> — username user\n\n\
     <b>Format Foto/Link:</b> <code>[QRIS](https://...)</code>";
 
-fn setting_keyboard() -> Value {
-    json!({
-        "inline_keyboard": [
-            [
-                {"text": "Admin", "callback_data": "cb_setting_admin"},
-                {"text": "Protect", "callback_data": "cb_setting_protect"}
-            ],
-            [
-                {"text": "Ch database", "callback_data": "cb_setting_chdb"},
-                {"text": "Ch fsub", "callback_data": "cb_setting_fsub"}
-            ],
-            [
-                {"text": "Start text", "callback_data": "cb_setting_starttext"},
-                {"text": "Button text", "callback_data": "cb_setting_buttontext"}
-            ],
-            [
-                {"text": "Mode vvip", "callback_data": "cb_setting_modevvip"},
-                {"text": "Konten editor", "callback_data": "cb_setting_post"}
-            ],
-            [
-                {"text": "Statistik bot", "callback_data": "cb_setting_statistik"},
-                {"text": "Status bot", "callback_data": "cb_setting_status"}
-            ],
-            [
-                {"text": "Font generator", "callback_data": "cb_setting_font"}
-            ],
-            [
-                {"text": "Tutup", "callback_data": "tutup"}
-            ]
-        ]
-    })
+fn setting_keyboard(bot_id: i64, webapp_url: &str) -> Value {
+    let mut rows: Vec<Value> = Vec::new();
+    if webapp_url.starts_with("https://") {
+        rows.push(json!([
+            {
+                "text": "🌐 Setting Bot via Web",
+                "web_app": { "url": format!("{webapp_url}/bot-settings?bot_id={bot_id}") }
+            }
+        ]));
+    }
+    rows.push(json!([
+        {"text": "Admin", "callback_data": "cb_setting_admin"},
+        {"text": "Protect", "callback_data": "cb_setting_protect"}
+    ]));
+    rows.push(json!([
+        {"text": "Ch database", "callback_data": "cb_setting_chdb"},
+        {"text": "Ch fsub", "callback_data": "cb_setting_fsub"}
+    ]));
+    rows.push(json!([
+        {"text": "Start text", "callback_data": "cb_setting_starttext"},
+        {"text": "Button text", "callback_data": "cb_setting_buttontext"}
+    ]));
+    rows.push(json!([
+        {"text": "Mode vvip", "callback_data": "cb_setting_modevvip"},
+        {"text": "Konten editor", "callback_data": "cb_setting_post"}
+    ]));
+    rows.push(json!([
+        {"text": "Statistik bot", "callback_data": "cb_setting_statistik"},
+        {"text": "Status bot", "callback_data": "cb_setting_status"}
+    ]));
+    rows.push(json!([
+        {"text": "Font generator", "callback_data": "cb_setting_font"}
+    ]));
+    rows.push(json!([
+        {"text": "Tutup", "callback_data": "tutup"}
+    ]));
+    json!({ "inline_keyboard": rows })
 }
 
 async fn is_bot_admin_or_owner(mgr: &BotManager, bot_id: i64, user_id: i64) -> bool {
@@ -327,8 +333,9 @@ async fn handle_child_message(mgr: &BotManager, me: &BotMe, api: &TgBotApi, msg:
                 if !is_bot_admin_or_owner(mgr, me.id, user_id).await {
                     return;
                 }
+                let webapp_url = mgr.effective_webapp_url().await;
                 let _ = api
-                    .send_html(chat_id, SETTING_MENU_HTML, Some(setting_keyboard()), Some(msg_id), true, None)
+                    .send_html(chat_id, SETTING_MENU_HTML, Some(setting_keyboard(me.id, &webapp_url)), Some(msg_id), true, None)
                     .await;
                 return;
             }
@@ -1401,7 +1408,8 @@ async fn handle_child_callback(mgr: &BotManager, me: &BotMe, api: &TgBotApi, cb:
         "cb_setting_all" => {
             api.answer_callback(cb_id, "", false).await;
             mgr.clear_conv_state(me.id, user_id);
-            let _ = api.edit_html(chat_id, msg_id, SETTING_MENU_HTML, Some(setting_keyboard()), true).await;
+            let webapp_url = mgr.effective_webapp_url().await;
+            let _ = api.edit_html(chat_id, msg_id, SETTING_MENU_HTML, Some(setting_keyboard(me.id, &webapp_url)), true).await;
         }
 
         // --- ADMIN ---

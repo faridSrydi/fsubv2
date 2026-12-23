@@ -1,0 +1,605 @@
+use crate::auth::{verify_telegram_webapp_init_data, TelegramWebAppUser};
+use crate::WebState;
+use axum::extract::State;
+use axum::http::StatusCode;
+use axum::response::{Html, IntoResponse, Response};
+use axum::Json;
+use chrono::Utc;
+use chrono_tz::Asia::Jakarta;
+use fsub_db::is_pro_plan;
+use serde::Deserialize;
+use serde_json::{json, Value};
+
+const BOT_SETTINGS_HTML: &str = include_str!("../../../../templates/bot_settings.html");
+
+pub async fn bot_settings_page() -> Html<&'static str> {
+    Html(BOT_SETTINGS_HTML)
+}
+
+struct BotAuthContext {
+    user: TelegramWebAppUser,
+    bot_id: i64,
+    is_owner: bool,
+    is_pro: bool,
+    plan: String,
+}
+
+/// Cryptographically verifies `Telegram.WebApp.initData` using EITHER:
+/// 1. The target Child Bot's token (when opened from `/setting` inside the Child Bot), OR
+/// 2. The Main Bot's token (when opened from `/webapp` inside the Main Bot).
+/// Then checks that the verified user is Owner/Admin of `bot_id` (or server Admin).
+async fn verify_bot_settings_auth(
+    st: &WebState,
+    init_data: &str,
+    bot_id: i64,
+) -> Result<BotAuthContext, (StatusCode, Json<Value>)> {
+    if bot_id <= 0 {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "success": false, "message": "Parameter bot_id tidak valid." })),
+        ));
+    }
+
+    let child_rec = st.db.get_bot(bot_id).await.ok().flatten().ok_or_else(|| {
+        (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "success": false, "message": "Bot tidak ditemukan di database." })),
+        )
+    })?;
+
+    let tg_user = verify_telegram_webapp_init_data(init_data, &child_rec.bot_token, 86400)
+        .or_else(|_| verify_telegram_webapp_init_data(init_data, &st.config.bot_token, 86400))
+        .map_err(|_| {
+            (
+                StatusCode::UNAUTHORIZED,
+                Json(json!({
+                    "success": false,
+                    "message": "Sesi Telegram WebApp tidak valid atau kedaluwarsa. Tutup dan buka ulang dari tombol /setting bot."
+                })),
+            )
+        })?;
+
+    let bot_owner = st.db.get_owner(bot_id).await.ok().flatten().unwrap_or(0);
+    let admins = st.db.get_admins(bot_id).await.unwrap_or_default();
+
+    let is_owner = st.config.is_owner(tg_user.id) || (bot_owner != 0 && bot_owner == tg_user.id);
+    let is_authorized = is_owner || st.config.is_admin(tg_user.id) || admins.contains(&tg_user.id);
+    if !is_authorized {
+        return Err((
+            StatusCode::FORBIDDEN,
+            Json(json!({
+                "success": false,
+                "message": "Akses ditolak: Anda bukan Owner atau Admin dari bot ini."
+            })),
+        ));
+    }
+
+    let plan = st
+        .db
+        .get_plan(bot_id)
+        .await
+        .unwrap_or_else(|_| "fsub".to_string());
+    let is_pro = is_pro_plan(&plan);
+
+    Ok(BotAuthContext {
+        user: tg_user,
+        bot_id,
+        is_owner,
+        is_pro,
+        plan,
+    })
+}
+
+fn pro_locked_err() -> Response {
+    (
+        StatusCode::FORBIDDEN,
+        Json(json!({
+            "success": false,
+            "pro_locked": true,
+            "message": "🔒 Fitur ini terkunci — khusus paket Fsub Pro! Hubungi admin/seller untuk upgrade."
+        })),
+    )
+        .into_response()
+}
+
+#[derive(Deserialize)]
+pub struct BotSettingsStateReq {
+    pub init_data: String,
+    pub bot_id: i64,
+}
+
+pub async fn api_bot_settings_state(
+    State(st): State<WebState>,
+    Json(req): Json<BotSettingsStateReq>,
+) -> Response {
+    let ctx = match verify_bot_settings_auth(&st, &req.init_data, req.bot_id).await {
+        Ok(c) => c,
+        Err(e) => return e.into_response(),
+    };
+    let bid = ctx.bot_id;
+    let now = Utc::now();
+
+    let username = st
+        .bot
+        .get_bot_username(bid)
+        .or(st.db.get_username_by_bot_id(bid).await)
+        .unwrap_or_default();
+    let online = st.bot.is_child_online(bid);
+    let child_api = st.bot.get_child_api(bid);
+
+    let exp_dt = st.db.get_expired(bid).await.ok().flatten();
+    let (expired_at, days_left, is_expired) = match exp_dt {
+        Some(dt) => {
+            let secs = (dt - now).num_seconds();
+            let days = (secs as f64 / 86_400.0).ceil() as i64;
+            (
+                dt.with_timezone(&Jakarta).format("%d-%m-%Y %H:%M WIB").to_string(),
+                Some(days),
+                secs <= 0,
+            )
+        }
+        None => ("-".to_string(), None, false),
+    };
+
+    let users_count = st.db.get_users(bid).await.map(|v| v.len()).unwrap_or(0);
+    let protect = st.db.get_protect(bid).await.unwrap_or(false);
+    let chdb = st.db.get_chdb(bid).await.ok().flatten();
+    let chdb_title = match (chdb, &child_api) {
+        (Some(cid), Some(api)) => api
+            .get_chat(json!(cid))
+            .await
+            .ok()
+            .and_then(|c| c.get("title").and_then(|v| v.as_str()).map(String::from)),
+        _ => None,
+    };
+
+    let admins = st.db.get_admins(bid).await.unwrap_or_default();
+    let fsub_ids = st.db.get_chfsub(bid).await.unwrap_or_default();
+    let fsub_links = st.db.get_linkfsub_cache(bid);
+    let mut fsub_channels = Vec::with_capacity(fsub_ids.len());
+    for (idx, cid) in fsub_ids.iter().copied().enumerate() {
+        let title = if let Some(api) = &child_api {
+            api.get_chat(json!(cid))
+                .await
+                .ok()
+                .and_then(|c| c.get("title").and_then(|v| v.as_str()).map(String::from))
+                .unwrap_or_else(|| format!("Channel {cid}"))
+        } else {
+            format!("Channel {cid}")
+        };
+        let link = fsub_links.get(idx).cloned().unwrap_or_default();
+        fsub_channels.push(json!({ "id": cid, "title": title, "link": link }));
+    }
+
+    let start_text = st.db.get_start_text(bid).await.unwrap_or_default();
+    let button_text = st.db.get_button_text(bid).await.unwrap_or_default();
+    let listmode = st.db.get_listmode(bid).await.unwrap_or(false);
+    let link_listmode = st
+        .db
+        .get_link_listmode(bid)
+        .await
+        .ok()
+        .flatten()
+        .unwrap_or_default();
+
+    let vvip_enabled = st.db.is_vvip_enabled(bid).await.unwrap_or(false);
+    let vvip_text = st.db.get_text_vvip(bid).await.unwrap_or_default();
+    let vvip_payment_text = st.db.get_text_payment_vvip(bid).await.unwrap_or_default();
+    let vvip_ids = st.db.get_channels_vvip(bid).await.unwrap_or_default();
+    let mut vvip_channels = Vec::with_capacity(vvip_ids.len());
+    for cid in vvip_ids {
+        let title = if let Some(api) = &child_api {
+            api.get_chat(json!(cid))
+                .await
+                .ok()
+                .and_then(|c| c.get("title").and_then(|v| v.as_str()).map(String::from))
+                .unwrap_or_else(|| format!("VVIP {cid}"))
+        } else {
+            format!("VVIP {cid}")
+        };
+        let harga = st.db.get_harga_vvip(cid).await.ok().flatten().unwrap_or(0);
+        vvip_channels.push(json!({ "id": cid, "title": title, "harga": harga }));
+    }
+
+    let post_text = st.db.get_text_post(bid).await.ok().flatten().unwrap_or_default();
+    let post_media = st.db.get_media_post(bid).await.ok().flatten();
+    let post_buttons = st.db.get_button_post(bid).await.unwrap_or_default();
+
+    Json(json!({
+        "success": true,
+        "brand": st.config.brand_name,
+        "support_username": st.config.support_username,
+        "actor": {
+            "id": ctx.user.id,
+            "name": ctx.user.full_name(),
+            "is_owner": ctx.is_owner
+        },
+        "bot": {
+            "bot_id": bid,
+            "username": username,
+            "online": online,
+            "plan": ctx.plan,
+            "is_pro": ctx.is_pro,
+            "max_fsub": if ctx.is_pro { 100 } else { 2 },
+            "expired_at": expired_at,
+            "days_left": days_left,
+            "is_expired": is_expired,
+            "users_count": users_count,
+            "protect": protect,
+            "chdb": chdb,
+            "chdb_title": chdb_title,
+            "admins": admins,
+            "fsub_channels": fsub_channels,
+            "start_text": start_text,
+            "button_text": button_text,
+            "listmode": listmode,
+            "link_listmode": link_listmode,
+            "vvip_enabled": vvip_enabled,
+            "vvip_text": vvip_text,
+            "vvip_payment_text": vvip_payment_text,
+            "vvip_channels": vvip_channels,
+            "post_text": post_text,
+            "post_has_media": post_media.is_some(),
+            "post_media_type": post_media.as_ref().map(|m| m.media_type.as_str()).unwrap_or(""),
+            "post_buttons": post_buttons
+        }
+    }))
+    .into_response()
+}
+
+#[derive(Deserialize)]
+pub struct BotSettingsUpdateReq {
+    pub init_data: String,
+    pub bot_id: i64,
+    pub action: String,
+    pub enabled: Option<bool>,
+    pub channel_id: Option<i64>,
+    pub user_id: Option<i64>,
+    pub harga: Option<i64>,
+    pub text: Option<String>,
+}
+
+pub async fn api_bot_settings_update(
+    State(st): State<WebState>,
+    Json(req): Json<BotSettingsUpdateReq>,
+) -> Response {
+    let ctx = match verify_bot_settings_auth(&st, &req.init_data, req.bot_id).await {
+        Ok(c) => c,
+        Err(e) => return e.into_response(),
+    };
+    let bid = ctx.bot_id;
+
+    if st.db.is_bot_expired(bid).await {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(json!({
+                "success": false,
+                "message": "The bot's active period has expired. Perpanjang terlebih dahulu via /exfsub."
+            })),
+        )
+            .into_response();
+    }
+
+    match req.action.as_str() {
+        // ==================== STANDARD FEATURES (ALL PLANS) ====================
+        "protect" => {
+            let on = req.enabled.unwrap_or(false);
+            let _ = st.db.set_protect(bid, on).await;
+            ok_msg(format!(
+                "Protect konten {}.",
+                if on { "diaktifkan" } else { "dimatikan" }
+            ))
+        }
+
+        "set_chdb" => {
+            let Some(cid) = req.channel_id else {
+                return err_msg("ID Channel Database tidak valid.");
+            };
+            if cid >= 0 {
+                return err_msg("ID Channel/Grup harus diawali tanda minus (contoh: -1001234567890).");
+            }
+            if let Some(api) = st.bot.get_child_api(bid) {
+                if let Err(e) = api.get_chat(json!(cid)).await {
+                    return err_msg(&format!(
+                        "Bot belum menjadi admin di channel {cid} ({e}). Pastikan bot sudah dimasukkan sebagai admin terlebih dahulu."
+                    ));
+                }
+            }
+            let _ = st.db.set_chdb(bid, cid).await;
+            ok_msg(format!("Channel Database berhasil diatur ke {cid}."))
+        }
+
+        "del_chdb" => {
+            let _ = st.db.remove_chdb(bid).await;
+            ok_msg("Channel Database telah dihapus.".to_string())
+        }
+
+        "add_fsub" => {
+            let Some(cid) = req.channel_id else {
+                return err_msg("ID Channel Force-Sub tidak valid.");
+            };
+            if cid >= 0 {
+                return err_msg("ID Channel/Grup harus diawali tanda minus (contoh: -1001234567890).");
+            }
+            let cur = st.db.get_chfsub(bid).await.unwrap_or_default();
+            let max_sub = if ctx.is_pro { 100 } else { 2 };
+            if !cur.contains(&cid) && cur.len() >= max_sub {
+                return pro_locked_err();
+            }
+            if let Some(api) = st.bot.get_child_api(bid) {
+                if let Err(e) = api.get_chat(json!(cid)).await {
+                    return err_msg(&format!(
+                        "Bot tidak dapat mengakses channel {cid} ({e}). Jadikan bot sebagai Admin di channel tersebut dulu!"
+                    ));
+                }
+                let _ = st.db.add_chfsub(bid, cid).await;
+                let _ = st.bot.reback_fsub(&api, bid).await;
+            } else {
+                let _ = st.db.add_chfsub(bid, cid).await;
+            }
+            ok_msg(format!("Channel Force-Sub {cid} berhasil ditambahkan!"))
+        }
+
+        "del_fsub" => {
+            let Some(cid) = req.channel_id else {
+                return err_msg("ID Channel tidak valid.");
+            };
+            let _ = st.db.remove_chfsub(bid, cid).await;
+            if let Some(api) = st.bot.get_child_api(bid) {
+                let _ = st.bot.reback_fsub(&api, bid).await;
+            }
+            ok_msg(format!("Channel Force-Sub {cid} dihapus."))
+        }
+
+        "refresh_fsub" => {
+            if let Some(api) = st.bot.get_child_api(bid) {
+                let links = st.bot.reback_fsub(&api, bid).await;
+                ok_msg(format!("Link Force-Sub diperbarui ({} channel aktif).", links.len()))
+            } else {
+                err_msg("Bot sedang offline.")
+            }
+        }
+
+        "add_admin" => {
+            if !ctx.is_owner {
+                return (
+                    StatusCode::FORBIDDEN,
+                    Json(json!({ "success": false, "message": "Hanya Owner bot yang bisa menambah Admin." })),
+                )
+                    .into_response();
+            }
+            let Some(uid) = req.user_id.filter(|&u| u > 0) else {
+                return err_msg("User ID admin harus angka positif.");
+            };
+            let cur = st.db.get_admins(bid).await.unwrap_or_default();
+            if cur.len() >= 6 && !cur.contains(&uid) {
+                return err_msg("Maksimal 6 admin per bot.");
+            }
+            let _ = st.db.add_admin(bid, uid).await;
+            ok_msg(format!("Admin {uid} berhasil ditambahkan."))
+        }
+
+        "del_admin" => {
+            if !ctx.is_owner {
+                return (
+                    StatusCode::FORBIDDEN,
+                    Json(json!({ "success": false, "message": "Hanya Owner bot yang bisa menghapus Admin." })),
+                )
+                    .into_response();
+            }
+            let Some(uid) = req.user_id.filter(|&u| u > 0) else {
+                return err_msg("User ID admin tidak valid.");
+            };
+            let _ = st.db.remove_admin(bid, uid).await;
+            ok_msg(format!("Admin {uid} berhasil dihapus."))
+        }
+
+        "set_start_text" => {
+            let txt = req.text.as_deref().unwrap_or("").trim();
+            if txt.is_empty() {
+                return err_msg("Start text tidak boleh kosong.");
+            }
+            let _ = st.db.set_start_text(bid, txt).await;
+            ok_msg("Start text berhasil diperbarui.".to_string())
+        }
+
+        "reset_start_text" => {
+            let _ = st.db.remove_start_text(bid).await;
+            ok_msg("Start text dikembalikan ke default.".to_string())
+        }
+
+        // ==================== PRO-ONLY FEATURES (LOCKED FOR NON-PRO!) ====================
+        "listmode" => {
+            if !ctx.is_pro {
+                return pro_locked_err();
+            }
+            let on = req.enabled.unwrap_or(false);
+            if on && st.db.get_link_listmode(bid).await.ok().flatten().is_none() {
+                return err_msg("Isi Link Folder List Mode (addlist) terlebih dahulu sebelum mengaktifkan.");
+            }
+            let _ = st.db.set_listmode(bid, on).await;
+            ok_msg(format!(
+                "List Mode {}.",
+                if on { "diaktifkan" } else { "dimatikan" }
+            ))
+        }
+
+        "set_link_listmode" => {
+            if !ctx.is_pro {
+                return pro_locked_err();
+            }
+            let link = req.text.as_deref().unwrap_or("").trim();
+            if !link.starts_with("https://t.me/addlist/") && !link.starts_with("http://t.me/addlist/") {
+                return err_msg("Link harus berupa link folder Telegram (https://t.me/addlist/...).");
+            }
+            let _ = st.db.set_link_listmode(bid, link).await;
+            ok_msg("Link List Mode berhasil disimpan.".to_string())
+        }
+
+        "set_button_text" => {
+            if !ctx.is_pro {
+                return pro_locked_err();
+            }
+            let txt = req.text.as_deref().unwrap_or("").trim();
+            if txt.is_empty() {
+                return err_msg("Teks button tidak boleh kosong.");
+            }
+            let _ = st.db.set_button_text(bid, txt).await;
+            ok_msg("Button text berhasil diperbarui.".to_string())
+        }
+
+        "reset_button_text" => {
+            if !ctx.is_pro {
+                return pro_locked_err();
+            }
+            let _ = st.db.remove_button_text(bid).await;
+            ok_msg("Button text dikembalikan ke default.".to_string())
+        }
+
+        "vvip_toggle" => {
+            if !ctx.is_pro {
+                return pro_locked_err();
+            }
+            let on = req.enabled.unwrap_or(false);
+            let _ = st.db.set_vvip(bid, on).await;
+            ok_msg(format!(
+                "Mode VVIP {}.",
+                if on { "diaktifkan" } else { "dimatikan" }
+            ))
+        }
+
+        "set_vvip_text" => {
+            if !ctx.is_pro {
+                return pro_locked_err();
+            }
+            let txt = req.text.as_deref().unwrap_or("").trim();
+            if txt.is_empty() {
+                return err_msg("Teks awal VVIP tidak boleh kosong.");
+            }
+            let _ = st.db.set_text_vvip(bid, txt).await;
+            ok_msg("Teks awal VVIP berhasil diperbarui.".to_string())
+        }
+
+        "set_vvip_payment" => {
+            if !ctx.is_pro {
+                return pro_locked_err();
+            }
+            let txt = req.text.as_deref().unwrap_or("").trim();
+            if txt.is_empty() {
+                return err_msg("Teks payment VVIP tidak boleh kosong.");
+            }
+            let _ = st.db.set_text_payment_vvip(bid, txt).await;
+            ok_msg("Teks payment VVIP berhasil diperbarui.".to_string())
+        }
+
+        "add_vvip_channel" => {
+            if !ctx.is_pro {
+                return pro_locked_err();
+            }
+            let Some(cid) = req.channel_id.filter(|&c| c < 0) else {
+                return err_msg("ID Channel VVIP harus angka negatif (-100...).");
+            };
+            if let Some(api) = st.bot.get_child_api(bid) {
+                if let Err(e) = api.get_chat(json!(cid)).await {
+                    return err_msg(&format!(
+                        "Bot belum menjadi admin di channel VVIP {cid} ({e})."
+                    ));
+                }
+            }
+            let _ = st.db.add_channel_vvip(bid, cid).await;
+            if let Some(h) = req.harga.filter(|&v| v > 0) {
+                let _ = st.db.set_harga_vvip(cid, h).await;
+            }
+            ok_msg(format!("Channel VVIP {cid} berhasil ditambahkan."))
+        }
+
+        "del_vvip_channel" => {
+            if !ctx.is_pro {
+                return pro_locked_err();
+            }
+            let Some(cid) = req.channel_id else {
+                return err_msg("ID Channel VVIP tidak valid.");
+            };
+            let _ = st.db.remove_channel_vvip(bid, cid).await;
+            ok_msg(format!("Channel VVIP {cid} dihapus."))
+        }
+
+        "set_vvip_harga" => {
+            if !ctx.is_pro {
+                return pro_locked_err();
+            }
+            let Some(cid) = req.channel_id else {
+                return err_msg("ID Channel VVIP tidak valid.");
+            };
+            let Some(h) = req.harga.filter(|&v| v >= 0) else {
+                return err_msg("Harga harus angka >= 0.");
+            };
+            let _ = st.db.set_harga_vvip(cid, h).await;
+            ok_msg(format!("Harga channel VVIP {cid} diubah ke Rp {h}."))
+        }
+
+        "set_post_text" => {
+            if !ctx.is_pro {
+                return pro_locked_err();
+            }
+            let txt = req.text.as_deref().unwrap_or("").trim();
+            if txt.is_empty() {
+                return err_msg("Teks post tidak boleh kosong.");
+            }
+            let _ = st.db.set_text_post(bid, txt).await;
+            ok_msg("Teks Konten Editor berhasil disimpan.".to_string())
+        }
+
+        "del_post_text" => {
+            if !ctx.is_pro {
+                return pro_locked_err();
+            }
+            let _ = st.db.remove_text_post(bid).await;
+            ok_msg("Teks Konten Editor dihapus.".to_string())
+        }
+
+        "set_post_buttons" => {
+            if !ctx.is_pro {
+                return pro_locked_err();
+            }
+            let raw = req.text.as_deref().unwrap_or("");
+            let lines: Vec<String> = raw
+                .lines()
+                .map(|l| l.trim().to_string())
+                .filter(|l| !l.is_empty())
+                .collect();
+            if lines.is_empty() {
+                let _ = st.db.remove_button_post(bid).await;
+                return ok_msg("URL Button Konten Editor dikosongkan.".to_string());
+            }
+            let _ = st.db.set_button_post(bid, &lines).await;
+            ok_msg(format!("{} URL Button berhasil disimpan.", lines.len()))
+        }
+
+        "del_post_buttons" => {
+            if !ctx.is_pro {
+                return pro_locked_err();
+            }
+            let _ = st.db.remove_button_post(bid).await;
+            ok_msg("URL Button Konten Editor dihapus.".to_string())
+        }
+
+        "del_post_media" => {
+            if !ctx.is_pro {
+                return pro_locked_err();
+            }
+            let _ = st.db.remove_media_post(bid).await;
+            ok_msg("Media Konten Editor dihapus.".to_string())
+        }
+
+        other => err_msg(&format!("Aksi tidak dikenal: {other}")),
+    }
+}
+
+fn ok_msg(msg: String) -> Response {
+    Json(json!({ "success": true, "message": msg })).into_response()
+}
+
+fn err_msg(msg: &str) -> Response {
+    Json(json!({ "success": false, "message": msg })).into_response()
+}
