@@ -1,59 +1,80 @@
 <!DOCTYPE html>
-<html lang="id" class="dark">
+<html lang="id">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Fsub v2 — Admin Login</title>
-  <script src="https://cdn.tailwindcss.com"></script>
   <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      min-height: 100vh;
+      background: #090d16;
+      color: #f1f5f9;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
     body {
-      background: radial-gradient(circle at 20% 20%, rgba(56, 189, 248, 0.14), transparent 45%),
-                  radial-gradient(circle at 80% 80%, rgba(168, 85, 247, 0.16), transparent 45%),
-                  #090d16;
+      display: flex; align-items: center; justify-content: center; padding: 16px;
+      background-image:
+        radial-gradient(circle at 20% 20%, rgba(56, 189, 248, 0.14), transparent 45%),
+        radial-gradient(circle at 80% 80%, rgba(168, 85, 247, 0.16), transparent 45%);
     }
     .glass {
-      background: rgba(15, 23, 42, 0.72);
-      backdrop-filter: blur(18px);
-      border: 1px solid rgba(148, 163, 184, 0.16);
+      width: 100%; max-width: 420px;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 20px; padding: 28px 24px;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
     }
+    .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 22px; }
+    .logo {
+      width: 44px; height: 44px; border-radius: 12px;
+      background: linear-gradient(135deg, #0ea5e9, #4f46e5);
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 17px; color: #fff;
+    }
+    h1 { font-size: 19px; font-weight: 700; }
+    .sub { font-size: 12px; color: #94a3b8; margin-top: 2px; }
+    .err {
+      margin-bottom: 14px; border-radius: 12px; padding: 10px 13px; font-size: 13px;
+      background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.4); color: #fecaca;
+    }
+    .hidden { display: none; }
+    label { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: #94a3b8; margin-bottom: 6px; }
+    input {
+      width: 100%; border-radius: 12px; background: #0b1120; border: 1px solid #334155;
+      padding: 11px 13px; color: #f8fafc; font-size: 14px; outline: none; margin-bottom: 14px;
+    }
+    input:focus { border-color: #38bdf8; }
+    button {
+      width: 100%; border: none; border-radius: 12px; padding: 12px;
+      background: linear-gradient(90deg, #0ea5e9, #4f46e5); color: #fff;
+      font-size: 14px; font-weight: 700; cursor: pointer;
+    }
+    button:disabled { opacity: .55; }
+    .foot { margin-top: 20px; text-align: center; font-size: 11px; color: #64748b; }
   </style>
 </head>
-<body class="min-h-screen flex items-center justify-center p-4 text-slate-100 font-sans">
-  <div class="glass w-full max-w-md rounded-2xl p-8 shadow-2xl">
-    <div class="flex items-center gap-3 mb-6">
-      <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center font-bold text-lg shadow-lg">
-        F2
-      </div>
+<body>
+  <div class="glass">
+    <div class="brand">
+      <div class="logo">F2</div>
       <div>
-        <h1 class="text-xl font-bold tracking-tight">Fsub v2 Control Panel</h1>
-        <p class="text-xs text-slate-400">Pure Rust Multi-FileSharing &amp; Seller Dashboard</p>
+        <h1>Fsub v2 Control Panel</h1>
+        <div class="sub">Pure Rust Multi-FileSharing &amp; Seller Dashboard</div>
       </div>
     </div>
 
-    <div id="errBox" class="hidden mb-4 rounded-xl bg-rose-500/15 border border-rose-500/40 px-4 py-3 text-sm text-rose-200"></div>
+    <div id="errBox" class="err hidden"></div>
 
-    <form id="loginForm" class="space-y-4">
-      <div>
-        <label class="block text-xs uppercase tracking-wider text-slate-400 mb-1.5">Username</label>
-        <input id="username" name="username" type="text" required autocomplete="username"
-               placeholder="admin"
-               class="w-full rounded-xl bg-slate-900/80 border border-slate-700/80 px-4 py-2.5 text-sm focus:outline-none focus:border-sky-500" />
-      </div>
-      <div>
-        <label class="block text-xs uppercase tracking-wider text-slate-400 mb-1.5">Password</label>
-        <input id="password" name="password" type="password" required autocomplete="current-password"
-               placeholder="••••••••"
-               class="w-full rounded-xl bg-slate-900/80 border border-slate-700/80 px-4 py-2.5 text-sm focus:outline-none focus:border-sky-500" />
-      </div>
-      <button id="submitBtn" type="submit"
-              class="w-full rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 py-2.5 text-sm font-semibold shadow-lg transition">
-        Masuk Dashboard
-      </button>
+    <form id="loginForm">
+      <label for="username">Username</label>
+      <input id="username" name="username" type="text" required autocomplete="username" placeholder="admin" />
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" required autocomplete="current-password" placeholder="••••••••" />
+      <button id="submitBtn" type="submit">Masuk Dashboard</button>
     </form>
 
-    <p class="mt-6 text-center text-[11px] text-slate-500">
-      Powered by Rust · Axum · MongoDB · HTTP/2 Multi-Bot Engine
-    </p>
+    <div class="foot">Powered by Rust · Axum · MongoDB · HTTP/2 Multi-Bot Engine</div>
   </div>
 
   <script>
@@ -75,7 +96,7 @@
           errBox.textContent = data.message || 'Login gagal.';
           errBox.classList.remove('hidden');
         }
-      } catch (err) {
+      } catch (_) {
         errBox.textContent = 'Koneksi ke server gagal.';
         errBox.classList.remove('hidden');
       } finally {

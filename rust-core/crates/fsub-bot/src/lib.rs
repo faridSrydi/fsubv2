@@ -546,10 +546,37 @@ impl BotManager {
     }
 
     pub async fn effective_webapp_url(&self) -> String {
-        if let Some(u) = self.db.get_runtime_webapp_url().await {
-            return u.trim_end_matches('/').to_string();
+        let normalize = |raw: &str| -> String {
+            let s = raw.trim().trim_end_matches('/');
+            let s = s
+                .strip_suffix("/webapp")
+                .or_else(|| s.strip_suffix("/seller-webapp"))
+                .unwrap_or(s);
+            s.trim_end_matches('/').to_string()
+        };
+
+        // In quick-tunnel mode (`AUTO_CLOUDFLARED=true` without custom HTTPS domain), prefer live tunnel URL from DB
+        if self.config.auto_cloudflared && self.config.cloudflared_token.is_none() {
+            if let Some(u) = self.db.get_runtime_webapp_url().await {
+                let norm = normalize(&u);
+                if norm.starts_with("https://") {
+                    return norm;
+                }
+            }
         }
-        self.config.web_app_url.trim_end_matches('/').to_string()
+
+        let cfg = normalize(&self.config.web_app_url);
+        let is_placeholder = cfg.contains("domain-anda.com") || cfg.contains("yourdomain.com");
+        if cfg.starts_with("https://") && !is_placeholder {
+            return cfg;
+        }
+        if let Some(u) = self.db.get_runtime_webapp_url().await {
+            let norm = normalize(&u);
+            if !norm.is_empty() {
+                return norm;
+            }
+        }
+        cfg
     }
 }
 

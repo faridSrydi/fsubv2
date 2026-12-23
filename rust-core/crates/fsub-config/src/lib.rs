@@ -136,7 +136,7 @@ impl AppConfig {
             .ok()
             .map(|v| v.trim().to_string())
             .filter(|v| !v.is_empty());
-        let auto_cloudflared = parse_bool(&optional_env("AUTO_CLOUDFLARED", "false"));
+        let auto_cloudflared = parse_bool(&optional_env("AUTO_CLOUDFLARED", "true"));
 
         Ok(Self {
             bot_token,

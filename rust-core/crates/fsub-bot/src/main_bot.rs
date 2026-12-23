@@ -370,6 +370,19 @@ async fn handle_main_message(mgr: &BotManager, msg: &Value) {
         }
 
         // ==================== OWNER / ADMIN COMMANDS ====================
+        "owner" => {
+            if !mgr.config().is_owner(user_id) {
+                let _ = api
+                    .send_html(chat_id, "⛔ Perintah ini khusus Owner.", None, Some(msg_id), true, None)
+                    .await;
+                return;
+            }
+            let (html, kb) = build_owner_panel(mgr, chat_type == "private").await;
+            let _ = api
+                .send_html(chat_id, &html, Some(kb), Some(msg_id), true, None)
+                .await;
+        }
+
         "cekmauhabis" => {
             if !mgr.config().is_admin(user_id) {
                 return;
@@ -1793,9 +1806,25 @@ async fn handle_main_callback(mgr: &BotManager, cb: &Value) {
     let api = mgr.main_api();
     let main_me = mgr.main_me().await;
 
-    if data == "tutup" {
+    if data == "tutup" || data == "owner_panel_close" {
         api.answer_callback(cb_id, "", false).await;
         let _ = api.delete_message(chat_id, msg_id).await;
+        return;
+    }
+
+    if data == "owner_panel_refresh" {
+        if !mgr.config().is_owner(actor_id) {
+            api.answer_callback(cb_id, "Khusus Owner.", true).await;
+            return;
+        }
+        api.answer_callback(cb_id, "Memperbarui statistik...", false).await;
+        let is_priv = cb
+            .pointer("/message/chat/type")
+            .and_then(|v| v.as_str())
+            .map(|t| t == "private")
+            .unwrap_or(false);
+        let (html, kb) = build_owner_panel(mgr, is_priv).await;
+        let _ = api.edit_html(chat_id, msg_id, &html, Some(kb), true).await;
         return;
     }
 
@@ -2217,12 +2246,17 @@ async fn handle_main_callback(mgr: &BotManager, cb: &Value) {
         return;
     }
 
-    if let Some(stl_id) = data.strip_prefix("stl_ok ").or_else(|| data.strip_prefix("stl_no ")) {
+    if let Some(stl_id) = data
+        .strip_prefix("stl_ok ")
+        .or_else(|| data.strip_prefix("stl_ok_"))
+        .or_else(|| data.strip_prefix("stl_no "))
+        .or_else(|| data.strip_prefix("stl_no_"))
+    {
         if !mgr.config().is_owner(actor_id) {
             api.answer_callback(cb_id, "⛔ Hanya Owner.", true).await;
             return;
         }
-        let approve = data.starts_with("stl_ok ");
+        let approve = data.starts_with("stl_ok");
         match mgr.db().resolve_settlement(stl_id, approve).await {
             Ok(stl) => {
                 api.answer_callback(cb_id, "✅ Diproses!", false).await;
@@ -2273,4 +2307,261 @@ fn parse_flood_secs(s: &str) -> Option<u64> {
         .take_while(|c| c.is_ascii_digit())
         .collect();
     digits.parse().ok()
+}
+
+// ==================== OWNER CONTROL PANEL (`/owner`) ====================
+
+#[derive(Default)]
+struct OwnerHostStats {
+    os_name: String,
+    cpu_cores: usize,
+    cpu_pct: f64,
+    load_avg: String,
+    ram_total_gb: f64,
+    ram_used_gb: f64,
+    ram_pct: f64,
+    swap_total_gb: f64,
+    swap_used_gb: f64,
+    proc_rss_mb: f64,
+    disk_total_gb: f64,
+    disk_used_gb: f64,
+    disk_avail_gb: f64,
+    disk_pct: f64,
+    host_uptime_secs: u64,
+}
+
+fn collect_owner_host_stats() -> OwnerHostStats {
+    let cpu_cores = std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(1);
+    let mut s = OwnerHostStats {
+        os_name: format!("{} {}", std::env::consts::OS, std::env::consts::ARCH),
+        cpu_cores,
+        load_avg: "-".to_string(),
+        ..Default::default()
+    };
+
+    if let Ok(os_rel) = std::fs::read_to_string("/etc/os-release") {
+        for line in os_rel.lines() {
+            if let Some(pretty) = line.strip_prefix("PRETTY_NAME=") {
+                s.os_name = pretty.trim_matches('"').to_string();
+                break;
+            }
+        }
+    }
+
+    if let Ok(meminfo) = std::fs::read_to_string("/proc/meminfo") {
+        let mut total_kb = 0.0_f64;
+        let mut avail_kb = 0.0_f64;
+        let mut swap_total_kb = 0.0_f64;
+        let mut swap_free_kb = 0.0_f64;
+        for line in meminfo.lines() {
+            let first_num = |rest: &str| -> f64 {
+                rest.split_whitespace()
+                    .next()
+                    .and_then(|v| v.parse::<f64>().ok())
+                    .unwrap_or(0.0)
+            };
+            if let Some(r) = line.strip_prefix("MemTotal:") {
+                total_kb = first_num(r);
+            } else if let Some(r) = line.strip_prefix("MemAvailable:") {
+                avail_kb = first_num(r);
+            } else if let Some(r) = line.strip_prefix("SwapTotal:") {
+                swap_total_kb = first_num(r);
+            } else if let Some(r) = line.strip_prefix("SwapFree:") {
+                swap_free_kb = first_num(r);
+            }
+        }
+        s.ram_total_gb = total_kb / (1024.0 * 1024.0);
+        s.ram_used_gb = (total_kb - avail_kb).max(0.0) / (1024.0 * 1024.0);
+        s.ram_pct = if total_kb > 0.0 {
+            ((total_kb - avail_kb).max(0.0) / total_kb) * 100.0
+        } else {
+            0.0
+        };
+        s.swap_total_gb = swap_total_kb / (1024.0 * 1024.0);
+        s.swap_used_gb = (swap_total_kb - swap_free_kb).max(0.0) / (1024.0 * 1024.0);
+    }
+
+    if let Ok(loadavg) = std::fs::read_to_string("/proc/loadavg") {
+        let cols: Vec<&str> = loadavg.split_whitespace().collect();
+        if cols.len() >= 3 {
+            s.load_avg = format!("{} / {} / {}", cols[0], cols[1], cols[2]);
+            let load1 = cols[0].parse::<f64>().unwrap_or(0.0);
+            s.cpu_pct = ((load1 / (cpu_cores as f64).max(1.0)) * 100.0).clamp(0.0, 100.0);
+        }
+    }
+
+    if let Ok(status) = std::fs::read_to_string("/proc/self/status") {
+        for line in status.lines() {
+            if let Some(rest) = line.strip_prefix("VmRSS:") {
+                if let Some(kb) = rest
+                    .split_whitespace()
+                    .next()
+                    .and_then(|v| v.parse::<f64>().ok())
+                {
+                    s.proc_rss_mb = kb / 1024.0;
+                }
+                break;
+            }
+        }
+    }
+
+    if let Ok(up) = std::fs::read_to_string("/proc/uptime") {
+        if let Some(secs) = up
+            .split_whitespace()
+            .next()
+            .and_then(|v| v.parse::<f64>().ok())
+        {
+            s.host_uptime_secs = secs.max(0.0) as u64;
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    if let Ok(out) = std::process::Command::new("df").args(["-k", "/"]).output() {
+        if out.status.success() {
+            let stdout = String::from_utf8_lossy(&out.stdout);
+            if let Some(line) = stdout.lines().nth(1) {
+                let cols: Vec<&str> = line.split_whitespace().collect();
+                if cols.len() >= 5 {
+                    let tot = cols[1].parse::<f64>().unwrap_or(0.0);
+                    let used = cols[2].parse::<f64>().unwrap_or(0.0);
+                    let avail = cols[3].parse::<f64>().unwrap_or(0.0);
+                    s.disk_total_gb = tot / (1024.0 * 1024.0);
+                    s.disk_used_gb = used / (1024.0 * 1024.0);
+                    s.disk_avail_gb = avail / (1024.0 * 1024.0);
+                    s.disk_pct = cols[4].trim_end_matches('%').parse::<f64>().unwrap_or(0.0);
+                }
+            }
+        }
+    }
+
+    s
+}
+
+fn format_human_uptime(secs: u64) -> String {
+    let d = secs / 86_400;
+    let h = (secs % 86_400) / 3_600;
+    let m = (secs % 3_600) / 60;
+    let s = secs % 60;
+    if d > 0 {
+        format!("{d}h {h}j {m}m")
+    } else if h > 0 {
+        format!("{h}j {m}m {s}d")
+    } else {
+        format!("{m}m {s}d")
+    }
+}
+
+async fn build_owner_panel(mgr: &BotManager, is_private: bool) -> (String, Value) {
+    let stats = collect_owner_host_stats();
+    let bots = mgr.db().get_bots().await.unwrap_or_default();
+    let total_bots = bots.len();
+    let online_bots = mgr.active_child_count();
+
+    let mut plan_fsub = 0usize;
+    let mut plan_pro = 0usize;
+    let mut expired_grace = 0usize;
+    let now = Utc::now();
+    for b in &bots {
+        let p = mgr
+            .db()
+            .get_plan(b.bot_id)
+            .await
+            .unwrap_or_else(|_| "fsub".to_string());
+        if fsub_db::is_pro_plan(&p) {
+            plan_pro += 1;
+        } else {
+            plan_fsub += 1;
+        }
+        if let Ok(Some(exp)) = mgr.db().get_expired(b.bot_id).await {
+            if now >= exp {
+                expired_grace += 1;
+            }
+        }
+    }
+
+    let akses_count = mgr.db().get_akses().await.map(|v| v.len()).unwrap_or(0);
+    let (total_end_users, _) = mgr.db().count_all_bot_users().await.unwrap_or_default();
+    let mongo_ok = mgr.db().ping_mongo().await;
+    let redis_ok = mgr.db().ping_redis().await;
+    let bot_uptime = format_human_uptime(mgr.uptime_secs());
+    let host_uptime = if stats.host_uptime_secs > 0 {
+        format_human_uptime(stats.host_uptime_secs)
+    } else {
+        "-".to_string()
+    };
+
+    let base_url = mgr.effective_webapp_url().await;
+    let admin_url = format!("{base_url}/");
+    let safe_base = escape_html(&base_url);
+    let safe_os = escape_html(&stats.os_name);
+
+    let swap_line = if stats.swap_total_gb > 0.01 {
+        format!(
+            "• <b>Swap:</b> <code>{:.2} / {:.2} GB</code>\n",
+            stats.swap_used_gb, stats.swap_total_gb
+        )
+    } else {
+        "• <b>Swap:</b> <code>Tidak aktif</code>\n".to_string()
+    };
+
+    let html = format!(
+        "👑 <b>Owner Control Panel — {}</b>\n\n\
+         <b>🤖 Bot FileSharing &amp; Pengguna</b>\n\
+         • <b>Bot Online:</b> <code>{online_bots} / {total_bots}</code> (Expired grace: <code>{expired_grace}</code>)\n\
+         • <b>Paket Fsub / Pro:</b> <code>{plan_fsub}</code> / <code>{plan_pro}</code>\n\
+         • <b>Akses Belum Deploy:</b> <code>{akses_count}</code>\n\
+         • <b>Total End-Users:</b> <code>{total_end_users}</code>\n\n\
+         <b>🖥️ Resource Server</b>\n\
+         • <b>OS:</b> <code>{safe_os}</code> (<code>{} vCPU</code>)\n\
+         • <b>CPU Load:</b> <code>{:.1}%</code> (<code>{}</code>)\n\
+         • <b>RAM VPS:</b> <code>{:.2} / {:.2} GB</code> (<code>{:.1}%</code>)\n\
+         • <b>RAM Proses Fsub v2:</b> <code>{:.1} MB</code>\n\
+         {swap_line}\
+         • <b>Disk (/):</b> <code>{:.2} / {:.2} GB</code> (<code>{:.1}%</code> | Sisa: <code>{:.2} GB</code>)\n\n\
+         <b>🔌 Layanan &amp; Uptime</b>\n\
+         • <b>MongoDB:</b> <code>{}</code> | <b>Redis:</b> <code>{}</code>\n\
+         • <b>Uptime Bot:</b> <code>{bot_uptime}</code>\n\
+         • <b>Uptime VPS:</b> <code>{host_uptime}</code>\n\n\
+         <b>🌐 Portal &amp; WebApp</b>\n\
+         • Admin: <code>{safe_base}/</code>\n\
+         • Deploy: <code>{safe_base}/webapp</code>",
+        escape_html(&mgr.config().brand_name),
+        stats.cpu_cores,
+        stats.cpu_pct,
+        escape_html(&stats.load_avg),
+        stats.ram_used_gb,
+        stats.ram_total_gb,
+        stats.ram_pct,
+        stats.proc_rss_mb,
+        stats.disk_used_gb,
+        stats.disk_total_gb,
+        stats.disk_pct,
+        stats.disk_avail_gb,
+        if mongo_ok { "Online ✅" } else { "Offline ❌" },
+        if redis_ok { "Online ✅" } else { "RAM Fallback ⚡" },
+    );
+
+    let admin_btn = if is_private && admin_url.starts_with("https://") {
+        json!({"text": "🛠️ Admin Portal", "web_app": {"url": admin_url}})
+    } else {
+        json!({"text": "🛠️ Admin Portal", "url": admin_url})
+    };
+
+    let mut rows: Vec<Vec<Value>> = vec![vec![
+        json!({"text": "🔄 Refresh", "callback_data": "owner_panel_refresh"}),
+    ]];
+    if base_url.starts_with("http://") || base_url.starts_with("https://") {
+        rows.push(vec![
+            json!({"text": "❌ Close", "callback_data": "owner_panel_close"}),
+            admin_btn,
+        ]);
+    } else {
+        rows.push(vec![
+            json!({"text": "❌ Close", "callback_data": "owner_panel_close"}),
+        ]);
+    }
+
+    (html, json!({ "inline_keyboard": rows }))
 }
