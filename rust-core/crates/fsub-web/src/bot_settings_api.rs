@@ -6,7 +6,10 @@ use axum::response::{Html, IntoResponse, Response};
 use axum::Json;
 use chrono::Utc;
 use chrono_tz::Asia::Jakarta;
-use fsub_bot::{decode_data_url_image, markdown_to_telegram_html};
+use fsub_bot::{
+    decode_data_url_image, markdown_to_telegram_html, normalize_button_style,
+    normalize_custom_emoji_id,
+};
 use fsub_db::is_pro_plan;
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -202,6 +205,8 @@ pub async fn api_bot_settings_state(
 
     let start_text = st.db.get_start_text(bid).await.unwrap_or_default();
     let button_text = st.db.get_button_text(bid).await.unwrap_or_default();
+    let button_emoji_id = st.db.get_button_emoji_id(bid).await.ok().flatten().unwrap_or_default();
+    let button_style = st.db.get_button_style(bid).await.unwrap_or_default();
     let listmode = st.db.get_listmode(bid).await.unwrap_or(false);
     let link_listmode = st
         .db
@@ -346,6 +351,8 @@ pub async fn api_bot_settings_state(
             "fsub_channels": fsub_channels,
             "start_text": start_text,
             "button_text": button_text,
+            "button_emoji_id": button_emoji_id,
+            "button_style": button_style,
             "listmode": listmode,
             "link_listmode": link_listmode,
             "vvip_enabled": vvip_enabled,
@@ -375,6 +382,8 @@ pub struct BotSettingsUpdateReq {
     pub user_id: Option<i64>,
     pub harga: Option<i64>,
     pub text: Option<String>,
+    pub emoji_id: Option<String>,
+    pub style: Option<String>,
 }
 
 pub async fn api_bot_settings_update(
@@ -665,8 +674,31 @@ pub async fn api_bot_settings_update(
             if txt.is_empty() {
                 return err_msg("Teks button tidak boleh kosong.");
             }
+            if let Some(raw_eid) = req.emoji_id.as_deref() {
+                let trimmed = raw_eid.trim();
+                if trimmed.is_empty() {
+                    let _ = st.db.set_button_emoji_id(bid, None).await;
+                } else if let Some(valid_id) = normalize_custom_emoji_id(trimmed) {
+                    let _ = st.db.set_button_emoji_id(bid, Some(&valid_id)).await;
+                } else {
+                    return err_msg("ID Emoji Premium tidak valid (harus angka 10-24 digit atau kosongkan).");
+                }
+            }
+            if let Some(raw_style) = req.style.as_deref() {
+                let norm = normalize_button_style(raw_style);
+                let _ = st.db.set_button_style(bid, &norm).await;
+            }
             let _ = st.db.set_button_text(bid, txt).await;
-            ok_msg("Button text berhasil diperbarui.".to_string())
+            ok_msg("Pengaturan tombol berhasil diperbarui.".to_string())
+        }
+
+        "set_button_style" => {
+            if !ctx.is_pro {
+                return pro_locked_err();
+            }
+            let norm = normalize_button_style(req.style.as_deref().unwrap_or(""));
+            let _ = st.db.set_button_style(bid, &norm).await;
+            ok_msg("Warna tombol berhasil diperbarui.".to_string())
         }
 
         "reset_button_text" => {
@@ -674,7 +706,7 @@ pub async fn api_bot_settings_update(
                 return pro_locked_err();
             }
             let _ = st.db.remove_button_text(bid).await;
-            ok_msg("Button text dikembalikan ke default.".to_string())
+            ok_msg("Button text, emoji & warna dikembalikan ke default.".to_string())
         }
 
         "vvip_toggle" => {

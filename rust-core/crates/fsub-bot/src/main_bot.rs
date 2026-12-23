@@ -1,4 +1,7 @@
-use crate::{escape_html, user_mention_html, BotManager, ConvState, TgBotApi};
+use crate::{
+    escape_html, extract_telegram_html_with_offset, markdown_to_telegram_html, user_mention_html,
+    BotManager, ConvState, TgBotApi,
+};
 use chrono::{Duration as ChronoDuration, Utc};
 use chrono_tz::Asia::Jakarta;
 use fsub_db::sales_db::format_idr;
@@ -19,14 +22,40 @@ fn start_keyboard(support_username: &str, webapp_url: &str) -> Value {
     let mut rows: Vec<Value> = Vec::new();
     if webapp_url.starts_with("https://") {
         rows.push(json!([
-            {"text": "🚀 Deploy / Kelola Bot (WebApp)", "web_app": {"url": format!("{webapp_url}/webapp")}}
+            {
+                "text": "Deploy / Kelola Bot (WebApp)",
+                "web_app": {"url": format!("{webapp_url}/webapp")},
+                "icon_custom_emoji_id": "5445284980978621387",
+                "style": "primary"
+            }
         ]));
     }
-    rows.push(json!([{"text": "Order fsub", "callback_data": "start_payment"}]));
-    rows.push(json!([{"text": "About", "callback_data": "cb_about"}]));
     rows.push(json!([
-        {"text": "Tutorial", "callback_data": "cb_tutor"},
-        {"text": "Support", "url": format!("https://t.me/{support_username}")}
+        {
+            "text": "Order fsub",
+            "callback_data": "start_payment",
+            "icon_custom_emoji_id": "5431499171045581032",
+            "style": "success"
+        }
+    ]));
+    rows.push(json!([
+        {
+            "text": "About",
+            "callback_data": "cb_about",
+            "icon_custom_emoji_id": "5879785854284599288"
+        }
+    ]));
+    rows.push(json!([
+        {
+            "text": "Tutorial",
+            "callback_data": "cb_tutor",
+            "icon_custom_emoji_id": "5897850551156084824"
+        },
+        {
+            "text": "Support",
+            "url": format!("https://t.me/{support_username}"),
+            "icon_custom_emoji_id": "6007938409857815902"
+        }
     ]));
     json!({ "inline_keyboard": rows })
 }
@@ -35,11 +64,11 @@ fn render_start_msg(mgr: &BotManager, mention_html: &str, bot_username: &str) ->
     let active = mgr.active_child_count();
     let safe_uname = escape_html(bot_username);
     format!(
-        "👋 Hallo {mention_html} !\n\n\
+        "<tg-emoji emoji-id=\"5994750571041525522\">👋</tg-emoji> Hallo {mention_html} !\n\n\
          Dengan bot ini, anda dapat melakukan pembuatan bot filesharing dengan mudah !!\n\n\
-         <u>Statistic</u>:\n\
-         🤖 <b>{active}</b> Bot Active\n\n\
-         <i>© powered by <b><a href=\"https://t.me/{safe_uname}\">{safe_uname}</a></b></i>"
+         <tg-emoji emoji-id=\"5877485980901971030\">📊</tg-emoji> <u>Statistic</u>:\n\
+         <tg-emoji emoji-id=\"5931415565955503486\">🤖</tg-emoji> <b>{active}</b> Bot Active\n\n\
+         <tg-emoji emoji-id=\"5843553939672274145\">⚡</tg-emoji> <i>© powered by <b><a href=\"https://t.me/{safe_uname}\">{safe_uname}</a></b></i>"
     )
 }
 
@@ -595,8 +624,15 @@ async fn handle_main_message(mgr: &BotManager, msg: &Value) {
                 return;
             }
             let reply_msg = msg.get("reply_to_message");
-            let bc_text = text.split_once(' ').map(|(_, r)| r.trim()).unwrap_or("");
-            if reply_msg.is_none() && bc_text.is_empty() {
+            let raw_full = msg.get("text").and_then(|v| v.as_str()).unwrap_or("");
+            let bc_html = if let Some(sp_idx) = raw_full.find(|c: char| c.is_whitespace()) {
+                let prefix_u16 = raw_full[..sp_idx].encode_utf16().count();
+                let extracted = extract_telegram_html_with_offset(msg, prefix_u16);
+                markdown_to_telegram_html(&extracted)
+            } else {
+                String::new()
+            };
+            if reply_msg.is_none() && bc_html.is_empty() {
                 let _ = api
                     .send_html(chat_id, "Berikan teks atau reply ke pesan untuk broadcast.", None, Some(msg_id), true, None)
                     .await;
@@ -617,7 +653,7 @@ async fn handle_main_message(mgr: &BotManager, msg: &Value) {
                         .await
                         .map(|_| ())
                 } else {
-                    api.send_html(uid, bc_text, None, None, true, None)
+                    api.send_html(uid, &bc_html, None, None, true, None)
                         .await
                         .map(|_| ())
                 };

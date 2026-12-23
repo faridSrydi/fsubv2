@@ -140,13 +140,34 @@ impl TgBotApi {
         }
         match self.call("sendMessage", payload.clone()).await {
             Ok(v) => Ok(v),
-            Err(_) => {
-                // Retry without parse_mode or effect_id in case HTML had malformed tag
-                payload.as_object_mut().map(|m| {
+            Err(e) => {
+                let err_s = e.to_string();
+                if err_s.contains("FLOOD_WAIT_")
+                    || err_s.contains("bot was blocked")
+                    || err_s.contains("user is deactivated")
+                    || err_s.contains("chat not found")
+                {
+                    return Err(e);
+                }
+                // Retry 1: strip custom button icons (in case bot owner is non-Premium or ID invalid)
+                // while keeping HTML formatting & button style intact.
+                let stripped_icon = payload
+                    .get_mut("reply_markup")
+                    .is_some_and(|rm| strip_markup_field(rm, "icon_custom_emoji_id"));
+                if stripped_icon {
+                    if let Ok(v) = self.call("sendMessage", payload.clone()).await {
+                        return Ok(v);
+                    }
+                }
+                // Retry 2: fallback without parse_mode / effect_id / style
+                if let Some(rm) = payload.get_mut("reply_markup") {
+                    strip_markup_field(rm, "style");
+                }
+                if let Some(m) = payload.as_object_mut() {
                     m.remove("parse_mode");
                     m.remove("message_effect_id");
                     m.remove("reply_to_message_id");
-                });
+                }
                 self.call("sendMessage", payload).await
             }
         }
@@ -195,7 +216,20 @@ impl TgBotApi {
                 if s.contains("message is not modified") {
                     return Ok(Value::Null);
                 }
-                payload.as_object_mut().map(|m| m.remove("parse_mode"));
+                let stripped_icon = payload
+                    .get_mut("reply_markup")
+                    .is_some_and(|rm| strip_markup_field(rm, "icon_custom_emoji_id"));
+                if stripped_icon {
+                    if let Ok(v) = self.call("editMessageText", payload.clone()).await {
+                        return Ok(v);
+                    }
+                }
+                if let Some(rm) = payload.get_mut("reply_markup") {
+                    strip_markup_field(rm, "style");
+                }
+                if let Some(m) = payload.as_object_mut() {
+                    m.remove("parse_mode");
+                }
                 self.call("editMessageText", payload).await
             }
         }
@@ -224,7 +258,20 @@ impl TgBotApi {
                 if s.contains("message is not modified") {
                     return Ok(Value::Null);
                 }
-                payload.as_object_mut().map(|m| m.remove("parse_mode"));
+                let stripped_icon = payload
+                    .get_mut("reply_markup")
+                    .is_some_and(|rm| strip_markup_field(rm, "icon_custom_emoji_id"));
+                if stripped_icon {
+                    if let Ok(v) = self.call("editMessageCaption", payload.clone()).await {
+                        return Ok(v);
+                    }
+                }
+                if let Some(rm) = payload.get_mut("reply_markup") {
+                    strip_markup_field(rm, "style");
+                }
+                if let Some(m) = payload.as_object_mut() {
+                    m.remove("parse_mode");
+                }
                 self.call("editMessageCaption", payload).await
             }
         }
@@ -505,6 +552,270 @@ impl TgBotApi {
     }
 }
 
+/// Strip a specific optional field (e.g. `icon_custom_emoji_id` or `style`) from all inline buttons.
+fn strip_markup_field(rm: &mut Value, key: &str) -> bool {
+    let mut removed = false;
+    if let Some(rows) = rm.get_mut("inline_keyboard").and_then(|v| v.as_array_mut()) {
+        for row in rows {
+            if let Some(btns) = row.as_array_mut() {
+                for btn in btns {
+                    if let Some(obj) = btn.as_object_mut() {
+                        if obj.remove(key).is_some() {
+                            removed = true;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    removed
+}
+
+/// Normalize button color style for Telegram Bot API 9.4+ (`""` | `"primary"` | `"success"` | `"danger"`).
+pub fn normalize_button_style(raw: &str) -> String {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "primary" | "blue" | "biru" => "primary".to_string(),
+        "success" | "green" | "hijau" => "success".to_string(),
+        "danger" | "red" | "merah" => "danger".to_string(),
+        _ => String::new(),
+    }
+}
+
+/// Validate a Telegram custom emoji numeric ID string.
+pub fn normalize_custom_emoji_id(raw: &str) -> Option<String> {
+    let trimmed = raw.trim();
+    if trimmed.len() >= 10 && trimmed.len() <= 24 && trimmed.bytes().all(|b| b.is_ascii_digit()) {
+        Some(trimmed.to_string())
+    } else {
+        None
+    }
+}
+
+/// Attach optional `style` and `icon_custom_emoji_id` to an inline keyboard button JSON object.
+pub fn apply_button_decor(
+    mut btn: Value,
+    style: Option<&str>,
+    icon_custom_emoji_id: Option<&str>,
+) -> Value {
+    if let Some(obj) = btn.as_object_mut() {
+        if let Some(st) = style {
+            let norm = normalize_button_style(st);
+            if !norm.is_empty() {
+                obj.insert("style".to_string(), json!(norm));
+            }
+        }
+        if let Some(eid) = icon_custom_emoji_id.and_then(normalize_custom_emoji_id) {
+            obj.insert("icon_custom_emoji_id".to_string(), json!(eid));
+        }
+    }
+    btn
+}
+
+/// Extract text from a Telegram message while preserving `custom_emoji` (and standard formatting)
+/// entities as Telegram HTML (`<tg-emoji emoji-id="...">...</tg-emoji>`, `<b>`, `<i>`, etc.).
+/// `skip_utf16` allows skipping a leading command prefix (e.g. `"/broadcast "`).
+pub fn extract_telegram_html_with_offset(msg: &Value, skip_utf16: usize) -> String {
+    let (raw_text, entities_opt) = if let Some(t) = msg.get("text").and_then(|v| v.as_str()) {
+        (t, msg.get("entities").and_then(|v| v.as_array()))
+    } else if let Some(c) = msg.get("caption").and_then(|v| v.as_str()) {
+        (c, msg.get("caption_entities").and_then(|v| v.as_array()))
+    } else {
+        return String::new();
+    };
+
+    let utf16: Vec<u16> = raw_text.encode_utf16().collect();
+    if skip_utf16 >= utf16.len() {
+        return String::new();
+    }
+    let slice_u16 = &utf16[skip_utf16..];
+    let plain_sliced = String::from_utf16_lossy(slice_u16);
+
+    let Some(entities) = entities_opt else {
+        return plain_sliced.trim().to_string();
+    };
+
+    #[derive(Clone)]
+    struct Span {
+        start: usize,
+        end: usize,
+        order: usize,
+        open: String,
+        close: String,
+    }
+
+    let mut spans: Vec<Span> = Vec::new();
+    for (idx, ent) in entities.iter().enumerate() {
+        let etype = ent.get("type").and_then(|v| v.as_str()).unwrap_or("");
+        let off = ent.get("offset").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
+        let len = ent.get("length").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
+        if len == 0 || off + len <= skip_utf16 {
+            continue;
+        }
+        let s = off.saturating_sub(skip_utf16).min(slice_u16.len());
+        let e = (off + len).saturating_sub(skip_utf16).min(slice_u16.len());
+        if s >= e {
+            continue;
+        }
+        let (open, close) = match etype {
+            "custom_emoji" => {
+                let Some(cid) = ent
+                    .get("custom_emoji_id")
+                    .and_then(|v| v.as_str())
+                    .and_then(normalize_custom_emoji_id)
+                else {
+                    continue;
+                };
+                (format!("<tg-emoji emoji-id=\"{cid}\">"), "</tg-emoji>".to_string())
+            }
+            "bold" => ("<b>".to_string(), "</b>".to_string()),
+            "italic" => ("<i>".to_string(), "</i>".to_string()),
+            "underline" => ("<u>".to_string(), "</u>".to_string()),
+            "strikethrough" => ("<s>".to_string(), "</s>".to_string()),
+            "spoiler" => ("<tg-spoiler>".to_string(), "</tg-spoiler>".to_string()),
+            "code" => ("<code>".to_string(), "</code>".to_string()),
+            "pre" => ("<pre>".to_string(), "</pre>".to_string()),
+            "blockquote" => ("<blockquote>".to_string(), "</blockquote>".to_string()),
+            "expandable_blockquote" => {
+                ("<blockquote expandable>".to_string(), "</blockquote>".to_string())
+            }
+            "text_link" => {
+                let Some(url) = ent.get("url").and_then(|v| v.as_str()).filter(|u| !u.is_empty()) else {
+                    continue;
+                };
+                (format!("<a href=\"{}\">", escape_html(url)), "</a>".to_string())
+            }
+            _ => continue,
+        };
+        spans.push(Span {
+            start: s,
+            end: e,
+            order: idx,
+            open,
+            close,
+        });
+    }
+
+    if spans.is_empty() {
+        return plain_sliced.trim().to_string();
+    }
+
+    let mut boundaries: Vec<usize> = Vec::with_capacity(spans.len() * 2 + 2);
+    boundaries.push(0);
+    boundaries.push(slice_u16.len());
+    for sp in &spans {
+        boundaries.push(sp.start);
+        boundaries.push(sp.end);
+    }
+    boundaries.sort_unstable();
+    boundaries.dedup();
+
+    let mut out = String::with_capacity(plain_sliced.len() + spans.len() * 44);
+    for w in boundaries.windows(2) {
+        let pos = w[0];
+        let next = w[1];
+
+        // Open entities starting at `pos`: longer (outer) first, then original order
+        let mut opening: Vec<&Span> = spans.iter().filter(|sp| sp.start == pos).collect();
+        opening.sort_by(|a, b| (b.end - b.start).cmp(&(a.end - a.start)).then(a.order.cmp(&b.order)));
+        for sp in opening {
+            out.push_str(&sp.open);
+        }
+
+        if pos < next {
+            let seg = String::from_utf16_lossy(&slice_u16[pos..next]);
+            out.push_str(&escape_html(&seg));
+        }
+
+        // Close entities ending at `next`: shorter (inner) first, reverse original order
+        let mut closing: Vec<&Span> = spans.iter().filter(|sp| sp.end == next).collect();
+        closing.sort_by(|a, b| (a.end - a.start).cmp(&(b.end - b.start)).then(b.order.cmp(&a.order)));
+        for sp in closing {
+            out.push_str(&sp.close);
+        }
+    }
+
+    out.trim().to_string()
+}
+
+/// Convenience wrapper for full message text/caption with preserved custom emojis & formatting.
+pub fn extract_telegram_html(msg: &Value) -> String {
+    extract_telegram_html_with_offset(msg, 0)
+}
+
+/// Extract `(button_label, optional_custom_emoji_id)` from a user message for Button Text.
+/// Supports BOTH native Telegram premium emoji entities AND pasted `<tg-emoji emoji-id="...">...</tg-emoji>`.
+pub fn extract_button_text_and_emoji(msg: &Value) -> (String, Option<String>) {
+    let raw = msg.get("text").and_then(|v| v.as_str()).unwrap_or("").trim();
+    if raw.is_empty() {
+        return (String::new(), None);
+    }
+
+    // 1. Check native Telegram `custom_emoji` entity
+    if let Some(entities) = msg.get("entities").and_then(|v| v.as_array()) {
+        for ent in entities {
+            if ent.get("type").and_then(|v| v.as_str()) == Some("custom_emoji") {
+                if let Some(cid) = ent
+                    .get("custom_emoji_id")
+                    .and_then(|v| v.as_str())
+                    .and_then(normalize_custom_emoji_id)
+                {
+                    let off = ent.get("offset").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
+                    let len = ent.get("length").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
+                    let u16s: Vec<u16> = msg
+                        .get("text")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("")
+                        .encode_utf16()
+                        .collect();
+                    let s = off.min(u16s.len());
+                    let e = (off + len).min(u16s.len());
+                    let mut remaining = Vec::with_capacity(u16s.len());
+                    remaining.extend_from_slice(&u16s[..s]);
+                    remaining.extend_from_slice(&u16s[e..]);
+                    let stripped = String::from_utf16_lossy(&remaining).trim().to_string();
+                    let label = if stripped.is_empty() {
+                        raw.to_string()
+                    } else {
+                        stripped
+                    };
+                    return (label, Some(cid));
+                }
+            }
+        }
+    }
+
+    // 2. Also support pasted `<tg-emoji emoji-id="12345">...</tg-emoji>` or `<emoji id=12345>...</emoji>`
+    let re = regex::Regex::new(
+        r#"(?i)<(?:tg-emoji\s+emoji-id|emoji\s+id)=["']?(\d{10,24})["']?[^>]*>.*?</(?:tg-emoji|emoji)>"#,
+    )
+    .unwrap();
+    if let Some(caps) = re.captures(raw) {
+        let cid = caps.get(1).map(|m| m.as_str().to_string());
+        let stripped = re.replace(raw, "").trim().to_string();
+        let label = if stripped.is_empty() {
+            "Join dulu".to_string()
+        } else {
+            stripped
+        };
+        return (label, cid);
+    }
+
+    (raw.to_string(), None)
+}
+
+/// Normalize Pyrogram `<emoji id=12345>X</emoji>` tags to Bot API `<tg-emoji emoji-id="12345">X</tg-emoji>`.
+fn normalize_custom_emoji_tags(input: &str) -> String {
+    if !input.contains("<emoji") && !input.contains("<EMOJI") {
+        return input.to_string();
+    }
+    let re = regex::Regex::new(
+        r#"(?i)<emoji\s+id=["']?(\d{10,24})["']?[^>]*>(.*?)</emoji>"#,
+    )
+    .unwrap();
+    re.replace_all(input, r#"<tg-emoji emoji-id="$1">$2</tg-emoji>"#)
+        .into_owned()
+}
+
 // ==================== SHARED FORMATTING & PAYLOAD HELPERS ====================
 
 pub fn escape_html(input: &str) -> String {
@@ -559,8 +870,9 @@ pub fn decode_data_url_image(data_url: &str) -> Option<(String, Vec<u8>)> {
 /// Convert Pyrogram-style Markdown (`**bold**`, `__italic__`, `` `code` ``, `~~strike~~`,
 /// `--underline--`, `||spoiler||`, `[label](url)`) into Telegram HTML while preserving existing HTML tags.
 pub fn markdown_to_telegram_html(input: &str) -> String {
-    let mut out = String::with_capacity(input.len() + 32);
-    let mut rest = input;
+    let normalized = normalize_custom_emoji_tags(input);
+    let mut out = String::with_capacity(normalized.len() + 32);
+    let mut rest = normalized.as_str();
     let mut in_code = false;
 
     while !rest.is_empty() {
@@ -839,5 +1151,44 @@ mod tests {
         assert_eq!(rows[0].as_array().unwrap().len(), 2);
         assert_eq!(rows[0][0]["url"], "https://t.me/a");
         assert_eq!(rows[1][0]["url"], "https://example.com");
+    }
+
+    #[test]
+    fn extracts_custom_emoji_entities_with_utf16_offsets() {
+        // "🔥 Halo {mention}" -> "🔥" is 2 UTF-16 code units, " Halo " is 6 units
+        let msg = json!({
+            "text": "🔥 Halo {mention}",
+            "entities": [
+                {"type": "custom_emoji", "offset": 0, "length": 2, "custom_emoji_id": "5368324170671202286"},
+                {"type": "bold", "offset": 3, "length": 4}
+            ]
+        });
+        let html = extract_telegram_html(&msg);
+        assert_eq!(
+            html,
+            "<tg-emoji emoji-id=\"5368324170671202286\">🔥</tg-emoji> <b>Halo</b> {mention}"
+        );
+    }
+
+    #[test]
+    fn extracts_button_label_and_custom_emoji() {
+        let msg = json!({
+            "text": "🚀 Join Channel",
+            "entities": [
+                {"type": "custom_emoji", "offset": 0, "length": 2, "custom_emoji_id": "5445284980978621387"}
+            ]
+        });
+        let (label, eid) = extract_button_text_and_emoji(&msg);
+        assert_eq!(label, "Join Channel");
+        assert_eq!(eid.as_deref(), Some("5445284980978621387"));
+    }
+
+    #[test]
+    fn normalizes_pyrogram_emoji_tags() {
+        let out = markdown_to_telegram_html("Halo <emoji id=5269563867305879894>🏓</emoji> **Boss**");
+        assert_eq!(
+            out,
+            "Halo <tg-emoji emoji-id=\"5269563867305879894\">🏓</tg-emoji> <b>Boss</b>"
+        );
     }
 }

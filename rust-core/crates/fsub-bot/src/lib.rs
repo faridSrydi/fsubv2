@@ -4,8 +4,10 @@ pub mod fonts;
 pub mod main_bot;
 
 pub use api::{
-    build_post_keyboard, decode_data_url_image, decode_payload, encode_payload, escape_html,
-    format_user_template, markdown_to_telegram_html, parse_post_button_specs, user_mention_html,
+    apply_button_decor, build_post_keyboard, decode_data_url_image, decode_payload, encode_payload,
+    escape_html, extract_button_text_and_emoji, extract_telegram_html,
+    extract_telegram_html_with_offset, format_user_template, markdown_to_telegram_html,
+    normalize_button_style, normalize_custom_emoji_id, parse_post_button_specs, user_mention_html,
     BotMe, TgBotApi,
 };
 

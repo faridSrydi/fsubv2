@@ -137,6 +137,30 @@
         .multi-opt:hover { background: var(--primary-soft); }
         .multi-opt input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--primary); flex-shrink: 0; }
 
+        .color-opt {
+            border: 1.5px solid var(--border); background: var(--surface); color: var(--dark);
+            border-radius: 11px; padding: 9px 6px; width: 100%; cursor: pointer;
+            display: flex; flex-direction: column; align-items: center; gap: 5px;
+            font-size: 11.5px; font-weight: 600; transition: all 0.16s;
+        }
+        .color-opt:hover { border-color: var(--primary); }
+        .color-opt.active { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); box-shadow: 0 0 0 2px rgba(37,99,235,0.16); }
+        .color-dot { width: 18px; height: 18px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.85); box-shadow: 0 1px 4px rgba(0,0,0,0.18); }
+        .dot-default { background: #64748b; }
+        .dot-primary { background: #2563eb; }
+        .dot-success { background: #16a34a; }
+        .dot-danger { background: #dc2626; }
+
+        .tg-btn-preview {
+            border-radius: 10px; padding: 10px 14px; font-size: 13px; font-weight: 600;
+            display: flex; align-items: center; justify-content: center; gap: 7px;
+            transition: background 0.18s, color 0.18s; user-select: none;
+        }
+        .tg-btn-preview.st-default { background: rgba(100,116,139,0.16); color: var(--dark); border: 1px solid var(--border); }
+        .tg-btn-preview.st-primary { background: #2563eb; color: #fff; }
+        .tg-btn-preview.st-success { background: #16a34a; color: #fff; }
+        .tg-btn-preview.st-danger { background: #dc2626; color: #fff; }
+
         .panel {
             background: var(--card);
             border: 1px solid var(--border);
@@ -477,7 +501,7 @@
                         </div>
                         <div>
                             <div class="jakarta fw-bold" style="font-size:13px;">Button Text</div>
-                            <div class="text-muted" style="font-size:11px;">Custom teks tombol Fsub</div>
+                            <div class="text-muted" style="font-size:11px;">Teks, emoji prem &amp; warna</div>
                         </div>
                     </button>
                 </div>
@@ -652,8 +676,12 @@
                 <span class="chip" onclick="insertTag('inStartText','{name}')">{name}</span>
                 <span class="chip" onclick="insertTag('inStartText','{id}')">{id}</span>
                 <span class="chip" onclick="insertTag('inStartText','{username}')">{username}</span>
+                <span class="chip" onclick="insertEmojiTag('inStartText')"><i class="bi bi-stars me-1"></i>Emoji Prem</span>
             </div>
             <textarea id="inStartText" class="form-control" rows="6" placeholder="Tulis pesan sambutan /start..."></textarea>
+            <div class="text-muted mt-2" style="font-size:11px;">
+                <i class="bi bi-info-circle me-1"></i> Support Emoji Premium: pakai tag <code>&lt;tg-emoji emoji-id="ID"&gt;...&lt;/tg-emoji&gt;</code> atau kirim langsung lewat <code>/setting</code> di chat bot (owner bot harus Telegram Premium).
+            </div>
             <button class="btn btn-blue btn-sm w-100 py-2 mt-3" onclick="saveStartText(this)"><i class="bi bi-check-lg me-1"></i> Simpan Start Text</button>
         </div>
 
@@ -664,7 +692,10 @@
                 <span id="bcUserBadge" class="pill pill-blue">0 user</span>
             </div>
             <div class="text-muted small mb-2">
-                Mendukung format <code>**bold**</code>, <code>__italic__</code>, <code>`code`</code>, dan HTML Telegram.
+                Mendukung format <code>**bold**</code>, <code>__italic__</code>, <code>`code`</code>, HTML Telegram &amp; Emoji Premium.
+            </div>
+            <div class="d-flex flex-wrap gap-2 mb-2">
+                <span class="chip" onclick="insertEmojiTag('inBcMessage')"><i class="bi bi-stars me-1"></i>Sisipkan Emoji Prem</span>
             </div>
             <textarea id="inBcMessage" class="form-control" rows="5" placeholder="Tulis pesan broadcast untuk semua user bot..."></textarea>
             <div class="switch-row mt-3">
@@ -720,15 +751,55 @@
             <button class="btn btn-blue btn-sm w-100 py-2 mt-3" onclick="saveListLink(this)"><i class="bi bi-check-lg me-1"></i> Simpan Link List Mode</button>
         </div>
 
-        <!-- SUBPAGE: BUTTON TEXT -->
+        <!-- SUBPAGE: BUTTON TEXT & WARNA -->
         <div id="page-btntext" class="panel d-none">
             <div class="d-flex justify-content-between align-items-center mb-2">
-                <span class="fw-bold small">Teks Tombol Force-Sub</span>
+                <span class="fw-bold small">Teks, Emoji &amp; Warna Tombol</span>
                 <button class="btn btn-outline-secondary btn-sm rounded-3" onclick="resetButtonText()"><i class="bi bi-arrow-counterclockwise me-1"></i> Reset Default</button>
             </div>
-            <label class="form-label small fw-semibold text-muted mb-1">Default: Join dulu</label>
-            <input id="inBtnText" class="form-control" type="text" placeholder="Join dulu">
-            <button class="btn btn-blue btn-sm w-100 py-2 mt-3" onclick="saveButtonText(this)"><i class="bi bi-check-lg me-1"></i> Simpan Button Text</button>
+
+            <div class="mb-3">
+                <div class="text-muted mb-1" style="font-size:11px;font-weight:600;">Preview Tampilan Tombol:</div>
+                <div id="btnPreviewBox" class="tg-btn-preview st-default">
+                    <i id="btnPreviewEmojiIcon" class="bi bi-stars d-none"></i>
+                    <span id="btnPreviewLabel">Join dulu</span>
+                </div>
+            </div>
+
+            <label class="form-label small fw-semibold text-muted mb-1">Teks Tombol Force-Sub (Default: Join dulu)</label>
+            <input id="inBtnText" class="form-control" type="text" placeholder="Join dulu" oninput="updateBtnPreview()">
+
+            <label class="form-label small fw-semibold text-muted mt-3 mb-1">ID Emoji Premium Tombol (Opsional)</label>
+            <input id="inBtnEmojiId" class="form-control font-monospace" type="text" placeholder="Contoh: 5445284980978621387 (kosongkan jika tanpa ikon)" oninput="updateBtnPreview()">
+            <div class="text-muted mt-1" style="font-size:11px;">
+                <i class="bi bi-stars text-primary me-1"></i> Cara termudah: set lewat <code>/setting</code> &rarr; <b>Button text</b> di chat bot sambil kirim emoji premium, ID otomatis terisi di sini (owner bot wajib Telegram Premium).
+            </div>
+
+            <label class="form-label small fw-semibold text-muted mt-3 mb-2">Warna Tombol (Bot API 9.4+)</label>
+            <div class="row g-2 mb-3">
+                <div class="col-3">
+                    <button type="button" class="color-opt active" data-bstyle="" onclick="selectBtnStyle('')">
+                        <span class="color-dot dot-default"></span><span>Default</span>
+                    </button>
+                </div>
+                <div class="col-3">
+                    <button type="button" class="color-opt" data-bstyle="primary" onclick="selectBtnStyle('primary')">
+                        <span class="color-dot dot-primary"></span><span>Biru</span>
+                    </button>
+                </div>
+                <div class="col-3">
+                    <button type="button" class="color-opt" data-bstyle="success" onclick="selectBtnStyle('success')">
+                        <span class="color-dot dot-success"></span><span>Hijau</span>
+                    </button>
+                </div>
+                <div class="col-3">
+                    <button type="button" class="color-opt" data-bstyle="danger" onclick="selectBtnStyle('danger')">
+                        <span class="color-dot dot-danger"></span><span>Merah</span>
+                    </button>
+                </div>
+            </div>
+
+            <button class="btn btn-blue btn-sm w-100 py-2" onclick="saveButtonText(this)"><i class="bi bi-check-lg me-1"></i> Simpan Pengaturan Tombol</button>
         </div>
 
         <!-- SUBPAGE: MODE VVIP -->
@@ -741,11 +812,17 @@
                 <button id="toggleVvip" class="toggle" onclick="toggleVvip()"></button>
             </div>
 
-            <label class="form-label small fw-semibold text-muted mb-1">Teks Awal Menu VVIP</label>
+            <div class="d-flex justify-content-between align-items-center mb-1">
+                <label class="form-label small fw-semibold text-muted mb-0">Teks Awal Menu VVIP</label>
+                <span class="chip" style="padding:2px 8px;font-size:11px;" onclick="insertEmojiTag('inVvipText')"><i class="bi bi-stars me-1"></i>Emoji Prem</span>
+            </div>
             <textarea id="inVvipText" class="form-control" rows="3"></textarea>
             <button class="btn btn-blue btn-sm w-100 py-2 mt-2" onclick="saveVvipText(this)"><i class="bi bi-check-lg me-1"></i> Simpan Teks Awal</button>
 
-            <label class="form-label small fw-semibold text-muted mt-3 mb-1">Teks Payment / Rekening</label>
+            <div class="d-flex justify-content-between align-items-center mt-3 mb-1">
+                <label class="form-label small fw-semibold text-muted mb-0">Teks Payment / Rekening</label>
+                <span class="chip" style="padding:2px 8px;font-size:11px;" onclick="insertEmojiTag('inVvipPay')"><i class="bi bi-stars me-1"></i>Emoji Prem</span>
+            </div>
             <textarea id="inVvipPay" class="form-control" rows="4"></textarea>
             <button class="btn btn-blue btn-sm w-100 py-2 mt-2" onclick="saveVvipPay(this)"><i class="bi bi-check-lg me-1"></i> Simpan Teks Payment</button>
 
@@ -879,7 +956,7 @@
     const fmtRp = (n) => 'Rp' + Number(n || 0).toLocaleString('id-ID');
     let curState = null, curPage = 'home', curHomeTab = 'setting', curStatsPeriod = 'today', bcTimer = null;
     let botStartChartInst = null, lastBotStats = null;
-    let fsubRecList = [], selectedFsubIds = new Set();
+    let fsubRecList = [], selectedFsubIds = new Set(), selectedBtnStyle = '';
 
     const PAGE_TITLES = {
         fsub: 'Channel Force-Sub', chdb: 'Channel Database', admin: 'Admin Bot',
@@ -975,6 +1052,30 @@
         const s = el.selectionStart || el.value.length;
         el.value = el.value.slice(0, s) + tag + el.value.slice(el.selectionEnd || s);
         el.focus();
+    }
+    function insertEmojiTag(id) {
+        const star = String.fromCodePoint(0x2B50);
+        insertTag(id, `<tg-emoji emoji-id="5958376256788502078">${star}</tg-emoji>`);
+    }
+    function selectBtnStyle(st) {
+        selectedBtnStyle = st || '';
+        document.querySelectorAll('.color-opt').forEach(btn => {
+            btn.classList.toggle('active', (btn.dataset.bstyle || '') === selectedBtnStyle);
+        });
+        updateBtnPreview();
+    }
+    function updateBtnPreview() {
+        const txt = (document.getElementById('inBtnText')?.value || '').trim() || 'Join dulu';
+        const eid = (document.getElementById('inBtnEmojiId')?.value || '').trim();
+        const box = document.getElementById('btnPreviewBox');
+        const lbl = document.getElementById('btnPreviewLabel');
+        const ico = document.getElementById('btnPreviewEmojiIcon');
+        if (lbl) lbl.textContent = txt;
+        if (ico) ico.classList.toggle('d-none', !/^\d{10,24}$/.test(eid));
+        if (box) {
+            const cls = selectedBtnStyle ? ('st-' + selectedBtnStyle) : 'st-default';
+            box.className = 'tg-btn-preview ' + cls;
+        }
     }
     async function apiPost(url, payload) {
         const res = await fetch(url, {
@@ -1191,6 +1292,8 @@
         document.getElementById('toggleListMode').classList.toggle('on', !!b.listmode);
         document.getElementById('inListLink').value = b.link_listmode || '';
         document.getElementById('inBtnText').value = b.button_text || '';
+        document.getElementById('inBtnEmojiId').value = b.button_emoji_id || '';
+        selectBtnStyle(b.button_style || '');
         document.getElementById('toggleVvip').classList.toggle('on', !!b.vvip_enabled);
         document.getElementById('inVvipText').value = b.vvip_text || '';
         document.getElementById('inVvipPay').value = b.vvip_payment_text || '';
@@ -1409,8 +1512,14 @@
     function resetStartText() { openConfirmModal({ title: 'Reset Start Text?', message: 'Start Text akan dikembalikan ke teks sambutan default.', confirmText: 'Ya, Reset', variant: 'warn', onConfirm: () => doUpdate({ action: 'reset_start_text' }) }); }
     function toggleListMode() { doUpdate({ action: 'listmode', enabled: !curState.bot.listmode }); }
     function saveListLink(btn) { doUpdate({ action: 'set_link_listmode', text: document.getElementById('inListLink').value }, btn, 'Menyimpan...'); }
-    function saveButtonText(btn) { doUpdate({ action: 'set_button_text', text: document.getElementById('inBtnText').value }, btn, 'Menyimpan...'); }
-    function resetButtonText() { openConfirmModal({ title: 'Reset Button Text?', message: 'Teks tombol Force-Sub akan dikembalikan ke default ("Join dulu").', confirmText: 'Ya, Reset', variant: 'warn', onConfirm: () => doUpdate({ action: 'reset_button_text' }) }); }
+    function saveButtonText(btn) {
+        const text = (document.getElementById('inBtnText').value || '').trim();
+        const emoji_id = (document.getElementById('inBtnEmojiId').value || '').trim();
+        if (!text) return showToast('Teks tombol tidak boleh kosong.', false);
+        if (emoji_id && !/^\d{10,24}$/.test(emoji_id)) return showToast('ID Emoji Premium harus berupa angka 10-24 digit (atau kosongkan).', false);
+        doUpdate({ action: 'set_button_text', text, emoji_id, style: selectedBtnStyle }, btn, 'Menyimpan...');
+    }
+    function resetButtonText() { openConfirmModal({ title: 'Reset Pengaturan Tombol?', message: 'Teks, emoji premium, dan warna tombol akan dikembalikan ke default.', confirmText: 'Ya, Reset', variant: 'warn', onConfirm: () => doUpdate({ action: 'reset_button_text' }) }); }
     function toggleVvip() { doUpdate({ action: 'vvip_toggle', enabled: !curState.bot.vvip_enabled }); }
     function saveVvipText(btn) { doUpdate({ action: 'set_vvip_text', text: document.getElementById('inVvipText').value }, btn, 'Menyimpan...'); }
     function saveVvipPay(btn) { doUpdate({ action: 'set_vvip_payment', text: document.getElementById('inVvipPay').value }, btn, 'Menyimpan...'); }

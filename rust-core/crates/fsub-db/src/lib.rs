@@ -58,6 +58,8 @@ struct HotCache {
     chfsub: DashMap<i64, CachedVal<Vec<i64>>>,
     start_text: DashMap<i64, CachedVal<String>>,
     button_text: DashMap<i64, CachedVal<String>>,
+    button_emoji_id: DashMap<i64, CachedVal<Option<String>>>,
+    button_style: DashMap<i64, CachedVal<String>>,
     vvip_enabled: DashMap<i64, CachedVal<bool>>,
     vvip_text: DashMap<i64, CachedVal<String>>,
     vvip_channels: DashMap<i64, CachedVal<Vec<i64>>>,
@@ -937,7 +939,82 @@ impl AppDatabase {
         self.hot
             .button_text
             .insert(bot_id, CachedVal::new(DEFAULT_BUTTON_TEXT.to_string()));
+        self.hot
+            .button_emoji_id
+            .insert(bot_id, CachedVal::new(None));
+        self.hot
+            .button_style
+            .insert(bot_id, CachedVal::new(String::new()));
         Ok(r.deleted_count > 0)
+    }
+
+    pub async fn set_button_emoji_id(&self, bot_id: i64, emoji_id: Option<&str>) -> Result<()> {
+        let clean = emoji_id
+            .map(str::trim)
+            .filter(|s| s.len() >= 10 && s.len() <= 24 && s.bytes().all(|b| b.is_ascii_digit()))
+            .map(String::from);
+        let coll: Collection<Document> = self.db().collection("textbutton");
+        coll.update_one(
+            doc! { "bot_id": bot_id },
+            doc! { "$set": { "emoji_id": clean.as_deref().unwrap_or("") } },
+        )
+        .upsert(true)
+        .await?;
+        self.hot
+            .button_emoji_id
+            .insert(bot_id, CachedVal::new(clean));
+        Ok(())
+    }
+
+    pub async fn get_button_emoji_id(&self, bot_id: i64) -> Result<Option<String>> {
+        if let Some(v) = self.hot.button_emoji_id.get(&bot_id).and_then(|e| e.fresh()) {
+            return Ok(v);
+        }
+        let coll: Collection<Document> = self.db().collection("textbutton");
+        let d_opt = coll.find_one(doc! { "bot_id": bot_id }).await?;
+        let val = d_opt
+            .and_then(|d| d.get_str("emoji_id").ok().map(String::from))
+            .filter(|s| s.len() >= 10 && s.len() <= 24 && s.bytes().all(|b| b.is_ascii_digit()));
+        self.hot
+            .button_emoji_id
+            .insert(bot_id, CachedVal::new(val.clone()));
+        Ok(val)
+    }
+
+    pub async fn set_button_style(&self, bot_id: i64, style: &str) -> Result<()> {
+        let clean = match style.trim().to_ascii_lowercase().as_str() {
+            "primary" | "blue" | "biru" => "primary".to_string(),
+            "success" | "green" | "hijau" => "success".to_string(),
+            "danger" | "red" | "merah" => "danger".to_string(),
+            _ => String::new(),
+        };
+        let coll: Collection<Document> = self.db().collection("textbutton");
+        coll.update_one(
+            doc! { "bot_id": bot_id },
+            doc! { "$set": { "style": &clean } },
+        )
+        .upsert(true)
+        .await?;
+        self.hot
+            .button_style
+            .insert(bot_id, CachedVal::new(clean));
+        Ok(())
+    }
+
+    pub async fn get_button_style(&self, bot_id: i64) -> Result<String> {
+        if let Some(v) = self.hot.button_style.get(&bot_id).and_then(|e| e.fresh()) {
+            return Ok(v);
+        }
+        let coll: Collection<Document> = self.db().collection("textbutton");
+        let d_opt = coll.find_one(doc! { "bot_id": bot_id }).await?;
+        let val = d_opt
+            .and_then(|d| d.get_str("style").ok().map(String::from))
+            .filter(|s| matches!(s.as_str(), "primary" | "success" | "danger"))
+            .unwrap_or_default();
+        self.hot
+            .button_style
+            .insert(bot_id, CachedVal::new(val.clone()));
+        Ok(val)
     }
 
     // ==================== BOT USERS (`botuser` + RAM write-deduplication) ====================

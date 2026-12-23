@@ -1,8 +1,9 @@
 use crate::fonts::{gens_font, FONT_PAGE_0, FONT_PAGE_1};
 use crate::{
-    build_post_keyboard, decode_payload, encode_payload, escape_html, format_user_template,
-    markdown_to_telegram_html, parse_post_button_specs, user_mention_html, BotManager, BotMe,
-    ConvState, TgBotApi,
+    apply_button_decor, build_post_keyboard, decode_payload, encode_payload, escape_html,
+    extract_button_text_and_emoji, extract_telegram_html, extract_telegram_html_with_offset,
+    format_user_template, markdown_to_telegram_html, normalize_button_style,
+    parse_post_button_specs, user_mention_html, BotManager, BotMe, ConvState, TgBotApi,
 };
 use chrono_tz::Asia::Jakarta;
 use fsub_db::is_pro_plan;
@@ -31,15 +32,18 @@ const MARKDOWN_GUIDE_HTML: &str = "<b><u>Markdown Formatting</u></b>\n\
     • <code>{mention}</code> — mention user\n\
     • <code>{id}</code> — id user\n\
     • <code>{username}</code> — username user\n\n\
-    <b>Format Foto/Link:</b> <code>[QRIS](https://...)</code>";
+    <b>Format Foto/Link:</b> <code>[QRIS](https://...)</code>\n\
+    <b>Emoji Premium:</b> Kirim langsung pakai emoji premium Telegram (otomatis tersimpan) atau pakai tag <code>&lt;tg-emoji emoji-id=\"ID\"&gt;⭐&lt;/tg-emoji&gt;</code>";
 
 fn setting_keyboard(bot_id: i64, webapp_url: &str) -> Value {
     let mut rows: Vec<Value> = Vec::new();
     if webapp_url.starts_with("https://") {
         rows.push(json!([
             {
-                "text": "🌐 Setting Bot via Web",
-                "web_app": { "url": format!("{webapp_url}/bot-settings?bot_id={bot_id}") }
+                "text": "Setting Bot via Web",
+                "web_app": { "url": format!("{webapp_url}/bot-settings?bot_id={bot_id}") },
+                "icon_custom_emoji_id": "5877260593903177342",
+                "style": "primary"
             }
         ]));
     }
@@ -148,12 +152,19 @@ async fn build_fsub_buttons(
         .get_button_text(me.id)
         .await
         .unwrap_or_else(|_| "Join dulu".into());
+    let btn_emoji_id = mgr.db().get_button_emoji_id(me.id).await.ok().flatten();
+    let btn_style = mgr.db().get_button_style(me.id).await.unwrap_or_default();
+    let style_opt = (!btn_style.is_empty()).then_some(btn_style.as_str());
+    let emoji_opt = btn_emoji_id.as_deref();
+    let make_join_btn = |url: String| -> Value {
+        apply_button_decor(json!({"text": btn_text, "url": url}), style_opt, emoji_opt)
+    };
     let is_priv = is_bot_admin_or_owner(mgr, me.id, user_id).await;
 
     // 1. Fake button FIRST for normal users (exact button.py behavior!)
     if !is_priv {
         if let Ok(Some(fake_link)) = mgr.db().get_fake_button(me.id).await {
-            rows.push(vec![json!({"text": btn_text, "url": fake_link})]);
+            rows.push(vec![make_join_btn(fake_link)]);
         }
     }
 
@@ -161,13 +172,13 @@ async fn build_fsub_buttons(
     let list_mode = mgr.db().get_listmode(me.id).await.unwrap_or(false);
     if list_mode {
         if let Ok(Some(url)) = mgr.db().get_link_listmode(me.id).await {
-            rows.push(vec![json!({"text": btn_text, "url": url})]);
+            rows.push(vec![make_join_btn(url)]);
         }
     } else {
         let links = mgr.db().get_linkfsub_cache(me.id);
         let mut temp = Vec::new();
         for (idx, link) in links.into_iter().enumerate() {
-            temp.push(json!({"text": btn_text, "url": link}));
+            temp.push(make_join_btn(link));
             if (idx + 1) % 2 == 0 {
                 rows.push(std::mem::take(&mut temp));
             }
@@ -179,10 +190,14 @@ async fn build_fsub_buttons(
 
     // 3. Bottom button: "Coba Lagi" (force_button) or "Tutup" (button_pas_pertama)
     if let Some(payload) = retry_payload {
-        rows.push(vec![json!({
-            "text": "Coba Lagi",
-            "url": format!("https://t.me/{}?start={payload}", me.username)
-        })]);
+        rows.push(vec![apply_button_decor(
+            json!({
+                "text": "Coba Lagi",
+                "url": format!("https://t.me/{}?start={payload}", me.username)
+            }),
+            style_opt,
+            None,
+        )]);
     } else {
         rows.push(vec![json!({"text": "Tutup", "callback_data": "tutup"})]);
     }
@@ -1065,42 +1080,63 @@ async fn handle_conv_input(
 
         ConvState::AwaitStartText => {
             let back = json!({"inline_keyboard": [[{"text": "🔙 Kembali", "callback_data": "cb_setting_starttext"}]]});
-            if text.is_empty() {
+            let html_text = extract_telegram_html(msg);
+            if html_text.is_empty() {
                 let _ = api.send_html(user_id, "😤 Format Text tidak valid!", Some(back), Some(msg_id), true, None).await;
                 return;
             }
-            let _ = mgr.db().set_start_text(me.id, text).await;
-            let _ = api.send_html(user_id, "✅ <b>Text Start</b> berhasil diset,\nlihat /start", Some(back), Some(msg_id), true, None).await;
+            let _ = mgr.db().set_start_text(me.id, &html_text).await;
+            let _ = api.send_html(user_id, "✅ <b>Text Start</b> berhasil diset (support emoji premium),\nlihat /start", Some(back), Some(msg_id), true, None).await;
         }
 
         ConvState::AwaitButtonText => {
             let back = json!({"inline_keyboard": [[{"text": "🔙 Kembali", "callback_data": "cb_setting_buttontext"}]]});
-            if text.is_empty() {
+            let (btn_label, btn_emoji) = extract_button_text_and_emoji(msg);
+            if btn_label.is_empty() {
                 let _ = api.send_html(user_id, "😤 Format Text tidak valid!", Some(back), Some(msg_id), true, None).await;
                 return;
             }
-            let _ = mgr.db().set_button_text(me.id, text).await;
-            let _ = api.send_html(user_id, "✅ <b>Text Button</b> berhasil diset,\nlihat /start", Some(back), Some(msg_id), true, None).await;
+            let _ = mgr.db().set_button_text(me.id, &btn_label).await;
+            let _ = mgr.db().set_button_emoji_id(me.id, btn_emoji.as_deref()).await;
+            let emoji_note = match btn_emoji {
+                Some(ref eid) => format!("\n✨ Emoji Premium terdeteksi: <tg-emoji emoji-id=\"{eid}\">⭐</tg-emoji> (<code>{eid}</code>)"),
+                None => String::new(),
+            };
+            let _ = api
+                .send_html(
+                    user_id,
+                    &format!(
+                        "✅ <b>Text Button</b> berhasil diset ke <b>{}</b>{emoji_note}\n\nLihat hasil di /start",
+                        escape_html(&btn_label)
+                    ),
+                    Some(back),
+                    Some(msg_id),
+                    true,
+                    None,
+                )
+                .await;
         }
 
         ConvState::AwaitVvipText => {
             let back = json!({"inline_keyboard": [[{"text": "🔙 Kembali", "callback_data": "cb_setting_modevvip"}]]});
-            if text.is_empty() {
+            let html_text = extract_telegram_html(msg);
+            if html_text.is_empty() {
                 let _ = api.send_html(user_id, "😤 Format Text tidak valid!", Some(back), Some(msg_id), true, None).await;
                 return;
             }
-            let _ = mgr.db().set_text_vvip(me.id, text).await;
-            let _ = api.send_html(user_id, "✅ <b>Text VVIP</b> berhasil diset,\nlihat /join", Some(back), Some(msg_id), true, None).await;
+            let _ = mgr.db().set_text_vvip(me.id, &html_text).await;
+            let _ = api.send_html(user_id, "✅ <b>Text VVIP</b> berhasil diset (support emoji premium),\nlihat /join", Some(back), Some(msg_id), true, None).await;
         }
 
         ConvState::AwaitVvipPaymentText => {
             let back = json!({"inline_keyboard": [[{"text": "🔙 Kembali", "callback_data": "cb_setting_modevvip"}]]});
-            if text.is_empty() {
+            let html_text = extract_telegram_html(msg);
+            if html_text.is_empty() {
                 let _ = api.send_html(user_id, "😤 Format Text tidak valid!", Some(back), Some(msg_id), true, None).await;
                 return;
             }
-            let _ = mgr.db().set_text_payment_vvip(me.id, text).await;
-            let _ = api.send_html(user_id, "✅ Text <b>Payment VVIP</b> berhasil diset,\nlihat /join", Some(back), Some(msg_id), true, None).await;
+            let _ = mgr.db().set_text_payment_vvip(me.id, &html_text).await;
+            let _ = api.send_html(user_id, "✅ Text <b>Payment VVIP</b> berhasil diset (support emoji premium),\nlihat /join", Some(back), Some(msg_id), true, None).await;
         }
 
         ConvState::AwaitVvipChannel => {
@@ -1149,8 +1185,8 @@ async fn handle_conv_input(
             let uname_disp = username.map(|u| format!("@{u}")).unwrap_or_else(|| "-".into());
             let owner_kb = json!({
                 "inline_keyboard": [[
-                    {"text": "✅ Setuju", "callback_data": format!("success {user_id} {channel_id}")},
-                    {"text": "❌ Tolak", "callback_data": format!("failed {user_id} {channel_id}")}
+                    {"text": "✅ Setuju", "callback_data": format!("success {user_id} {channel_id}"), "style": "success"},
+                    {"text": "❌ Tolak", "callback_data": format!("failed {user_id} {channel_id}"), "style": "danger"}
                 ]]
             });
             let cap = format!(
@@ -1180,11 +1216,12 @@ async fn handle_conv_input(
 
         ConvState::AwaitPostText => {
             let back = json!({"inline_keyboard": [[{"text": "🔙 Kembali", "callback_data": "cb_setting_post"}]]});
-            if text.is_empty() {
+            let html_text = extract_telegram_html(msg);
+            if html_text.is_empty() {
                 let _ = api.send_html(user_id, "⚠️ <i>Format Text tidak benar</i>", Some(back), Some(msg_id), true, None).await;
                 return;
             }
-            let _ = mgr.db().set_text_post(me.id, text).await;
+            let _ = mgr.db().set_text_post(me.id, &html_text).await;
             let _ = api.send_html(user_id, "✅ Text berhasil di set!", Some(back), Some(msg_id), true, None).await;
         }
 
@@ -1278,8 +1315,8 @@ async fn handle_child_callback(mgr: &BotManager, me: &BotMe, api: &TgBotApi, cb:
         );
         let kb = json!({
             "inline_keyboard": [
-                [{"text": "✅ Konfirmasi", "callback_data": format!("confirm {cid}")}],
-                [{"text": "❌ Batalkan", "callback_data": format!("home {user_id}")}]
+                [{"text": "✅ Konfirmasi", "callback_data": format!("confirm {cid}"), "style": "success"}],
+                [{"text": "❌ Batalkan", "callback_data": format!("home {user_id}"), "style": "danger"}]
             ]
         });
         if let Some((fname, bytes)) = mgr
@@ -1468,14 +1505,14 @@ async fn handle_child_callback(mgr: &BotManager, me: &BotMe, api: &TgBotApi, cb:
         let kb = if cid != 0 {
             json!({
                 "inline_keyboard": [[
-                    {"text": "✅ Setuju", "callback_data": format!("success {buyer_id} {cid}")},
-                    {"text": "❌ Tolak", "callback_data": format!("failed {buyer_id} {cid}")}
+                    {"text": "✅ Setuju", "callback_data": format!("success {buyer_id} {cid}"), "style": "success"},
+                    {"text": "❌ Tolak", "callback_data": format!("failed {buyer_id} {cid}"), "style": "danger"}
                 ]]
             })
         } else {
             json!({
                 "inline_keyboard": [[
-                    {"text": "❌ Tolak", "callback_data": format!("failed {buyer_id}")}
+                    {"text": "❌ Tolak", "callback_data": format!("failed {buyer_id}"), "style": "danger"}
                 ]]
             })
         };
@@ -1503,7 +1540,7 @@ async fn handle_child_callback(mgr: &BotManager, me: &BotMe, api: &TgBotApi, cb:
         api.answer_callback(cb_id, "Konfirmasi penolakan", false).await;
         let confirm_kb = json!({
             "inline_keyboard": [[
-                {"text": "✅ Ya, Tolak", "callback_data": format!("failed_yes {buyer_id} {cid}")},
+                {"text": "✅ Ya, Tolak", "callback_data": format!("failed_yes {buyer_id} {cid}"), "style": "danger"},
                 {"text": "↩️ Tidak", "callback_data": format!("failed_no {buyer_id} {cid}")}
             ]]
         });
@@ -1858,7 +1895,7 @@ async fn handle_child_callback(mgr: &BotManager, me: &BotMe, api: &TgBotApi, cb:
             let _ = api.edit_html(chat_id, msg_id, "↪️ Text <b>start</b> berhasil di set ke Default", Some(kb), true).await;
         }
 
-        // --- BUTTON TEXT (PRO) ---
+        // --- BUTTON TEXT & WARNA TOMBOL (PRO) ---
         "cb_setting_buttontext" => {
             let plan = mgr.db().get_plan(me.id).await.unwrap_or_else(|_| "fsub".into());
             if !is_pro_plan(&plan) {
@@ -1867,29 +1904,30 @@ async fn handle_child_callback(mgr: &BotManager, me: &BotMe, api: &TgBotApi, cb:
             }
             api.answer_callback(cb_id, "", false).await;
             mgr.clear_conv_state(me.id, user_id);
-            let cur = mgr.db().get_button_text(me.id).await.unwrap_or_default();
-            let kb = json!({
-                "inline_keyboard": [
-                    [{"text": "↪️ Set ke Default", "callback_data": "cb_default_buttontext"}],
-                    [{"text": "✏️ Set button text", "callback_data": "cb_tambah_buttontext"}],
-                    [{"text": "🔙 Kembali", "callback_data": "cb_setting_all"}]
-                ]
-            });
-            let _ = api.edit_html(chat_id, msg_id, &escape_html(&cur), Some(kb), true).await;
+            render_button_text_setting(mgr, me.id, api, chat_id, msg_id).await;
         }
 
         "cb_tambah_buttontext" => {
             api.answer_callback(cb_id, "", false).await;
             mgr.set_conv_state(me.id, user_id, ConvState::AwaitButtonText);
             let kb = json!({"inline_keyboard": [[{"text": "❌ Batalkan", "callback_data": "cb_setting_buttontext"}]]});
-            let _ = api.edit_html(chat_id, msg_id, "👉 <b>Silahkan kirimkan Text</b> untuk tampilan <b>Text Button</b> pada bot anda", Some(kb), true).await;
+            let _ = api
+                .edit_html(
+                    chat_id,
+                    msg_id,
+                    "👉 <b>Silahkan kirimkan Text</b> untuk tampilan <b>Text Button</b> pada bot anda.\n\n\
+                     ✨ <b>Support Emoji Premium:</b> langsung sertakan 1 emoji premium Telegram di depan teks (contoh: <code>⭐ Join Channel</code>), otomatis akan menjadi ikon premium tombol!",
+                    Some(kb),
+                    true,
+                )
+                .await;
         }
 
         "cb_default_buttontext" => {
             api.answer_callback(cb_id, "", false).await;
             let _ = mgr.db().remove_button_text(me.id).await;
             let kb = json!({"inline_keyboard": [[{"text": "🔙 Kembali", "callback_data": "cb_setting_buttontext"}]]});
-            let _ = api.edit_html(chat_id, msg_id, "↪️ Text <b>Button</b> berhasil di set ke <b>Default</b>", Some(kb), true).await;
+            let _ = api.edit_html(chat_id, msg_id, "↪️ Text, Emoji &amp; Warna <b>Button</b> berhasil di set ke <b>Default</b>", Some(kb), true).await;
         }
 
         // --- MODE VVIP (PRO) ---
@@ -2195,7 +2233,23 @@ async fn handle_child_callback(mgr: &BotManager, me: &BotMe, api: &TgBotApi, cb:
 
         // --- PARAMETERIZED CALLBACKS ---
         other => {
-            if let Some(aid_s) = other.strip_prefix("cb_hapus_admin ") {
+            if let Some(style_raw) = other.strip_prefix("btn_style ") {
+                let plan = mgr.db().get_plan(me.id).await.unwrap_or_else(|_| "fsub".into());
+                if !is_pro_plan(&plan) {
+                    api.answer_callback(cb_id, "⭐ Fitur khusus Fsub Pro.", true).await;
+                    return;
+                }
+                let norm = normalize_button_style(style_raw);
+                let _ = mgr.db().set_button_style(me.id, &norm).await;
+                let lbl = match norm.as_str() {
+                    "primary" => "Biru",
+                    "success" => "Hijau",
+                    "danger" => "Merah",
+                    _ => "Default",
+                };
+                api.answer_callback(cb_id, &format!("✅ Warna tombol diubah ke {lbl}"), false).await;
+                render_button_text_setting(mgr, me.id, api, chat_id, msg_id).await;
+            } else if let Some(aid_s) = other.strip_prefix("cb_hapus_admin ") {
                 if let Ok(aid) = aid_s.trim().parse::<i64>() {
                     api.answer_callback(cb_id, "", false).await;
                     let _ = mgr.db().remove_admin(me.id, aid).await;
@@ -2400,6 +2454,8 @@ async fn handle_join_vvip(
     }
     let tpl = mgr.db().get_text_vvip(me.id).await.unwrap_or_default();
     let chs = mgr.db().get_channels_vvip(me.id).await.unwrap_or_default();
+    let btn_style = mgr.db().get_button_style(me.id).await.unwrap_or_default();
+    let style_opt = (!btn_style.is_empty()).then_some(btn_style.as_str());
     let mut rows = Vec::new();
     for cid in chs {
         let title = fetch_chat_title_or_name(api, cid).await;
@@ -2411,10 +2467,14 @@ async fn handle_join_vvip(
             .flatten()
             .map(|h| h.to_string())
             .unwrap_or_else(|| "-".into());
-        rows.push(vec![json!({
-            "text": format!("{title} | {harga}"),
-            "callback_data": format!("cb_payment {cid}")
-        })]);
+        rows.push(vec![apply_button_decor(
+            json!({
+                "text": format!("{title} | {harga}"),
+                "callback_data": format!("cb_payment {cid}")
+            }),
+            style_opt,
+            None,
+        )]);
     }
     rows.push(vec![json!({"text": "Tutup", "callback_data": "tutup"})]);
     let html = format_user_template(&tpl, user_id, first_name, username);
@@ -2474,6 +2534,56 @@ async fn handle_cmd_id(
         .await;
 }
 
+async fn render_button_text_setting(
+    mgr: &BotManager,
+    bot_id: i64,
+    api: &TgBotApi,
+    chat_id: i64,
+    msg_id: i64,
+) {
+    let cur = mgr.db().get_button_text(bot_id).await.unwrap_or_default();
+    let emoji_id = mgr.db().get_button_emoji_id(bot_id).await.ok().flatten();
+    let style = mgr.db().get_button_style(bot_id).await.unwrap_or_default();
+    let style_label = match style.as_str() {
+        "primary" => "Biru (Primary)",
+        "success" => "Hijau (Success)",
+        "danger" => "Merah (Danger)",
+        _ => "Default",
+    };
+    let emoji_line = match &emoji_id {
+        Some(eid) => format!("<tg-emoji emoji-id=\"{eid}\">⭐</tg-emoji> (<code>{eid}</code>)"),
+        None => "Tidak diset".to_string(),
+    };
+    let preview_btn = apply_button_decor(
+        json!({"text": format!("Preview: {cur}"), "callback_data": "cb_alert_dua"}),
+        (!style.is_empty()).then_some(style.as_str()),
+        emoji_id.as_deref(),
+    );
+    let kb = json!({
+        "inline_keyboard": [
+            [preview_btn],
+            [{"text": "✏️ Set button text (support emoji prem)", "callback_data": "cb_tambah_buttontext"}],
+            [
+                {"text": if style.is_empty() { "• Default" } else { "Default" }, "callback_data": "btn_style default"},
+                {"text": if style == "primary" { "• Biru" } else { "Biru" }, "callback_data": "btn_style primary", "style": "primary"},
+                {"text": if style == "success" { "• Hijau" } else { "Hijau" }, "callback_data": "btn_style success", "style": "success"},
+                {"text": if style == "danger" { "• Merah" } else { "Merah" }, "callback_data": "btn_style danger", "style": "danger"}
+            ],
+            [{"text": "↪️ Reset ke Default", "callback_data": "cb_default_buttontext"}],
+            [{"text": "🔙 Kembali", "callback_data": "cb_setting_all"}]
+        ]
+    });
+    let html = format!(
+        "🎛 <b>Pengaturan Button Text &amp; Warna Tombol</b>\n\n\
+         • <b>Teks Tombol:</b> {}\n\
+         • <b>Emoji Premium:</b> {emoji_line}\n\
+         • <b>Warna Tombol:</b> <code>{style_label}</code>\n\n\
+         Pilih warna tombol di bawah atau tekan <b>Set button text</b> untuk mengganti teks &amp; ikon emoji premium.",
+        escape_html(&cur)
+    );
+    let _ = api.edit_html(chat_id, msg_id, &html, Some(kb), true).await;
+}
+
 #[allow(clippy::too_many_arguments)]
 async fn handle_child_broadcast(
     mgr: &BotManager,
@@ -2482,12 +2592,19 @@ async fn handle_child_broadcast(
     msg: &Value,
     chat_id: i64,
     msg_id: i64,
-    full_text: &str,
+    _full_text: &str,
     exclude_admins: bool,
 ) {
     let reply_msg = msg.get("reply_to_message");
-    let bc_text = full_text.split_once(' ').map(|(_, r)| r.trim()).unwrap_or("");
-    if reply_msg.is_none() && bc_text.is_empty() {
+    let raw_full = msg.get("text").and_then(|v| v.as_str()).unwrap_or("");
+    let bc_html = if let Some(sp_idx) = raw_full.find(|c: char| c.is_whitespace()) {
+        let prefix_u16 = raw_full[..sp_idx].encode_utf16().count();
+        let extracted = extract_telegram_html_with_offset(msg, prefix_u16);
+        markdown_to_telegram_html(&extracted)
+    } else {
+        String::new()
+    };
+    if reply_msg.is_none() && bc_html.is_empty() {
         let _ = api.send_html(chat_id, "Berikan teks atau balas ke pesan.", None, Some(msg_id), true, None).await;
         return;
     }
@@ -2510,7 +2627,7 @@ async fn handle_child_broadcast(
             let from_mid = rep.get("message_id").and_then(|v| v.as_i64()).unwrap_or(0);
             api.copy_message(uid, chat_id, from_mid, false, None, None).await.map(|_| ())
         } else {
-            api.send_html(uid, bc_text, None, None, true, None).await.map(|_| ())
+            api.send_html(uid, &bc_html, None, None, true, None).await.map(|_| ())
         };
         match res {
             Ok(_) => ok += 1,
