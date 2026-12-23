@@ -93,7 +93,7 @@ impl TgBotApi {
             .json(&json!({
                 "offset": offset,
                 "timeout": timeout_secs,
-                "allowed_updates": ["message", "callback_query", "channel_post"],
+                "allowed_updates": ["message", "callback_query", "channel_post", "my_chat_member"],
             }))
             .timeout(Duration::from_secs(timeout_secs + 15))
             .send()

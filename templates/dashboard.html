@@ -311,11 +311,25 @@
             z-index: 2000;
             max-width: 360px;
         }
+        .btn { transition: transform 0.14s ease, opacity 0.18s ease, background 0.18s ease, box-shadow 0.18s ease; }
+        .btn:active:not(:disabled) { transform: scale(0.97); }
+        .btn-loading { opacity: 0.85; pointer-events: none; }
+        @keyframes modalFadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes modalPopIn { from { opacity: 0; transform: translateY(12px) scale(0.94); } to { opacity: 1; transform: translateY(0) scale(1); } }
         .modal-backdrop-custom {
             position: fixed; inset: 0; z-index: 1060;
-            background: rgba(15, 23, 42, 0.58);
+            background: rgba(15, 23, 42, 0.56);
+            backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
             display: flex; align-items: center; justify-content: center; padding: 16px;
+            animation: modalFadeIn 0.2s ease forwards;
         }
+        .modal-pop { animation: modalPopIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        .del-icon-circle {
+            width: 54px; height: 54px; border-radius: 16px; margin: 0 auto 12px;
+            background: var(--danger-soft); color: var(--danger);
+            display: flex; align-items: center; justify-content: center; font-size: 24px;
+        }
+        .del-icon-circle.warn { background: var(--warning-soft); color: var(--warning); }
 
         /* Animated Circular Broadcast Progress Spinner (exact v2) */
         .bc-ring-wrap {
@@ -560,7 +574,7 @@
                             <button class="btn btn-blue btn-sm text-start py-2 px-3" onclick="openAddBotModal()">
                                 <i class="bi bi-plus-circle-fill me-2"></i> Tambah Bot FileSharing Baru
                             </button>
-                            <button class="btn btn-outline-blue btn-sm text-start py-2 px-3" onclick="runExpiryCheck()">
+                            <button class="btn btn-outline-blue btn-sm text-start py-2 px-3" onclick="runExpiryCheck(this)">
                                 <i class="bi bi-calendar-check-fill me-2"></i> Cek &amp; Bersihkan Bot Expired
                             </button>
                             <button class="btn btn-outline-blue btn-sm text-start py-2 px-3" onclick="bulkRestartBots()">
@@ -645,7 +659,7 @@
                         <div class="small text-muted">Pembeli yang sudah diberi /fsub atau /fsubpro dan belum deploy</div>
                     </div>
                     <div class="d-flex gap-2">
-                        <button onclick="cleanupStaleAkses()" class="btn btn-outline-warning btn-sm rounded-3"><i class="bi bi-broom me-1"></i> Bersihkan Expired</button>
+                        <button onclick="cleanupStaleAkses(this)" class="btn btn-outline-warning btn-sm rounded-3"><i class="bi bi-broom me-1"></i> Bersihkan Expired</button>
                         <button onclick="loadAkses()" class="btn btn-outline-blue btn-sm"><i class="bi bi-arrow-clockwise"></i></button>
                     </div>
                 </div>
@@ -673,7 +687,7 @@
                         </div>
                         <div class="d-flex justify-content-between align-items-center">
                             <span class="small text-muted" id="priceUpdatedAt">-</span>
-                            <button onclick="savePrices()" class="btn btn-blue btn-sm"><i class="bi bi-check-lg me-1"></i> Simpan Harga</button>
+                            <button onclick="savePrices(this)" class="btn btn-blue btn-sm"><i class="bi bi-check-lg me-1"></i> Simpan Harga</button>
                         </div>
                     </div>
                 </div>
@@ -764,7 +778,7 @@
                     <label class="form-label small fw-semibold text-muted">Isi Pesan (mendukung **bold**, `code`, HTML Telegram)</label>
                     <textarea id="bcMessage" rows="6" class="form-control" placeholder="Tulis pesan broadcast..."></textarea>
                 </div>
-                <button onclick="startBroadcast()" class="btn btn-blue px-4 py-2">
+                <button onclick="startBroadcast(this)" class="btn btn-blue px-4 py-2">
                     <i class="bi bi-send-fill me-1"></i> Kirim Broadcast Sekarang
                 </button>
             </div>
@@ -789,9 +803,22 @@
     </main>
 </div>
 
+<!-- SMOOTH CONFIRM DELETE MODAL -->
+<div id="confirmModal" class="modal-backdrop-custom d-none" onclick="if(event.target===this) closeConfirmModal()">
+    <div class="card-panel modal-pop text-center w-100" style="max-width:370px;">
+        <div id="confirmIcon" class="del-icon-circle"><i class="bi bi-trash3-fill"></i></div>
+        <h6 id="confirmTitle" class="mb-1">Konfirmasi Hapus</h6>
+        <div id="confirmMsg" class="text-muted small mb-3">Apakah Anda yakin ingin melanjutkan?</div>
+        <div class="row g-2">
+            <div class="col-6"><button type="button" id="confirmCancelBtn" class="btn btn-outline-secondary btn-sm w-100 py-2 rounded-3" onclick="closeConfirmModal()">Batal</button></div>
+            <div class="col-6"><button type="button" id="confirmOkBtn" class="btn btn-danger btn-sm w-100 py-2 rounded-3 fw-semibold" onclick="runConfirmAction()">Ya, Hapus</button></div>
+        </div>
+    </div>
+</div>
+
 <!-- BROADCAST SPINNER MODAL (EXACT V2 CIRCULAR RING) -->
 <div id="bcModal" class="modal-backdrop-custom d-none">
-    <div class="card-panel text-center w-100" style="max-width:410px;">
+    <div class="card-panel modal-pop text-center w-100" style="max-width:410px;">
         <div class="bc-ring-wrap">
             <div id="bcOrbit" class="bc-orbit"></div>
             <svg class="bc-svg" viewBox="0 0 128 128">
@@ -821,8 +848,8 @@
 </div>
 
 <!-- ADD BOT MODAL -->
-<div id="addBotModal" class="modal-backdrop-custom d-none">
-    <div class="card-panel w-100" style="max-width:430px;">
+<div id="addBotModal" class="modal-backdrop-custom d-none" onclick="if(event.target===this) this.classList.add('d-none')">
+    <div class="card-panel modal-pop w-100" style="max-width:430px;">
         <div class="d-flex justify-content-between align-items-center mb-3">
             <h6 class="mb-0"><i class="bi bi-robot text-primary me-1"></i> Tambah Bot FileSharing Baru</h6>
             <button onclick="document.getElementById('addBotModal').classList.add('d-none')" class="btn btn-sm btn-outline-secondary rounded-3"><i class="bi bi-x-lg"></i></button>
@@ -833,7 +860,7 @@
             <div class="col-6"><label class="form-label small text-muted mb-1">Plan</label><select id="newBotPlan" class="form-select"><option value="fsub">Fsub Biasa</option><option value="fsubpro">Fsub Pro</option></select></div>
             <div class="col-6"><label class="form-label small text-muted mb-1">Masa Aktif (Hari)</label><input id="newBotDays" type="number" value="30" class="form-control"></div>
         </div>
-        <button onclick="submitAddBot()" class="btn btn-blue w-100 py-2"><i class="bi bi-check-lg me-1"></i> Simpan &amp; Aktifkan Bot</button>
+        <button onclick="submitAddBot(this)" class="btn btn-blue w-100 py-2"><i class="bi bi-check-lg me-1"></i> Simpan &amp; Aktifkan Bot</button>
     </div>
 </div>
 
@@ -1159,9 +1186,47 @@
             </tr>`;
         }).join('') || '<tr><td colspan="8" class="text-center text-muted py-4">Belum ada bot terdaftar.</td></tr>';
     }
+    async function withBtnLoading(btn, label, fn) {
+        if (!btn) return fn();
+        const prev = btn.innerHTML;
+        btn.disabled = true;
+        btn.classList.add('btn-loading');
+        btn.innerHTML = `<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>${esc(label)}`;
+        try { return await fn(); }
+        finally { btn.innerHTML = prev; btn.disabled = false; btn.classList.remove('btn-loading'); }
+    }
+
+    let pendingConfirmFn = null;
+    function openConfirmModal(opts) {
+        pendingConfirmFn = opts.onConfirm || null;
+        const isWarn = opts.variant === 'warn';
+        const iconEl = document.getElementById('confirmIcon');
+        iconEl.className = 'del-icon-circle' + (isWarn ? ' warn' : '');
+        iconEl.innerHTML = isWarn ? '<i class="bi bi-exclamation-triangle-fill"></i>' : '<i class="bi bi-trash3-fill"></i>';
+        document.getElementById('confirmTitle').textContent = opts.title || 'Konfirmasi Hapus';
+        document.getElementById('confirmMsg').textContent = opts.message || 'Apakah Anda yakin?';
+        const okBtn = document.getElementById('confirmOkBtn');
+        okBtn.className = `btn btn-sm w-100 py-2 rounded-3 fw-semibold ${isWarn ? 'btn-primary' : 'btn-danger'}`;
+        okBtn.textContent = opts.confirmText || 'Ya, Hapus';
+        document.getElementById('confirmModal').classList.remove('d-none');
+    }
+    function closeConfirmModal() {
+        pendingConfirmFn = null;
+        document.getElementById('confirmModal').classList.add('d-none');
+    }
+    async function runConfirmAction() {
+        const fn = pendingConfirmFn;
+        if (!fn) return closeConfirmModal();
+        const okBtn = document.getElementById('confirmOkBtn');
+        const cancelBtn = document.getElementById('confirmCancelBtn');
+        cancelBtn.disabled = true;
+        try { await withBtnLoading(okBtn, 'Memproses...', fn); }
+        finally { cancelBtn.disabled = false; closeConfirmModal(); }
+    }
+
     async function botAction(botId, action) { const r = await postForm('/api/bots/action', { bot_id: botId, action }); toast(r.message, r.success); loadBots(); }
-    async function deleteBot(botId) { if (!confirm(`Hapus permanen bot ${botId}?`)) return; await botAction(botId, 'delete'); }
-    async function togglePlan(botId, plan) { if (!confirm(`Ubah plan bot ${botId} ke ${plan.toUpperCase()}?`)) return; const r = await postForm('/api/bots/plan', { bot_id: botId, plan }); toast(r.message, r.success); loadBots(); }
+    function deleteBot(botId) { openConfirmModal({ title: 'Hapus Bot Permanen?', message: `Bot ID ${botId} beserta sesi aktifnya akan dihentikan dan dihapus dari database.`, confirmText: 'Ya, Hapus', onConfirm: () => botAction(botId, 'delete') }); }
+    function togglePlan(botId, plan) { openConfirmModal({ title: 'Ubah Paket Bot?', message: `Ubah paket bot ${botId} menjadi ${plan.toUpperCase()}?`, confirmText: 'Ya, Ubah', variant: 'warn', onConfirm: async () => { const r = await postForm('/api/bots/plan', { bot_id: botId, plan }); toast(r.message, r.success); loadBots(); } }); }
     async function editExpiry(botId) {
         const val = prompt('Masukkan tanggal expired (YYYY-MM-DD) atau +30 untuk tambah hari:', '+30'); if (!val) return;
         const payload = (val.startsWith('+') || val.startsWith('-')) ? { bot_id: botId, add_days: parseInt(val, 10) } : { bot_id: botId, date_str: val };
@@ -1170,12 +1235,14 @@
     async function editFake(botId, cur) { const link = prompt('Link Fake Button (kosongkan untuk menonaktifkan):', cur); if (link === null) return; const r = await postForm('/api/bots/fake', { bot_id: botId, link }); toast(r.message, r.success); loadBots(); }
     async function dmOwner(uid) { if (!uid) return toast('Owner ID tidak tersedia.', false); const text = prompt(`Kirim DM ke owner ${uid}:`); if (!text) return; const r = await postForm('/api/bots/send_dm', { user_id: uid, text }); toast(r.message, r.success); }
     function openAddBotModal() { document.getElementById('addBotModal').classList.remove('d-none'); }
-    async function submitAddBot() {
-        const r = await postForm('/api/bots/add', { bot_token: document.getElementById('newBotToken').value, owner_id: document.getElementById('newBotOwner').value, plan: document.getElementById('newBotPlan').value, days: document.getElementById('newBotDays').value });
-        toast(r.message, r.success); if (r.success) { document.getElementById('addBotModal').classList.add('d-none'); loadBots(); }
+    function submitAddBot(btn) {
+        return withBtnLoading(btn, 'Menyimpan...', async () => {
+            const r = await postForm('/api/bots/add', { bot_token: document.getElementById('newBotToken').value, owner_id: document.getElementById('newBotOwner').value, plan: document.getElementById('newBotPlan').value, days: document.getElementById('newBotDays').value });
+            toast(r.message, r.success); if (r.success) { document.getElementById('addBotModal').classList.add('d-none'); loadBots(); }
+        });
     }
-    async function bulkRestartBots() { if (!confirm('Hot-reload semua Child Bot sekarang?')) return; const r = await postForm('/api/bots/bulk_restart', {}); toast(r.message, r.success); refreshOverview(); }
-    async function runExpiryCheck() { const r = await postForm('/api/bots/run_expiry_check', {}); toast(r.message, r.success); refreshOverview(); }
+    function bulkRestartBots() { openConfirmModal({ title: 'Hot-Reload Semua Child Bot?', message: 'Seluruh child bot akan dimuat ulang tanpa menghentikan server utama.', confirmText: 'Ya, Reload', variant: 'warn', onConfirm: async () => { const r = await postForm('/api/bots/bulk_restart', {}); toast(r.message, r.success); refreshOverview(); } }); }
+    function runExpiryCheck(btn) { return withBtnLoading(btn, 'Mengecek...', async () => { const r = await postForm('/api/bots/run_expiry_check', {}); toast(r.message, r.success); refreshOverview(); }); }
 
     async function loadAkses() {
         const data = await fetch('/api/akses').then(r => r.json()); if (!data.success) return;
@@ -1183,8 +1250,8 @@
             <tr><td class="font-monospace fw-semibold">${a.user_id}</td><td><span class="status-pill ${String(a.plan).includes('pro') ? 'pill-blue' : 'pill-sky'}">${esc(a.plan).toUpperCase()}</span></td><td>${esc(a.expired_at)}</td><td class="text-end"><button onclick="removeAkses(${a.user_id})" class="btn btn-sm btn-outline-danger rounded-3"><i class="bi bi-trash me-1"></i> Hapus</button></td></tr>
         `).join('') || '<tr><td colspan="4" class="text-center text-muted py-4">Tidak ada akses pending.</td></tr>';
     }
-    async function removeAkses(uid) { const r = await postForm('/api/akses/remove', { user_id: uid }); toast(r.message, r.success); loadAkses(); }
-    async function cleanupStaleAkses() { const r = await postForm('/api/akses/cleanup_stale', {}); toast(r.message, r.success); loadAkses(); }
+    function removeAkses(uid) { openConfirmModal({ title: 'Hapus Akses Deploy?', message: `Slot akses deploy milik User ID ${uid} akan dihapus.`, confirmText: 'Ya, Hapus', onConfirm: async () => { const r = await postForm('/api/akses/remove', { user_id: uid }); toast(r.message, r.success); loadAkses(); } }); }
+    function cleanupStaleAkses(btn) { openConfirmModal({ title: 'Bersihkan Akses Expired?', message: 'Semua akses deploy yang sudah melewati tanggal expired akan dihapus.', confirmText: 'Ya, Bersihkan', onConfirm: () => withBtnLoading(btn, 'Membersihkan...', async () => { const r = await postForm('/api/akses/cleanup_stale', {}); toast(r.message, r.success); loadAkses(); }) }); }
 
     async function loadSalesAll() {
         const [ov, prices, sellers, stls, adjs, txs] = await Promise.all([
@@ -1237,7 +1304,7 @@
         }
         loadMonthly();
     }
-    async function savePrices() { const r = await postForm('/api/sales/prices', { fsub: document.getElementById('priceFsub').value, fsubpro: document.getElementById('priceFsubPro').value }); toast(r.message, r.success); loadSalesAll(); }
+    function savePrices(btn) { return withBtnLoading(btn, 'Menyimpan...', async () => { const r = await postForm('/api/sales/prices', { fsub: document.getElementById('priceFsub').value, fsubpro: document.getElementById('priceFsubPro').value }); toast(r.message, r.success); loadSalesAll(); }); }
     async function paySeller(sellerId, due) { const amt = prompt(`Nominal setor untuk ${sellerId} (tagihan ${fmtRp(due)}):`, due); if (!amt) return; const r = await postForm('/api/sales/sellers/pay', { seller_id: sellerId, amount: parseInt(amt, 10) }); toast(r.message, r.success); loadSalesAll(); }
     async function actSettlement(id, action) { const r = await postForm('/api/sales/settlements/action', { settlement_id: id, action }); toast(r.message, r.success); loadSalesAll(); }
     async function actAdjustment(id, action) { const r = await postForm('/api/sales/adjustments/action', { adjustment_id: id, action }); toast(r.message, r.success); loadSalesAll(); }
@@ -1264,32 +1331,34 @@
         document.getElementById('bcPct').textContent = Math.round(pct) + '%';
         document.getElementById('bcStateTxt').textContent = done ? 'Selesai' : 'Mengirim';
     }
-    async function startBroadcast() {
+    function startBroadcast(btn) {
         const target = document.getElementById('bcTarget').value, message = document.getElementById('bcMessage').value.trim();
         if (!message) return toast('Pesan broadcast wajib diisi.', false);
-        const r = await postForm('/api/broadcast', { target, message }); if (!r.success) return toast(r.message, false);
-        document.getElementById('bcModal').classList.remove('d-none');
-        document.getElementById('bcCloseBtn').classList.add('d-none');
-        document.getElementById('bcModalTitle').textContent = 'Mengirim Broadcast...';
-        document.getElementById('bcModalSub').textContent = `Total penerima: ${r.total}`;
-        document.getElementById('bcSent').textContent = `0 / ${r.total}`;
-        document.getElementById('bcOk').textContent = '0'; document.getElementById('bcFail').textContent = '0';
-        setBcRing(0, false);
-        if (bcTimer) clearInterval(bcTimer);
-        const poll = async () => {
-            const st = await fetch('/api/broadcast/status/' + r.job_id).then(x => x.json()); if (!st.success) return;
-            const j = st.job, pct = j.total > 0 ? Math.round((j.sent / j.total) * 100) : 100;
-            setBcRing(pct, j.done);
-            document.getElementById('bcSent').textContent = `${j.sent} / ${j.total}`;
-            document.getElementById('bcOk').textContent = j.success; document.getElementById('bcFail').textContent = j.failed;
-            if (j.done) {
-                clearInterval(bcTimer);
-                document.getElementById('bcCloseBtn').classList.remove('d-none');
-                document.getElementById('bcModalTitle').textContent = 'Broadcast Selesai!';
-                document.getElementById('bcModalSub').textContent = j.message;
-            }
-        };
-        bcTimer = setInterval(poll, 700); poll();
+        return withBtnLoading(btn, 'Memulai...', async () => {
+            const r = await postForm('/api/broadcast', { target, message }); if (!r.success) return toast(r.message, false);
+            document.getElementById('bcModal').classList.remove('d-none');
+            document.getElementById('bcCloseBtn').classList.add('d-none');
+            document.getElementById('bcModalTitle').textContent = 'Mengirim Broadcast...';
+            document.getElementById('bcModalSub').textContent = `Total penerima: ${r.total}`;
+            document.getElementById('bcSent').textContent = `0 / ${r.total}`;
+            document.getElementById('bcOk').textContent = '0'; document.getElementById('bcFail').textContent = '0';
+            setBcRing(0, false);
+            if (bcTimer) clearInterval(bcTimer);
+            const poll = async () => {
+                const st = await fetch('/api/broadcast/status/' + r.job_id).then(x => x.json()); if (!st.success) return;
+                const j = st.job, pct = j.total > 0 ? Math.round((j.sent / j.total) * 100) : 100;
+                setBcRing(pct, j.done);
+                document.getElementById('bcSent').textContent = `${j.sent} / ${j.total}`;
+                document.getElementById('bcOk').textContent = j.success; document.getElementById('bcFail').textContent = j.failed;
+                if (j.done) {
+                    clearInterval(bcTimer);
+                    document.getElementById('bcCloseBtn').classList.remove('d-none');
+                    document.getElementById('bcModalTitle').textContent = 'Broadcast Selesai!';
+                    document.getElementById('bcModalSub').textContent = j.message;
+                }
+            };
+            bcTimer = setInterval(poll, 700); poll();
+        });
     }
     function closeBcModal() { if (bcTimer) clearInterval(bcTimer); document.getElementById('bcModal').classList.add('d-none'); }
 

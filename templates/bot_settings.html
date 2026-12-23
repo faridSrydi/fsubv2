@@ -162,14 +162,34 @@
         html.dark .pill-warn { color: #fbbf24; }
         html.dark .pill-blue { color: #93c5fd; }
 
-        .form-control {
+        .form-control, .form-select {
             border-radius: 10px; border: 1.5px solid var(--input-bd);
-            background: var(--input-bg); color: var(--dark); font-size: 13.5px;
+            background-color: var(--input-bg); color: var(--dark); font-size: 13.5px;
+            transition: border-color 0.2s, box-shadow 0.2s;
         }
-        .form-control:focus {
-            background: var(--card); color: var(--dark);
+        .form-control:focus, .form-select:focus {
+            background-color: var(--card); color: var(--dark);
             border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
         }
+        .btn { transition: transform 0.14s ease, opacity 0.18s ease, background 0.18s ease, box-shadow 0.18s ease; }
+        .btn:active:not(:disabled) { transform: scale(0.97); }
+        .btn-loading { opacity: 0.85; pointer-events: none; }
+        @keyframes modalFadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes modalPopIn { from { opacity: 0; transform: translateY(12px) scale(0.94); } to { opacity: 1; transform: translateY(0) scale(1); } }
+        .modal-backdrop-custom {
+            position: fixed; inset: 0; z-index: 1060;
+            background: rgba(15, 23, 42, 0.56);
+            backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+            display: flex; align-items: center; justify-content: center; padding: 16px;
+            animation: modalFadeIn 0.2s ease forwards;
+        }
+        .modal-pop { animation: modalPopIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        .del-icon-circle {
+            width: 54px; height: 54px; border-radius: 16px; margin: 0 auto 12px;
+            background: var(--danger-soft); color: var(--danger);
+            display: flex; align-items: center; justify-content: center; font-size: 24px;
+        }
+        .del-icon-circle.warn { background: var(--warning-soft); color: var(--warning); }
         .item-row {
             background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
             padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px;
@@ -215,11 +235,6 @@
         }
 
         /* Animated Circular Broadcast Progress Spinner (exact v2) */
-        .modal-backdrop-custom {
-            position: fixed; inset: 0; z-index: 1060;
-            background: rgba(15, 23, 42, 0.62);
-            display: flex; align-items: center; justify-content: center; padding: 16px;
-        }
         .bc-ring-wrap {
             position: relative; width: 136px; height: 136px; margin: 0 auto 12px;
             display: flex; align-items: center; justify-content: center;
@@ -460,7 +475,7 @@
         <div id="page-fsub" class="panel d-none">
             <div class="d-flex justify-content-between align-items-center mb-3">
                 <span id="fsubLimitBadge" class="pill pill-blue">0 / 2 Channel</span>
-                <button class="btn btn-outline-blue btn-sm" onclick="refreshFsub()"><i class="bi bi-arrow-clockwise me-1"></i> Refresh Link</button>
+                <button class="btn btn-outline-blue btn-sm" onclick="refreshFsub(this)"><i class="bi bi-arrow-clockwise me-1"></i> Refresh Link</button>
             </div>
             <div id="fsubList"></div>
             <div id="fsubLockNotice" class="lock-banner d-none mt-2">
@@ -469,8 +484,10 @@
             <label class="form-label small fw-semibold text-muted mt-2 mb-1">Tambah Channel / Grup Force-Sub (jadikan bot Admin dulu)</label>
             <div class="d-flex gap-2">
                 <input id="inFsub" class="form-control font-monospace" type="text" placeholder="-1001234567890">
-                <button id="btnAddFsub" class="btn btn-blue btn-sm px-3 text-nowrap" onclick="addFsub()"><i class="bi bi-plus-lg me-1"></i> Tambah</button>
+                <button id="btnAddFsub" class="btn btn-blue btn-sm px-3 text-nowrap" onclick="addFsub(this)"><i class="bi bi-plus-lg me-1"></i> Tambah</button>
             </div>
+            <label class="form-label small fw-semibold text-muted mt-3 mb-1"><i class="bi bi-stars text-primary me-1"></i> Rekomendasi Channel / Grup (Bot Sudah Admin)</label>
+            <select id="selFsubRec" class="form-select form-select-sm" onchange="pickRec('selFsubRec','inFsub')"></select>
         </div>
 
         <!-- SUBPAGE: CHANNEL DB -->
@@ -482,8 +499,10 @@
             <div id="chdbInfo" class="text-muted small mb-3">-</div>
             <label class="form-label small fw-semibold text-muted mb-1">ID Channel Database (contoh: -1001234567890)</label>
             <input id="inChdb" class="form-control font-monospace" type="text" placeholder="-1001234567890">
+            <label class="form-label small fw-semibold text-muted mt-3 mb-1"><i class="bi bi-stars text-primary me-1"></i> Rekomendasi Channel / Grup (Bot Sudah Admin)</label>
+            <select id="selChdbRec" class="form-select form-select-sm" onchange="pickRec('selChdbRec','inChdb')"></select>
             <div class="row g-2 mt-2">
-                <div class="col-6"><button class="btn btn-blue btn-sm w-100 py-2" onclick="saveChdb()"><i class="bi bi-check-lg me-1"></i> Simpan</button></div>
+                <div class="col-6"><button class="btn btn-blue btn-sm w-100 py-2" onclick="saveChdb(this)"><i class="bi bi-check-lg me-1"></i> Simpan</button></div>
                 <div class="col-6"><button class="btn btn-outline-danger btn-sm w-100 py-2 rounded-3" onclick="delChdb()"><i class="bi bi-trash me-1"></i> Hapus</button></div>
             </div>
         </div>
@@ -500,7 +519,7 @@
                 <label class="form-label small fw-semibold text-muted mb-1">Tambah Admin (Telegram User ID)</label>
                 <div class="d-flex gap-2">
                     <input id="inAdmin" class="form-control font-monospace" type="number" placeholder="123456789">
-                    <button class="btn btn-blue btn-sm px-3 text-nowrap" onclick="addAdmin()"><i class="bi bi-person-plus-fill me-1"></i> Tambah</button>
+                    <button class="btn btn-blue btn-sm px-3 text-nowrap" onclick="addAdmin(this)"><i class="bi bi-person-plus-fill me-1"></i> Tambah</button>
                 </div>
             </div>
         </div>
@@ -529,7 +548,7 @@
                 <span class="chip" onclick="insertTag('inStartText','{username}')">{username}</span>
             </div>
             <textarea id="inStartText" class="form-control" rows="6" placeholder="Tulis pesan sambutan /start..."></textarea>
-            <button class="btn btn-blue btn-sm w-100 py-2 mt-3" onclick="saveStartText()"><i class="bi bi-check-lg me-1"></i> Simpan Start Text</button>
+            <button class="btn btn-blue btn-sm w-100 py-2 mt-3" onclick="saveStartText(this)"><i class="bi bi-check-lg me-1"></i> Simpan Start Text</button>
         </div>
 
         <!-- SUBPAGE: BROADCAST -->
@@ -549,7 +568,7 @@
                 </div>
                 <button id="toggleBcSkipAdmin" class="toggle" onclick="this.classList.toggle('on')"></button>
             </div>
-            <button class="btn btn-blue btn-sm w-100 py-2 mt-3" onclick="startBotBroadcast()">
+            <button class="btn btn-blue btn-sm w-100 py-2 mt-3" onclick="startBotBroadcast(this)">
                 <i class="bi bi-send-fill me-1"></i> Kirim Broadcast Sekarang
             </button>
         </div>
@@ -592,7 +611,7 @@
             </div>
             <label class="form-label small fw-semibold text-muted mb-1">Link Folder Telegram (https://t.me/addlist/...)</label>
             <input id="inListLink" class="form-control" type="text" placeholder="https://t.me/addlist/xxxx">
-            <button class="btn btn-blue btn-sm w-100 py-2 mt-3" onclick="saveListLink()"><i class="bi bi-check-lg me-1"></i> Simpan Link List Mode</button>
+            <button class="btn btn-blue btn-sm w-100 py-2 mt-3" onclick="saveListLink(this)"><i class="bi bi-check-lg me-1"></i> Simpan Link List Mode</button>
         </div>
 
         <!-- SUBPAGE: BUTTON TEXT -->
@@ -603,7 +622,7 @@
             </div>
             <label class="form-label small fw-semibold text-muted mb-1">Default: Join dulu</label>
             <input id="inBtnText" class="form-control" type="text" placeholder="Join dulu">
-            <button class="btn btn-blue btn-sm w-100 py-2 mt-3" onclick="saveButtonText()"><i class="bi bi-check-lg me-1"></i> Simpan Button Text</button>
+            <button class="btn btn-blue btn-sm w-100 py-2 mt-3" onclick="saveButtonText(this)"><i class="bi bi-check-lg me-1"></i> Simpan Button Text</button>
         </div>
 
         <!-- SUBPAGE: MODE VVIP -->
@@ -618,11 +637,11 @@
 
             <label class="form-label small fw-semibold text-muted mb-1">Teks Awal Menu VVIP</label>
             <textarea id="inVvipText" class="form-control" rows="3"></textarea>
-            <button class="btn btn-blue btn-sm w-100 py-2 mt-2" onclick="saveVvipText()"><i class="bi bi-check-lg me-1"></i> Simpan Teks Awal</button>
+            <button class="btn btn-blue btn-sm w-100 py-2 mt-2" onclick="saveVvipText(this)"><i class="bi bi-check-lg me-1"></i> Simpan Teks Awal</button>
 
             <label class="form-label small fw-semibold text-muted mt-3 mb-1">Teks Payment / Rekening</label>
             <textarea id="inVvipPay" class="form-control" rows="4"></textarea>
-            <button class="btn btn-blue btn-sm w-100 py-2 mt-2" onclick="saveVvipPay()"><i class="bi bi-check-lg me-1"></i> Simpan Teks Payment</button>
+            <button class="btn btn-blue btn-sm w-100 py-2 mt-2" onclick="saveVvipPay(this)"><i class="bi bi-check-lg me-1"></i> Simpan Teks Payment</button>
 
             <label class="form-label small fw-semibold text-muted mt-3 mb-1">Gambar QRIS Payment (Opsional)</label>
             <div class="qris-box">
@@ -651,7 +670,9 @@
                 <div class="col-6"><input id="inVvipChId" class="form-control font-monospace" type="text" placeholder="ID Ch (-100...)"></div>
                 <div class="col-6"><input id="inVvipChHarga" class="form-control" type="number" placeholder="Harga (Rp)"></div>
             </div>
-            <button class="btn btn-blue btn-sm w-100 py-2 mt-2" onclick="addVvipChannel()"><i class="bi bi-plus-lg me-1"></i> Tambah Channel VVIP</button>
+            <label class="form-label small fw-semibold text-muted mt-2 mb-1"><i class="bi bi-stars text-primary me-1"></i> Rekomendasi Channel / Grup (Bot Sudah Admin)</label>
+            <select id="selVvipRec" class="form-select form-select-sm" onchange="pickRec('selVvipRec','inVvipChId')"></select>
+            <button class="btn btn-blue btn-sm w-100 py-2 mt-2" onclick="addVvipChannel(this)"><i class="bi bi-plus-lg me-1"></i> Tambah Channel VVIP</button>
         </div>
 
         <!-- SUBPAGE: KONTEN EDITOR -->
@@ -667,23 +688,36 @@
             <label class="form-label small fw-semibold text-muted mt-2 mb-1">Teks Post Konten</label>
             <textarea id="inPostText" class="form-control" rows="4" placeholder="Tulis caption / teks konten..."></textarea>
             <div class="row g-2 mt-2">
-                <div class="col-6"><button class="btn btn-blue btn-sm w-100 py-2" onclick="savePostText()"><i class="bi bi-check-lg me-1"></i> Simpan Teks</button></div>
+                <div class="col-6"><button class="btn btn-blue btn-sm w-100 py-2" onclick="savePostText(this)"><i class="bi bi-check-lg me-1"></i> Simpan Teks</button></div>
                 <div class="col-6"><button class="btn btn-outline-danger btn-sm w-100 py-2 rounded-3" onclick="delPostText()"><i class="bi bi-trash me-1"></i> Hapus Teks</button></div>
             </div>
 
             <label class="form-label small fw-semibold text-muted mt-3 mb-1">URL Buttons (1 baris/tombol: Nama - https://... | 'same' untuk sebaris)</label>
             <textarea id="inPostBtns" class="form-control font-monospace" rows="4" placeholder="Join Channel - https://t.me/channel&#10;Admin - https://t.me/admin same"></textarea>
             <div class="row g-2 mt-2">
-                <div class="col-6"><button class="btn btn-blue btn-sm w-100 py-2" onclick="savePostBtns()"><i class="bi bi-check-lg me-1"></i> Simpan Button</button></div>
+                <div class="col-6"><button class="btn btn-blue btn-sm w-100 py-2" onclick="savePostBtns(this)"><i class="bi bi-check-lg me-1"></i> Simpan Button</button></div>
                 <div class="col-6"><button class="btn btn-outline-danger btn-sm w-100 py-2 rounded-3" onclick="delPostBtns()"><i class="bi bi-trash me-1"></i> Hapus Button</button></div>
             </div>
         </div>
     </div>
 </div>
 
+<!-- SMOOTH CONFIRM DELETE MODAL -->
+<div id="confirmModal" class="modal-backdrop-custom d-none" onclick="if(event.target===this) closeConfirmModal()">
+    <div class="panel modal-pop text-center w-100 mb-0" style="max-width:360px;">
+        <div id="confirmIcon" class="del-icon-circle"><i class="bi bi-trash3-fill"></i></div>
+        <h6 id="confirmTitle" class="mb-1">Konfirmasi Hapus</h6>
+        <div id="confirmMsg" class="text-muted small mb-3">Apakah Anda yakin ingin melanjutkan tindakan ini?</div>
+        <div class="row g-2">
+            <div class="col-6"><button type="button" id="confirmCancelBtn" class="btn btn-outline-secondary btn-sm w-100 py-2 rounded-3" onclick="closeConfirmModal()">Batal</button></div>
+            <div class="col-6"><button type="button" id="confirmOkBtn" class="btn btn-danger btn-sm w-100 py-2 rounded-3 fw-semibold" onclick="runConfirmAction()">Ya, Hapus</button></div>
+        </div>
+    </div>
+</div>
+
 <!-- BROADCAST PROGRESS MODAL (EXACT V2 CIRCULAR RING) -->
 <div id="bcModal" class="modal-backdrop-custom d-none">
-    <div class="panel text-center w-100 mb-0" style="max-width:390px;">
+    <div class="panel modal-pop text-center w-100 mb-0" style="max-width:390px;">
         <div class="bc-ring-wrap">
             <div id="bcOrbit" class="bc-orbit"></div>
             <svg class="bc-svg" viewBox="0 0 128 128">
@@ -788,12 +822,81 @@
         });
         return res.json();
     }
-    async function doUpdate(payload) {
+    async function withBtnLoading(btn, label, fn) {
+        if (!btn) return fn();
+        const prev = btn.innerHTML;
+        btn.disabled = true;
+        btn.classList.add('btn-loading');
+        btn.innerHTML = `<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>${esc(label)}`;
+        try { return await fn(); }
+        finally { btn.innerHTML = prev; btn.disabled = false; btn.classList.remove('btn-loading'); }
+    }
+
+    let pendingConfirmFn = null;
+    function openConfirmModal(opts) {
+        pendingConfirmFn = opts.onConfirm || null;
+        const isWarn = opts.variant === 'warn';
+        const iconEl = document.getElementById('confirmIcon');
+        iconEl.className = 'del-icon-circle' + (isWarn ? ' warn' : '');
+        iconEl.innerHTML = isWarn ? '<i class="bi bi-exclamation-triangle-fill"></i>' : '<i class="bi bi-trash3-fill"></i>';
+        document.getElementById('confirmTitle').textContent = opts.title || 'Konfirmasi Hapus';
+        document.getElementById('confirmMsg').textContent = opts.message || 'Apakah Anda yakin?';
+        const okBtn = document.getElementById('confirmOkBtn');
+        okBtn.className = `btn btn-sm w-100 py-2 rounded-3 fw-semibold ${isWarn ? 'btn-primary' : 'btn-danger'}`;
+        okBtn.textContent = opts.confirmText || 'Ya, Hapus';
+        document.getElementById('confirmModal').classList.remove('d-none');
+    }
+    function closeConfirmModal() {
+        pendingConfirmFn = null;
+        document.getElementById('confirmModal').classList.add('d-none');
+    }
+    async function runConfirmAction() {
+        const fn = pendingConfirmFn;
+        if (!fn) return closeConfirmModal();
+        const okBtn = document.getElementById('confirmOkBtn');
+        const cancelBtn = document.getElementById('confirmCancelBtn');
+        cancelBtn.disabled = true;
         try {
-            const res = await apiPost('/api/bot-settings/update', payload);
-            showToast(res.message || (res.success ? 'Tersimpan!' : 'Gagal'), !!res.success);
-            if (res.success) await loadState();
-        } catch (_) { showToast('Gagal menghubungi server.', false); }
+            await withBtnLoading(okBtn, 'Memproses...', fn);
+        } finally {
+            cancelBtn.disabled = false;
+            closeConfirmModal();
+        }
+    }
+
+    async function doUpdate(payload, btn, loadingLabel = 'Menyimpan...') {
+        return withBtnLoading(btn, loadingLabel, async () => {
+            try {
+                const res = await apiPost('/api/bot-settings/update', payload);
+                showToast(res.message || (res.success ? 'Tersimpan!' : 'Gagal'), !!res.success);
+                if (res.success) await loadState();
+            } catch (_) { showToast('Gagal menghubungi server.', false); }
+        });
+    }
+
+    function fillRecSelect(selId, chats, excludeIds) {
+        const el = document.getElementById(selId);
+        if (!el) return;
+        const ex = new Set(excludeIds || []);
+        const list = (chats || []).filter(c => !ex.has(c.id));
+        if (!list.length) {
+            el.innerHTML = '<option value="">Belum ada rekomendasi (jadikan bot Admin di channel/grup dulu)</option>';
+            el.disabled = true;
+            return;
+        }
+        el.disabled = false;
+        el.innerHTML = '<option value="">-- Pilih channel / grup rekomendasi --</option>' + list.map(c => {
+            const tag = c.chat_type === 'channel' ? 'Channel' : 'Grup';
+            const uname = c.username ? ` (@${esc(c.username)})` : '';
+            return `<option value="${c.id}">[${tag}] ${esc(c.title)}${uname} • ${c.id}</option>`;
+        }).join('');
+    }
+    function pickRec(selId, inputId) {
+        const val = document.getElementById(selId).value;
+        if (val) {
+            const inp = document.getElementById(inputId);
+            if (inp && !inp.disabled) { inp.value = val; inp.focus(); }
+        }
     }
 
     async function loadState() {
@@ -863,6 +966,12 @@
         document.getElementById('fsubLockNotice').classList.toggle('d-none', !fsubReached);
         document.getElementById('inFsub').disabled = fsubReached;
         document.getElementById('btnAddFsub').disabled = fsubReached;
+
+        const adminChats = b.admin_chats || [];
+        fillRecSelect('selFsubRec', adminChats, fsubs.map(c => c.id));
+        fillRecSelect('selChdbRec', adminChats, []);
+        fillRecSelect('selVvipRec', adminChats, (b.vvip_channels || []).map(c => c.id));
+        if (fsubReached) document.getElementById('selFsubRec').disabled = true;
 
         document.getElementById('chdbBadge').textContent = b.chdb ? 'Terhubung' : 'Belum diset';
         document.getElementById('chdbBadge').className = 'pill ' + (b.chdb ? 'pill-ok' : 'pill-warn');
@@ -935,28 +1044,29 @@
     }
 
     function toggleProtect() { doUpdate({ action: 'protect', enabled: !curState.bot.protect }); }
-    function saveChdb() { const cid = parseInt(document.getElementById('inChdb').value.trim(), 10); if (isNaN(cid)) return showToast('Masukkan ID channel (-100...)', false); doUpdate({ action: 'set_chdb', channel_id: cid }); }
-    function delChdb() { if (confirm('Hapus Channel Database?')) doUpdate({ action: 'del_chdb' }); }
-    function addFsub() { const cid = parseInt(document.getElementById('inFsub').value.trim(), 10); if (isNaN(cid)) return showToast('Masukkan ID channel (-100...)', false); document.getElementById('inFsub').value = ''; doUpdate({ action: 'add_fsub', channel_id: cid }); }
-    function delFsub(cid) { if (confirm(`Hapus channel Force-Sub ${cid}?`)) doUpdate({ action: 'del_fsub', channel_id: cid }); }
-    function refreshFsub() { doUpdate({ action: 'refresh_fsub' }); }
-    function addAdmin() { const uid = parseInt(document.getElementById('inAdmin').value.trim(), 10); if (isNaN(uid) || uid <= 0) return showToast('Masukkan User ID valid.', false); document.getElementById('inAdmin').value = ''; doUpdate({ action: 'add_admin', user_id: uid }); }
-    function delAdmin(uid) { if (confirm(`Hapus admin ${uid}?`)) doUpdate({ action: 'del_admin', user_id: uid }); }
-    function saveStartText() { doUpdate({ action: 'set_start_text', text: document.getElementById('inStartText').value }); }
-    function resetStartText() { if (confirm('Reset Start Text ke default?')) doUpdate({ action: 'reset_start_text' }); }
+    function saveChdb(btn) { const cid = parseInt(document.getElementById('inChdb').value.trim(), 10); if (isNaN(cid)) return showToast('Masukkan ID channel (-100...)', false); doUpdate({ action: 'set_chdb', channel_id: cid }, btn, 'Menyimpan...'); }
+    function delChdb() { openConfirmModal({ title: 'Hapus Channel Database?', message: 'Bot tidak dapat menyimpan file baru sampai Channel Database diset ulang.', confirmText: 'Ya, Hapus', onConfirm: () => doUpdate({ action: 'del_chdb' }) }); }
+    function addFsub(btn) { const cid = parseInt(document.getElementById('inFsub').value.trim(), 10); if (isNaN(cid)) return showToast('Masukkan ID channel (-100...)', false); document.getElementById('inFsub').value = ''; doUpdate({ action: 'add_fsub', channel_id: cid }, btn, 'Menambahkan...'); }
+    function delFsub(cid) { openConfirmModal({ title: 'Hapus Channel Force-Sub?', message: `Channel ${cid} akan dihapus dari daftar wajib join bot.`, confirmText: 'Ya, Hapus', onConfirm: () => doUpdate({ action: 'del_fsub', channel_id: cid }) }); }
+    function refreshFsub(btn) { doUpdate({ action: 'refresh_fsub' }, btn, 'Memperbarui...'); }
+    function addAdmin(btn) { const uid = parseInt(document.getElementById('inAdmin').value.trim(), 10); if (isNaN(uid) || uid <= 0) return showToast('Masukkan User ID valid.', false); document.getElementById('inAdmin').value = ''; doUpdate({ action: 'add_admin', user_id: uid }, btn, 'Menambahkan...'); }
+    function delAdmin(uid) { openConfirmModal({ title: 'Hapus Admin Bot?', message: `User ID ${uid} akan dicabut akses adminnya dari bot ini.`, confirmText: 'Ya, Hapus', onConfirm: () => doUpdate({ action: 'del_admin', user_id: uid }) }); }
+    function saveStartText(btn) { doUpdate({ action: 'set_start_text', text: document.getElementById('inStartText').value }, btn, 'Menyimpan...'); }
+    function resetStartText() { openConfirmModal({ title: 'Reset Start Text?', message: 'Start Text akan dikembalikan ke teks sambutan default.', confirmText: 'Ya, Reset', variant: 'warn', onConfirm: () => doUpdate({ action: 'reset_start_text' }) }); }
     function toggleListMode() { doUpdate({ action: 'listmode', enabled: !curState.bot.listmode }); }
-    function saveListLink() { doUpdate({ action: 'set_link_listmode', text: document.getElementById('inListLink').value }); }
-    function saveButtonText() { doUpdate({ action: 'set_button_text', text: document.getElementById('inBtnText').value }); }
-    function resetButtonText() { if (confirm('Reset Button Text ke default?')) doUpdate({ action: 'reset_button_text' }); }
+    function saveListLink(btn) { doUpdate({ action: 'set_link_listmode', text: document.getElementById('inListLink').value }, btn, 'Menyimpan...'); }
+    function saveButtonText(btn) { doUpdate({ action: 'set_button_text', text: document.getElementById('inBtnText').value }, btn, 'Menyimpan...'); }
+    function resetButtonText() { openConfirmModal({ title: 'Reset Button Text?', message: 'Teks tombol Force-Sub akan dikembalikan ke default ("Join dulu").', confirmText: 'Ya, Reset', variant: 'warn', onConfirm: () => doUpdate({ action: 'reset_button_text' }) }); }
     function toggleVvip() { doUpdate({ action: 'vvip_toggle', enabled: !curState.bot.vvip_enabled }); }
-    function saveVvipText() { doUpdate({ action: 'set_vvip_text', text: document.getElementById('inVvipText').value }); }
-    function saveVvipPay() { doUpdate({ action: 'set_vvip_payment', text: document.getElementById('inVvipPay').value }); }
+    function saveVvipText(btn) { doUpdate({ action: 'set_vvip_text', text: document.getElementById('inVvipText').value }, btn, 'Menyimpan...'); }
+    function saveVvipPay(btn) { doUpdate({ action: 'set_vvip_payment', text: document.getElementById('inVvipPay').value }, btn, 'Menyimpan...'); }
 
     function onPickVvipQris(ev) {
         const file = ev.target.files && ev.target.files[0];
         ev.target.value = '';
         if (!file) return;
         if (!file.type.startsWith('image/')) return showToast('Pilih file gambar (PNG/JPG/WEBP).', false);
+        const btn = document.getElementById('btnUploadQris');
         const reader = new FileReader();
         reader.onload = () => {
             const img = new Image();
@@ -974,14 +1084,14 @@
                 ctx.fillRect(0, 0, w, h);
                 ctx.drawImage(img, 0, 0, w, h);
                 const dataUrl = cv.toDataURL('image/jpeg', 0.88);
-                await doUpdate({ action: 'set_vvip_qris', text: dataUrl });
+                await doUpdate({ action: 'set_vvip_qris', text: dataUrl }, btn, 'Mengupload...');
             };
             img.onerror = () => showToast('Gagal membaca file gambar.', false);
             img.src = reader.result;
         };
         reader.readAsDataURL(file);
     }
-    function delVvipQris() { if (confirm('Hapus gambar QRIS payment?')) doUpdate({ action: 'del_vvip_qris' }); }
+    function delVvipQris() { openConfirmModal({ title: 'Hapus Gambar QRIS?', message: 'Gambar QRIS payment akan dihapus dari menu pembayaran VVIP.', confirmText: 'Ya, Hapus', onConfirm: () => doUpdate({ action: 'del_vvip_qris' }) }); }
 
     function setBcRing(pct, done) {
         const circ = 351.86;
@@ -994,53 +1104,58 @@
         document.getElementById('bcStateTxt').textContent = done ? 'Selesai' : 'Mengirim';
     }
 
-    async function startBotBroadcast() {
+    function startBotBroadcast(btn) {
         const message = (document.getElementById('inBcMessage').value || '').trim();
         if (!message) return showToast('Tulis pesan broadcast terlebih dahulu.', false);
         const exclude_admins = document.getElementById('toggleBcSkipAdmin').classList.contains('on');
-        if (!confirm('Kirim broadcast ke semua pengguna bot sekarang?')) return;
-        try {
-            const r = await apiPost('/api/bot-settings/broadcast', { message, exclude_admins });
-            if (!r.success) return showToast(r.message || 'Gagal memulai broadcast.', false);
-            document.getElementById('bcModal').classList.remove('d-none');
-            document.getElementById('bcCloseBtn').classList.add('d-none');
-            document.getElementById('bcModalTitle').textContent = 'Mengirim Broadcast...';
-            document.getElementById('bcModalSub').textContent = `Total penerima: ${r.total} user`;
-            document.getElementById('bcSent').textContent = `0 / ${r.total}`;
-            document.getElementById('bcOk').textContent = '0';
-            document.getElementById('bcFail').textContent = '0';
-            setBcRing(0, false);
-            if (bcTimer) clearInterval(bcTimer);
-            const poll = async () => {
-                try {
-                    const st = await apiPost('/api/bot-settings/broadcast/status', { job_id: r.job_id });
-                    if (!st.success || !st.job) return;
-                    const j = st.job;
-                    const pct = j.total > 0 ? Math.round((j.sent / j.total) * 100) : 100;
-                    setBcRing(pct, j.done);
-                    document.getElementById('bcSent').textContent = `${j.sent} / ${j.total}`;
-                    document.getElementById('bcOk').textContent = j.success;
-                    document.getElementById('bcFail').textContent = j.failed;
-                    if (j.done) {
-                        clearInterval(bcTimer); bcTimer = null;
-                        document.getElementById('bcCloseBtn').classList.remove('d-none');
-                        document.getElementById('bcModalTitle').textContent = 'Broadcast Selesai!';
-                        document.getElementById('bcModalSub').textContent = j.message;
-                    }
-                } catch (_) {}
-            };
-            bcTimer = setInterval(poll, 700);
-            poll();
-        } catch (_) { showToast('Gagal menghubungi server.', false); }
+        openConfirmModal({
+            title: 'Kirim Broadcast Sekarang?',
+            message: 'Pesan akan dikirimkan ke seluruh pengguna bot ini.',
+            confirmText: 'Ya, Kirim',
+            variant: 'warn',
+            onConfirm: () => withBtnLoading(btn, 'Memulai...', async () => {
+                const r = await apiPost('/api/bot-settings/broadcast', { message, exclude_admins });
+                if (!r.success) return showToast(r.message || 'Gagal memulai broadcast.', false);
+                document.getElementById('bcModal').classList.remove('d-none');
+                document.getElementById('bcCloseBtn').classList.add('d-none');
+                document.getElementById('bcModalTitle').textContent = 'Mengirim Broadcast...';
+                document.getElementById('bcModalSub').textContent = `Total penerima: ${r.total} user`;
+                document.getElementById('bcSent').textContent = `0 / ${r.total}`;
+                document.getElementById('bcOk').textContent = '0';
+                document.getElementById('bcFail').textContent = '0';
+                setBcRing(0, false);
+                if (bcTimer) clearInterval(bcTimer);
+                const poll = async () => {
+                    try {
+                        const st = await apiPost('/api/bot-settings/broadcast/status', { job_id: r.job_id });
+                        if (!st.success || !st.job) return;
+                        const j = st.job;
+                        const pct = j.total > 0 ? Math.round((j.sent / j.total) * 100) : 100;
+                        setBcRing(pct, j.done);
+                        document.getElementById('bcSent').textContent = `${j.sent} / ${j.total}`;
+                        document.getElementById('bcOk').textContent = j.success;
+                        document.getElementById('bcFail').textContent = j.failed;
+                        if (j.done) {
+                            clearInterval(bcTimer); bcTimer = null;
+                            document.getElementById('bcCloseBtn').classList.remove('d-none');
+                            document.getElementById('bcModalTitle').textContent = 'Broadcast Selesai!';
+                            document.getElementById('bcModalSub').textContent = j.message;
+                        }
+                    } catch (_) {}
+                };
+                bcTimer = setInterval(poll, 700);
+                poll();
+            })
+        });
     }
     function closeBcModal() { if (bcTimer) { clearInterval(bcTimer); bcTimer = null; } document.getElementById('bcModal').classList.add('d-none'); }
 
-    function addVvipChannel() {
+    function addVvipChannel(btn) {
         const cid = parseInt(document.getElementById('inVvipChId').value.trim(), 10);
         const harga = parseInt(document.getElementById('inVvipChHarga').value.trim() || '0', 10);
         if (isNaN(cid)) return showToast('Masukkan ID channel VVIP (-100...)', false);
         document.getElementById('inVvipChId').value = ''; document.getElementById('inVvipChHarga').value = '';
-        doUpdate({ action: 'add_vvip_channel', channel_id: cid, harga });
+        doUpdate({ action: 'add_vvip_channel', channel_id: cid, harga }, btn, 'Menambahkan...');
     }
     function editVvipHarga(cid, cur) {
         const h = prompt(`Harga baru (Rp) untuk channel ${cid}:`, cur);
@@ -1048,12 +1163,12 @@
         const val = parseInt(h, 10); if (isNaN(val) || val < 0) return showToast('Harga tidak valid.', false);
         doUpdate({ action: 'set_vvip_harga', channel_id: cid, harga: val });
     }
-    function delVvipChannel(cid) { if (confirm(`Hapus channel VVIP ${cid}?`)) doUpdate({ action: 'del_vvip_channel', channel_id: cid }); }
-    function savePostText() { doUpdate({ action: 'set_post_text', text: document.getElementById('inPostText').value }); }
-    function delPostText() { doUpdate({ action: 'del_post_text' }); }
-    function savePostBtns() { doUpdate({ action: 'set_post_buttons', text: document.getElementById('inPostBtns').value }); }
-    function delPostBtns() { doUpdate({ action: 'del_post_buttons' }); }
-    function delPostMedia() { doUpdate({ action: 'del_post_media' }); }
+    function delVvipChannel(cid) { openConfirmModal({ title: 'Hapus Channel VVIP?', message: `Channel VVIP ${cid} akan dihapus dari daftar paket VVIP.`, confirmText: 'Ya, Hapus', onConfirm: () => doUpdate({ action: 'del_vvip_channel', channel_id: cid }) }); }
+    function savePostText(btn) { doUpdate({ action: 'set_post_text', text: document.getElementById('inPostText').value }, btn, 'Menyimpan...'); }
+    function delPostText() { openConfirmModal({ title: 'Hapus Teks Konten?', message: 'Teks pada Konten Editor akan dihapus.', confirmText: 'Ya, Hapus', onConfirm: () => doUpdate({ action: 'del_post_text' }) }); }
+    function savePostBtns(btn) { doUpdate({ action: 'set_post_buttons', text: document.getElementById('inPostBtns').value }, btn, 'Menyimpan...'); }
+    function delPostBtns() { openConfirmModal({ title: 'Hapus URL Buttons?', message: 'Semua tombol URL pada Konten Editor akan dihapus.', confirmText: 'Ya, Hapus', onConfirm: () => doUpdate({ action: 'del_post_buttons' }) }); }
+    function delPostMedia() { openConfirmModal({ title: 'Hapus Media Post?', message: 'Foto/video yang tersimpan di Konten Editor akan dihapus.', confirmText: 'Ya, Hapus', onConfirm: () => doUpdate({ action: 'del_post_media' }) }); }
 
     loadState();
 </script>

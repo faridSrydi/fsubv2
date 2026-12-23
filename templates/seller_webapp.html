@@ -144,6 +144,16 @@
             padding: 10px 0;
         }
         .tx-item:last-child { border-bottom: none; }
+        @keyframes modalFadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes modalPopIn { from { opacity: 0; transform: translateY(12px) scale(0.94); } to { opacity: 1; transform: translateY(0) scale(1); } }
+        .modal-backdrop-custom {
+            position: fixed; inset: 0; z-index: 1060;
+            background: rgba(15, 23, 42, 0.56);
+            backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+            display: flex; align-items: center; justify-content: center; padding: 16px;
+            animation: modalFadeIn 0.2s ease forwards;
+        }
+        .modal-pop { animation: modalPopIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
     </style>
 </head>
 <body>
@@ -232,6 +242,21 @@
         <div id="paneTx" class="panel"><div id="txList"></div></div>
         <div id="paneStl" class="panel d-none"><div id="stlList"></div></div>
         <div id="paneAct" class="panel d-none"><div id="actList"></div></div>
+    </div>
+</div>
+
+<!-- SMOOTH CONFIRM SETTLE MODAL -->
+<div id="settleModal" class="modal-backdrop-custom d-none" onclick="if(event.target===this) closeSettleModal()">
+    <div class="panel modal-pop text-center w-100 mb-0" style="max-width:360px;">
+        <div class="d-inline-flex align-items-center justify-content-center rounded-4 mb-2" style="width:52px;height:52px;background:#dbeafe;color:#2563eb;font-size:24px;">
+            <i class="bi bi-credit-card-2-front-fill"></i>
+        </div>
+        <h6 class="mb-1">Konfirmasi Pengajuan Setoran</h6>
+        <div id="settleModalMsg" class="text-muted small mb-3">-</div>
+        <div class="row g-2">
+            <div class="col-6"><button type="button" class="btn btn-outline-secondary btn-sm w-100 py-2 rounded-3" onclick="closeSettleModal()">Batal</button></div>
+            <div class="col-6"><button type="button" id="settleConfirmBtn" class="btn btn-primary btn-sm w-100 py-2 rounded-3 fw-semibold" onclick="confirmSettleNow()">Ya, Ajukan</button></div>
+        </div>
     </div>
 </div>
 
@@ -324,14 +349,20 @@
     window.__onSellerChartReady = () => { if (lastMonthlyPerf) renderSellerChart(lastMonthlyPerf); };
     window.addEventListener('DOMContentLoaded', () => { if (lastMonthlyPerf) renderSellerChart(lastMonthlyPerf); });
 
-    async function requestSettle() {
+    function requestSettle() {
         const initData = tg ? tg.initData : '';
         if (!initData) return;
-        const msg = `Ajukan konfirmasi setoran lunas sebesar ${fmtRp(lastUnpaidSummary.amount)} (${lastUnpaidSummary.count} transaksi, periode ${lastUnpaidSummary.period}) ke Owner?`;
-        if (!confirm(msg)) return;
-        const btn = document.getElementById('btnRequestSettle');
+        document.getElementById('settleModalMsg').textContent = `Ajukan konfirmasi setoran lunas sebesar ${fmtRp(lastUnpaidSummary.amount)} (${lastUnpaidSummary.count} transaksi, periode ${lastUnpaidSummary.period}) ke Owner?`;
+        document.getElementById('settleModal').classList.remove('d-none');
+    }
+    function closeSettleModal() { document.getElementById('settleModal').classList.add('d-none'); }
+    async function confirmSettleNow() {
+        const initData = tg ? tg.initData : '';
+        if (!initData) return closeSettleModal();
+        const btn = document.getElementById('settleConfirmBtn');
+        const prev = btn.innerHTML;
         btn.disabled = true;
-        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Mengirim ke Owner...';
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Mengirim...';
         try {
             const res = await fetch('/api/seller-webapp/settle', {
                 method: 'POST',
@@ -339,13 +370,15 @@
                 body: JSON.stringify({ init_data: initData })
             });
             const data = await res.json();
+            closeSettleModal();
             showInlineToast(data.message || (data.success ? 'Pengajuan setoran terkirim!' : 'Gagal mengajukan setoran.'));
             await loadMySales();
         } catch (_) {
+            closeSettleModal();
             showInlineToast('Gagal menghubungi server.');
         } finally {
             btn.disabled = false;
-            btn.innerHTML = '<i class="bi bi-credit-card-2-front-fill me-1"></i> Konfirmasi Sudah Setor';
+            btn.innerHTML = prev;
         }
     }
 

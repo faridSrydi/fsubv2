@@ -208,6 +208,52 @@ pub async fn api_bot_settings_state(
     let post_media = st.db.get_media_post(bid).await.ok().flatten();
     let post_buttons = st.db.get_button_post(bid).await.unwrap_or_default();
 
+    // Build deduplicated recommendation list of channels/groups where this bot is Admin
+    let mut rec_map: std::collections::BTreeMap<i64, Value> = std::collections::BTreeMap::new();
+    for ac in st.db.get_admin_chats(bid).await.unwrap_or_default() {
+        rec_map.insert(
+            ac.chat_id,
+            json!({
+                "id": ac.chat_id,
+                "title": ac.title,
+                "username": ac.username,
+                "chat_type": ac.chat_type
+            }),
+        );
+    }
+    if let Some(cid) = chdb {
+        rec_map.entry(cid).or_insert_with(|| {
+            json!({
+                "id": cid,
+                "title": chdb_title.clone().unwrap_or_else(|| format!("Channel {cid}")),
+                "username": "",
+                "chat_type": "channel"
+            })
+        });
+    }
+    for fc in &fsub_channels {
+        if let Some(cid) = fc.get("id").and_then(|v| v.as_i64()) {
+            let title = fc.get("title").and_then(|v| v.as_str()).unwrap_or("Channel");
+            rec_map.entry(cid).or_insert_with(|| {
+                json!({ "id": cid, "title": title, "username": "", "chat_type": "channel" })
+            });
+        }
+    }
+    for vc in &vvip_channels {
+        if let Some(cid) = vc.get("id").and_then(|v| v.as_i64()) {
+            let title = vc.get("title").and_then(|v| v.as_str()).unwrap_or("VVIP");
+            rec_map.entry(cid).or_insert_with(|| {
+                json!({ "id": cid, "title": title, "username": "", "chat_type": "channel" })
+            });
+        }
+    }
+    let mut admin_chats: Vec<Value> = rec_map.into_values().collect();
+    admin_chats.sort_by(|a, b| {
+        let ta = a.get("title").and_then(|v| v.as_str()).unwrap_or("").to_lowercase();
+        let tb = b.get("title").and_then(|v| v.as_str()).unwrap_or("").to_lowercase();
+        ta.cmp(&tb)
+    });
+
     Json(json!({
         "success": true,
         "brand": st.config.brand_name,
@@ -245,7 +291,8 @@ pub async fn api_bot_settings_state(
             "post_text": post_text,
             "post_has_media": post_media.is_some(),
             "post_media_type": post_media.as_ref().map(|m| m.media_type.as_str()).unwrap_or(""),
-            "post_buttons": post_buttons
+            "post_buttons": post_buttons,
+            "admin_chats": admin_chats
         }
     }))
     .into_response()
@@ -303,10 +350,18 @@ pub async fn api_bot_settings_update(
                 return err_msg("ID Channel/Grup harus diawali tanda minus (contoh: -1001234567890).");
             }
             if let Some(api) = st.bot.get_child_api(bid) {
-                if let Err(e) = api.get_chat(json!(cid)).await {
-                    return err_msg(&format!(
-                        "Bot belum menjadi admin di channel {cid} ({e}). Pastikan bot sudah dimasukkan sebagai admin terlebih dahulu."
-                    ));
+                match api.get_chat(json!(cid)).await {
+                    Ok(chat) => {
+                        let t = chat.get("title").and_then(|v| v.as_str()).unwrap_or("");
+                        let u = chat.get("username").and_then(|v| v.as_str()).unwrap_or("");
+                        let ct = chat.get("type").and_then(|v| v.as_str()).unwrap_or("channel");
+                        let _ = st.db.upsert_admin_chat(bid, cid, t, u, ct).await;
+                    }
+                    Err(e) => {
+                        return err_msg(&format!(
+                            "Bot belum menjadi admin di channel {cid} ({e}). Pastikan bot sudah dimasukkan sebagai admin terlebih dahulu."
+                        ));
+                    }
                 }
             }
             let _ = st.db.set_chdb(bid, cid).await;
@@ -331,10 +386,18 @@ pub async fn api_bot_settings_update(
                 return pro_locked_err();
             }
             if let Some(api) = st.bot.get_child_api(bid) {
-                if let Err(e) = api.get_chat(json!(cid)).await {
-                    return err_msg(&format!(
-                        "Bot tidak dapat mengakses channel {cid} ({e}). Jadikan bot sebagai Admin di channel tersebut dulu!"
-                    ));
+                match api.get_chat(json!(cid)).await {
+                    Ok(chat) => {
+                        let t = chat.get("title").and_then(|v| v.as_str()).unwrap_or("");
+                        let u = chat.get("username").and_then(|v| v.as_str()).unwrap_or("");
+                        let ct = chat.get("type").and_then(|v| v.as_str()).unwrap_or("channel");
+                        let _ = st.db.upsert_admin_chat(bid, cid, t, u, ct).await;
+                    }
+                    Err(e) => {
+                        return err_msg(&format!(
+                            "Bot tidak dapat mengakses channel {cid} ({e}). Jadikan bot sebagai Admin di channel tersebut dulu!"
+                        ));
+                    }
                 }
                 let _ = st.db.add_chfsub(bid, cid).await;
                 let _ = st.bot.reback_fsub(&api, bid).await;
@@ -529,10 +592,18 @@ pub async fn api_bot_settings_update(
                 return err_msg("ID Channel VVIP harus angka negatif (-100...).");
             };
             if let Some(api) = st.bot.get_child_api(bid) {
-                if let Err(e) = api.get_chat(json!(cid)).await {
-                    return err_msg(&format!(
-                        "Bot belum menjadi admin di channel VVIP {cid} ({e})."
-                    ));
+                match api.get_chat(json!(cid)).await {
+                    Ok(chat) => {
+                        let t = chat.get("title").and_then(|v| v.as_str()).unwrap_or("");
+                        let u = chat.get("username").and_then(|v| v.as_str()).unwrap_or("");
+                        let ct = chat.get("type").and_then(|v| v.as_str()).unwrap_or("channel");
+                        let _ = st.db.upsert_admin_chat(bid, cid, t, u, ct).await;
+                    }
+                    Err(e) => {
+                        return err_msg(&format!(
+                            "Bot belum menjadi admin di channel VVIP {cid} ({e})."
+                        ));
+                    }
                 }
             }
             let _ = st.db.add_channel_vvip(bid, cid).await;

@@ -159,11 +159,18 @@
             border-color: rgba(16,185,129,0.35);
             color: #34d399;
         }
+        .btn { transition: transform 0.14s ease, opacity 0.18s ease, background 0.18s ease; }
+        .btn:active:not(:disabled) { transform: scale(0.97); }
+        @keyframes modalFadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes modalPopIn { from { opacity: 0; transform: translateY(12px) scale(0.94); } to { opacity: 1; transform: translateY(0) scale(1); } }
         .modal-backdrop-custom {
             position: fixed; inset: 0; z-index: 1060;
-            background: rgba(15, 23, 42, 0.6);
+            background: rgba(15, 23, 42, 0.56);
+            backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
             display: flex; align-items: center; justify-content: center; padding: 16px;
+            animation: modalFadeIn 0.2s ease forwards;
         }
+        .modal-pop { animation: modalPopIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
         details {
             background: var(--surface);
             border: 1px solid var(--border);
@@ -282,8 +289,8 @@
 </div>
 
 <!-- MODAL GANTI BOT -->
-<div id="replaceModal" class="modal-backdrop-custom d-none">
-    <div class="panel w-100 mb-0" style="max-width:420px;">
+<div id="replaceModal" class="modal-backdrop-custom d-none" onclick="if(event.target===this) closeReplaceModal()">
+    <div class="panel modal-pop w-100 mb-0" style="max-width:420px;">
         <div class="d-flex justify-content-between align-items-center mb-3">
             <h6 class="mb-0"><i class="bi bi-arrow-left-right text-warning me-1"></i> Ganti Bot (Migrasi)</h6>
             <button class="btn btn-sm btn-outline-secondary rounded-3" onclick="closeReplaceModal()"><i class="bi bi-x-lg"></i></button>
@@ -407,7 +414,7 @@
                 <div class="row g-2">
                     <div class="col-6"><a class="btn btn-outline-blue btn-sm w-100" href="/bot-settings?bot_id=${b.bot_id}"><i class="bi bi-gear-fill me-1"></i> Setting Web</a></div>
                     <div class="col-6"><a class="btn btn-outline-secondary btn-sm w-100 rounded-3" href="https://t.me/${encodeURIComponent(b.username || '')}" target="_blank"><i class="bi bi-box-arrow-up-right me-1"></i> Buka Bot</a></div>
-                    <div class="col-6"><button class="btn btn-outline-secondary btn-sm w-100 rounded-3" onclick="restartMyBot(${b.bot_id})"><i class="bi bi-arrow-clockwise me-1"></i> Restart</button></div>
+                    <div class="col-6"><button class="btn btn-outline-secondary btn-sm w-100 rounded-3" onclick="restartMyBot(${b.bot_id}, this)"><i class="bi bi-arrow-clockwise me-1"></i> Restart</button></div>
                     <div class="col-6"><button class="btn btn-outline-warning btn-sm w-100 rounded-3" onclick="openReplaceModal(${b.bot_id}, '${esc(b.username || b.bot_id)}')"><i class="bi bi-arrow-left-right me-1"></i> Ganti Bot</button></div>
                 </div>
             </div>
@@ -419,7 +426,8 @@
         const preview = document.getElementById('tokenPreview');
         if (!token) return showAlert('Masukkan Bot Token terlebih dahulu.', 'err');
         const btn = document.getElementById('checkTokenBtn');
-        btn.disabled = true; btn.querySelector('span').textContent = '...';
+        const prev = btn.innerHTML;
+        btn.disabled = true; btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Cek...';
         try {
             const res = await apiPost('/api/webapp/check_token', { bot_token: token });
             if (res.success) {
@@ -427,7 +435,7 @@
                 document.getElementById('tokenPreviewText').textContent = res.bot.first_name + ' (@' + res.bot.username + ') • ID: ' + res.bot.id;
             } else { preview.classList.add('d-none'); showAlert(esc(res.message || 'Token tidak valid.'), 'err'); }
         } catch (_) { showAlert('Gagal memeriksa token.', 'err'); }
-        finally { btn.disabled = false; btn.querySelector('span').textContent = 'Cek'; }
+        finally { btn.disabled = false; btn.innerHTML = prev; }
     }
 
     async function submitDeploy() {
@@ -436,8 +444,8 @@
         const apiIdRaw = document.getElementById('deployApiId').value.trim();
         const apiHash = document.getElementById('deployApiHash').value.trim();
         const btn = document.getElementById('deploySubmitBtn');
-        const txt = document.getElementById('deploySubmitText');
-        btn.disabled = true; txt.textContent = 'Memverifikasi & Mengaktifkan Bot...';
+        const prev = btn.innerHTML;
+        btn.disabled = true; btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Memverifikasi &amp; Mengaktifkan Bot...';
         try {
             const res = await apiPost('/api/webapp/deploy', { bot_token: token, api_id: apiIdRaw ? parseInt(apiIdRaw, 10) : 0, api_hash: apiHash });
             if (res.success) {
@@ -447,13 +455,17 @@
                 await loadStatus(); switchTab('mybots');
             } else { showAlert(esc(res.message || 'Deploy gagal.'), 'err'); }
         } catch (_) { showAlert('Kesalahan jaringan saat deploy.', 'err'); }
-        finally { btn.disabled = false; txt.textContent = 'Deploy & Aktifkan Bot Sekarang'; }
+        finally { btn.disabled = false; btn.innerHTML = prev; }
     }
 
-    async function restartMyBot(botId) {
-        const res = await apiPost('/api/webapp/restart', { bot_id: botId });
-        showAlert(esc(res.message || (res.success ? 'Bot direstart.' : 'Gagal restart.')), res.success ? 'ok' : 'err');
-        await loadStatus();
+    async function restartMyBot(botId, btn) {
+        const prev = btn ? btn.innerHTML : '';
+        if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Restart...'; }
+        try {
+            const res = await apiPost('/api/webapp/restart', { bot_id: botId });
+            showAlert(esc(res.message || (res.success ? 'Bot direstart.' : 'Gagal restart.')), res.success ? 'ok' : 'err');
+            await loadStatus();
+        } finally { if (btn) { btn.disabled = false; btn.innerHTML = prev; } }
     }
     function openReplaceModal(botId, label) {
         replaceOldBotId = botId;
@@ -466,14 +478,14 @@
         const newToken = document.getElementById('replaceToken').value.trim();
         if (!newToken) return showAlert('Masukkan Bot Token baru.', 'err');
         const btn = document.getElementById('replaceSubmitBtn');
-        const txt = document.getElementById('replaceSubmitText');
-        btn.disabled = true; txt.textContent = 'Memindahkan Pengaturan...';
+        const prev = btn.innerHTML;
+        btn.disabled = true; btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Memindahkan Pengaturan...';
         try {
             const res = await apiPost('/api/webapp/replace', { old_bot_id: replaceOldBotId, new_bot_token: newToken });
             if (res.success) { closeReplaceModal(); showAlert(esc(res.message), 'ok'); await loadStatus(); }
             else { showAlert(esc(res.message || 'Gagal mengganti bot.'), 'err'); }
         } catch (_) { showAlert('Gagal menghubungi server.', 'err'); }
-        finally { btn.disabled = false; txt.textContent = 'Pindahkan & Aktifkan Bot Baru'; }
+        finally { btn.disabled = false; btn.innerHTML = prev; }
     }
 
     loadStatus();

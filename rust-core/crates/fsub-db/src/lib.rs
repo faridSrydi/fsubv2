@@ -65,6 +65,7 @@ struct HotCache {
     vvip_payment_text: DashMap<i64, CachedVal<String>>,
     vvip_payment_qris: DashMap<i64, CachedVal<Option<String>>>,
     fake_button: DashMap<i64, CachedVal<Option<String>>>,
+    admin_chats: DashMap<i64, CachedVal<Vec<AdminChatRecord>>>,
     runtime_webapp_url: DashMap<u8, CachedVal<Option<String>>>,
     known_users: DashMap<i64, HashSet<i64>>,
 }
@@ -331,6 +332,7 @@ impl AppDatabase {
         self.hot.vvip_payment_text.remove(&bot_id);
         self.hot.vvip_payment_qris.remove(&bot_id);
         self.hot.fake_button.remove(&bot_id);
+        self.hot.admin_chats.remove(&bot_id);
         self.hot.known_users.remove(&bot_id);
     }
 
@@ -738,6 +740,98 @@ impl AppDatabase {
             .get(&bot_id)
             .map(|v| v.clone())
             .unwrap_or_default()
+    }
+
+    // ==================== DETECTED ADMIN CHATS (`bot_admin_chats`) ====================
+
+    pub fn has_cached_admin_chat(&self, bot_id: i64, chat_id: i64) -> bool {
+        self.hot
+            .admin_chats
+            .get(&bot_id)
+            .and_then(|e| e.fresh())
+            .is_some_and(|list| list.iter().any(|c| c.chat_id == chat_id))
+    }
+
+    pub async fn upsert_admin_chat(
+        &self,
+        bot_id: i64,
+        chat_id: i64,
+        title: &str,
+        username: &str,
+        chat_type: &str,
+    ) -> Result<()> {
+        if chat_id >= 0 {
+            return Ok(());
+        }
+        let clean_title = if title.trim().is_empty() {
+            format!("Chat {chat_id}")
+        } else {
+            title.trim().to_string()
+        };
+        let clean_user = username.trim().trim_start_matches('@').to_string();
+        let clean_type = if chat_type.trim().is_empty() {
+            "channel".to_string()
+        } else {
+            chat_type.trim().to_string()
+        };
+        let coll: Collection<Document> = self.db().collection("bot_admin_chats");
+        coll.update_one(
+            doc! { "bot_id": bot_id, "chat_id": chat_id },
+            doc! {
+                "$set": {
+                    "bot_id": bot_id,
+                    "chat_id": chat_id,
+                    "title": &clean_title,
+                    "username": &clean_user,
+                    "chat_type": &clean_type,
+                    "updated_at": Utc::now().timestamp(),
+                }
+            },
+        )
+        .upsert(true)
+        .await?;
+        self.hot.admin_chats.remove(&bot_id);
+        Ok(())
+    }
+
+    pub async fn remove_admin_chat(&self, bot_id: i64, chat_id: i64) -> Result<()> {
+        let coll: Collection<Document> = self.db().collection("bot_admin_chats");
+        coll.delete_one(doc! { "bot_id": bot_id, "chat_id": chat_id })
+            .await?;
+        self.hot.admin_chats.remove(&bot_id);
+        Ok(())
+    }
+
+    pub async fn get_admin_chats(&self, bot_id: i64) -> Result<Vec<AdminChatRecord>> {
+        if let Some(v) = self.hot.admin_chats.get(&bot_id).and_then(|e| e.fresh()) {
+            return Ok(v);
+        }
+        let coll: Collection<Document> = self.db().collection("bot_admin_chats");
+        let mut cursor = coll.find(doc! { "bot_id": bot_id }).await?;
+        let mut out = Vec::new();
+        while let Some(d) = cursor.try_next().await? {
+            if let Some(cid) = get_i64_flex(&d, "chat_id").filter(|&c| c < 0) {
+                let title = d
+                    .get_str("title")
+                    .ok()
+                    .filter(|s| !s.trim().is_empty())
+                    .map(String::from)
+                    .unwrap_or_else(|| format!("Chat {cid}"));
+                let username = d.get_str("username").unwrap_or("").to_string();
+                let chat_type = d.get_str("chat_type").unwrap_or("channel").to_string();
+                out.push(AdminChatRecord {
+                    chat_id: cid,
+                    title,
+                    username,
+                    chat_type,
+                });
+            }
+        }
+        out.sort_by(|a, b| a.title.to_lowercase().cmp(&b.title.to_lowercase()));
+        self.hot
+            .admin_chats
+            .insert(bot_id, CachedVal::new(out.clone()));
+        Ok(out)
     }
 
     // ==================== START TEXT & BUTTON TEXT (`starttext`, `textbutton`) ====================

@@ -193,6 +193,12 @@ async fn build_fsub_buttons(
 const EXPIRED_REPLY_TEXT: &str = "The bot's active period has expired.";
 
 pub async fn handle_child_update(mgr: &BotManager, me: &BotMe, api: &TgBotApi, upd: &Value) {
+    // Always track when this bot is promoted to / demoted from Admin in any channel or group
+    if let Some(mcm) = upd.get("my_chat_member") {
+        handle_my_chat_member(mgr, me, mcm).await;
+        return;
+    }
+
     // Expired grace mode (< 30 days): bot stays alive in DB & polling so it can auto-revive on `/exfsub`,
     // while replying ONLY with the expired notice when interacted with.
     if mgr.db().is_bot_expired(me.id).await {
@@ -239,12 +245,54 @@ pub async fn handle_child_update(mgr: &BotManager, me: &BotMe, api: &TgBotApi, u
     }
 }
 
+async fn handle_my_chat_member(mgr: &BotManager, me: &BotMe, mcm: &Value) {
+    let chat_id = mcm.pointer("/chat/id").and_then(|v| v.as_i64()).unwrap_or(0);
+    if chat_id >= 0 {
+        return;
+    }
+    let chat_type = mcm
+        .pointer("/chat/type")
+        .and_then(|v| v.as_str())
+        .unwrap_or("channel");
+    let title = mcm
+        .pointer("/chat/title")
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
+    let username = mcm
+        .pointer("/chat/username")
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
+    let status = mcm
+        .pointer("/new_chat_member/status")
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
+
+    if status == "administrator" || status == "creator" {
+        let _ = mgr
+            .db()
+            .upsert_admin_chat(me.id, chat_id, title, username, chat_type)
+            .await;
+    } else if matches!(status, "left" | "kicked" | "member" | "restricted") {
+        let _ = mgr.db().remove_admin_chat(me.id, chat_id).await;
+    }
+}
+
 /// Exact `post_channel` parity: auto-adds `🔁 Share Link` button to every new post in `chdb`.
 async fn handle_channel_post(mgr: &BotManager, me: &BotMe, api: &TgBotApi, post: &Value) {
     let chat_id = post.pointer("/chat/id").and_then(|v| v.as_i64()).unwrap_or(0);
     let msg_id = post.get("message_id").and_then(|v| v.as_i64()).unwrap_or(0);
     if chat_id == 0 || msg_id == 0 {
         return;
+    }
+    // Opportunistically record channels where the bot receives channel_post (means bot is admin!)
+    if chat_id < 0 && !mgr.db().has_cached_admin_chat(me.id, chat_id) {
+        let title = post.pointer("/chat/title").and_then(|v| v.as_str()).unwrap_or("");
+        let username = post.pointer("/chat/username").and_then(|v| v.as_str()).unwrap_or("");
+        let chat_type = post.pointer("/chat/type").and_then(|v| v.as_str()).unwrap_or("channel");
+        let _ = mgr
+            .db()
+            .upsert_admin_chat(me.id, chat_id, title, username, chat_type)
+            .await;
     }
     let Ok(Some(chdb)) = mgr.db().get_chdb(me.id).await else {
         return;

@@ -22,6 +22,14 @@ pub struct MediaPostRecord {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AdminChatRecord {
+    pub chat_id: i64,
+    pub title: String,
+    pub username: String,
+    pub chat_type: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SellerRecord {
     pub seller_id: String,
     pub telegram_user_id: i64,
