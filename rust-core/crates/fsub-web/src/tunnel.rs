@@ -32,13 +32,23 @@ pub fn spawn_cloudflared_supervisor(
 
             let mut cmd = Command::new("cloudflared");
             if let Some(token) = &config.cloudflared_token {
-                info!("Starting Named Cloudflare Tunnel (stable domain mode)");
-                cmd.args(["tunnel", "--no-autoupdate", "run", "--token", token]);
-            } else {
-                info!(port = config.web_port, "Starting Quick Cloudflare Tunnel");
+                info!("Starting Named Cloudflare Tunnel (HTTP/2, stable domain mode)");
                 cmd.args([
                     "tunnel",
                     "--no-autoupdate",
+                    "--protocol",
+                    "http2",
+                    "run",
+                    "--token",
+                    token,
+                ]);
+            } else {
+                info!(port = config.web_port, "Starting Quick Cloudflare Tunnel (HTTP/2)");
+                cmd.args([
+                    "tunnel",
+                    "--no-autoupdate",
+                    "--protocol",
+                    "http2",
                     "--url",
                     &format!("http://127.0.0.1:{}", config.web_port),
                 ]);
@@ -67,6 +77,10 @@ pub fn spawn_cloudflared_supervisor(
                             let cf_url = m.as_str().to_string();
                             info!(url = %cf_url, "Cloudflare Tunnel active — saving runtime WEB_APP_URL to MongoDB");
                             let _ = db_clone.set_runtime_webapp_url(&cf_url).await;
+                        } else if line.contains("Registered tunnel connection") {
+                            info!(detail = %line.trim(), "Cloudflare Tunnel edge connected");
+                        } else if line.contains("ERR ") || line.contains("error") {
+                            warn!(detail = %line.trim(), "cloudflared stderr");
                         }
                     }
                 });
