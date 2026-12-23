@@ -7,8 +7,8 @@ pub use api::{
     apply_button_decor, build_post_keyboard, decode_data_url_image, decode_payload, encode_payload,
     escape_html, extract_button_text_and_emoji, extract_telegram_html,
     extract_telegram_html_with_offset, format_user_template, markdown_to_telegram_html,
-    normalize_button_style, normalize_custom_emoji_id, parse_post_button_specs, user_mention_html,
-    BotMe, TgBotApi,
+    normalize_button_style, normalize_custom_emoji_id, parse_button_text_and_emoji,
+    parse_post_button_specs, user_mention_html, BotMe, TgBotApi,
 };
 
 use anyhow::{anyhow, Result};
@@ -68,6 +68,7 @@ pub enum ConvState {
     AwaitListModeLink,
     AwaitStartText,
     AwaitButtonText,
+    AwaitChannelButtonText { channel_id: i64 },
     AwaitVvipText,
     AwaitVvipPaymentText,
     AwaitVvipChannel,
@@ -376,10 +377,10 @@ impl BotManager {
     pub async fn reback_fsub(&self, api: &TgBotApi, bot_id: i64) -> Vec<String> {
         let fsubs = self.db.get_chfsub(bot_id).await.unwrap_or_default();
         if fsubs.is_empty() {
-            self.db.set_linkfsub_cache(bot_id, Vec::new());
+            self.db.set_linkfsub_pairs_cache(bot_id, Vec::new());
             return Vec::new();
         }
-        let mut links = Vec::with_capacity(fsubs.len());
+        let mut pairs: Vec<(i64, String)> = Vec::with_capacity(fsubs.len());
         for ch_id in fsubs {
             match api.get_chat(json!(ch_id)).await {
                 Ok(chat) => {
@@ -388,15 +389,15 @@ impl BotManager {
                         .and_then(|v| v.as_str())
                         .filter(|s| !s.is_empty())
                     {
-                        links.push(inv.to_string());
+                        pairs.push((ch_id, inv.to_string()));
                     } else if let Some(uname) = chat
                         .get("username")
                         .and_then(|v| v.as_str())
                         .filter(|s| !s.is_empty())
                     {
-                        links.push(format!("https://t.me/{uname}"));
+                        pairs.push((ch_id, format!("https://t.me/{uname}")));
                     } else if let Ok(exported) = api.export_chat_invite_link(ch_id).await {
-                        links.push(exported);
+                        pairs.push((ch_id, exported));
                     } else {
                         let _ = self.db.remove_chfsub(bot_id, ch_id).await;
                     }
@@ -406,7 +407,8 @@ impl BotManager {
                 }
             }
         }
-        self.db.set_linkfsub_cache(bot_id, links.clone());
+        let links: Vec<String> = pairs.iter().map(|(_, l)| l.clone()).collect();
+        self.db.set_linkfsub_pairs_cache(bot_id, pairs);
         links
     }
 

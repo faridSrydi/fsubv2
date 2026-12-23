@@ -29,6 +29,14 @@ pub struct AdminChatRecord {
     pub chat_type: String,
 }
 
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct ButtonOverride {
+    /// Custom button text (empty = inherit global button_text). Supports `<tg-emoji ...>` tags.
+    pub text: String,
+    /// Optional color style override: `None` = inherit global, `Some("")` = Default, `Some("primary"|"success"|"danger")`.
+    pub style: Option<String>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SellerRecord {
     pub seller_id: String,

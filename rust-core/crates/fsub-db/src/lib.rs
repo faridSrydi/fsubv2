@@ -12,7 +12,7 @@ use futures::TryStreamExt;
 use mongodb::{Client as MongoClient, Collection, Database};
 use redis::aio::ConnectionManager as RedisConn;
 use redis::AsyncCommands;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::sync::RwLock;
@@ -60,6 +60,7 @@ struct HotCache {
     button_text: DashMap<i64, CachedVal<String>>,
     button_emoji_id: DashMap<i64, CachedVal<Option<String>>>,
     button_style: DashMap<i64, CachedVal<String>>,
+    button_overrides: DashMap<i64, CachedVal<HashMap<i64, ButtonOverride>>>,
     vvip_enabled: DashMap<i64, CachedVal<bool>>,
     vvip_text: DashMap<i64, CachedVal<String>>,
     vvip_channels: DashMap<i64, CachedVal<Vec<i64>>>,
@@ -82,6 +83,8 @@ pub struct AppDatabase {
     redis: Arc<RwLock<Option<RedisConn>>>,
     /// In-memory cache of `linkchfsub_{bot_id}` (replaces Redis-only storage in v1!)
     link_fsub_cache: Arc<DashMap<i64, Vec<String>>>,
+    /// In-memory cache of `(channel_id, invite_link)` pairs for exact per-button styling
+    link_fsub_pairs_cache: Arc<DashMap<i64, Vec<(i64, String)>>>,
     /// Fallback in-memory TTL store for `fake_seen_{bot_id}_{user_id}` when Redis is unavailable
     fake_seen_mem: Arc<DashMap<(i64, i64), Instant>>,
     /// Write-through cache of `expired.users` (`bot_id -> (Option<DateTime<Utc>>, cached_at)`)
@@ -138,6 +141,7 @@ impl AppDatabase {
             db_name: db_name.to_string(),
             redis: Arc::new(RwLock::new(redis_conn)),
             link_fsub_cache: Arc::new(DashMap::new()),
+            link_fsub_pairs_cache: Arc::new(DashMap::new()),
             fake_seen_mem: Arc::new(DashMap::new()),
             expired_cache: Arc::new(DashMap::new()),
             hot: Arc::new(HotCache::default()),
@@ -778,6 +782,19 @@ impl AppDatabase {
             .unwrap_or_default()
     }
 
+    pub fn set_linkfsub_pairs_cache(&self, bot_id: i64, pairs: Vec<(i64, String)>) {
+        let links: Vec<String> = pairs.iter().map(|(_, l)| l.clone()).collect();
+        self.link_fsub_cache.insert(bot_id, links);
+        self.link_fsub_pairs_cache.insert(bot_id, pairs);
+    }
+
+    pub fn get_linkfsub_pairs_cache(&self, bot_id: i64) -> Vec<(i64, String)> {
+        self.link_fsub_pairs_cache
+            .get(&bot_id)
+            .map(|v| v.clone())
+            .unwrap_or_default()
+    }
+
     // ==================== DETECTED ADMIN CHATS (`bot_admin_chats`) ====================
 
     pub fn has_cached_admin_chat(&self, bot_id: i64, chat_id: i64) -> bool {
@@ -945,7 +962,119 @@ impl AppDatabase {
         self.hot
             .button_style
             .insert(bot_id, CachedVal::new(String::new()));
+        self.hot
+            .button_overrides
+            .insert(bot_id, CachedVal::new(HashMap::new()));
         Ok(r.deleted_count > 0)
+    }
+
+    pub async fn get_button_overrides(&self, bot_id: i64) -> Result<HashMap<i64, ButtonOverride>> {
+        if let Some(v) = self
+            .hot
+            .button_overrides
+            .get(&bot_id)
+            .and_then(|e| e.fresh())
+        {
+            return Ok(v);
+        }
+        let coll: Collection<Document> = self.db().collection("textbutton");
+        let d_opt = coll.find_one(doc! { "bot_id": bot_id }).await?;
+        let mut map = HashMap::new();
+        if let Some(d) = d_opt {
+            if let Ok(pc) = d.get_document("per_channel") {
+                for (k, v) in pc.iter() {
+                    let Ok(cid) = k.parse::<i64>() else {
+                        continue;
+                    };
+                    let Some(sub) = v.as_document() else {
+                        continue;
+                    };
+                    let text = sub.get_str("text").unwrap_or("").trim().to_string();
+                    let style = sub.get_str("style").ok().map(|s| match s.trim().to_ascii_lowercase().as_str() {
+                        "primary" | "blue" | "biru" => "primary".to_string(),
+                        "success" | "green" | "hijau" => "success".to_string(),
+                        "danger" | "red" | "merah" => "danger".to_string(),
+                        _ => String::new(),
+                    });
+                    if !text.is_empty() || style.is_some() {
+                        map.insert(cid, ButtonOverride { text, style });
+                    }
+                }
+            }
+        }
+        self.hot
+            .button_overrides
+            .insert(bot_id, CachedVal::new(map.clone()));
+        Ok(map)
+    }
+
+    pub async fn set_channel_button_override(
+        &self,
+        bot_id: i64,
+        channel_id: i64,
+        text: Option<&str>,
+        style: Option<&str>,
+    ) -> Result<()> {
+        let mut current = self.get_button_overrides(bot_id).await.unwrap_or_default();
+        let entry = current.entry(channel_id).or_default();
+        if let Some(t) = text {
+            entry.text = t.trim().to_string();
+        }
+        if let Some(st) = style {
+            let trimmed = st.trim().to_ascii_lowercase();
+            if trimmed == "inherit" {
+                entry.style = None;
+            } else {
+                let norm = match trimmed.as_str() {
+                    "primary" | "blue" | "biru" => "primary".to_string(),
+                    "success" | "green" | "hijau" => "success".to_string(),
+                    "danger" | "red" | "merah" => "danger".to_string(),
+                    _ => String::new(),
+                };
+                entry.style = Some(norm);
+            }
+        }
+        let field_key = format!("per_channel.{channel_id}");
+        let coll: Collection<Document> = self.db().collection("textbutton");
+        if entry.text.is_empty() && entry.style.is_none() {
+            current.remove(&channel_id);
+            coll.update_one(
+                doc! { "bot_id": bot_id },
+                doc! { "$unset": { &field_key: "" } },
+            )
+            .await?;
+        } else {
+            let mut sub = doc! { "text": &entry.text };
+            if let Some(ref s) = entry.style {
+                sub.insert("style", s);
+            }
+            coll.update_one(
+                doc! { "bot_id": bot_id },
+                doc! { "$set": { &field_key: sub } },
+            )
+            .upsert(true)
+            .await?;
+        }
+        self.hot
+            .button_overrides
+            .insert(bot_id, CachedVal::new(current));
+        Ok(())
+    }
+
+    pub async fn remove_channel_button_override(&self, bot_id: i64, channel_id: i64) -> Result<()> {
+        let mut current = self.get_button_overrides(bot_id).await.unwrap_or_default();
+        current.remove(&channel_id);
+        let field_key = format!("per_channel.{channel_id}");
+        let coll: Collection<Document> = self.db().collection("textbutton");
+        coll.update_one(
+            doc! { "bot_id": bot_id },
+            doc! { "$unset": { &field_key: "" } },
+        )
+        .await?;
+        self.hot
+            .button_overrides
+            .insert(bot_id, CachedVal::new(current));
+        Ok(())
     }
 
     pub async fn set_button_emoji_id(&self, bot_id: i64, emoji_id: Option<&str>) -> Result<()> {

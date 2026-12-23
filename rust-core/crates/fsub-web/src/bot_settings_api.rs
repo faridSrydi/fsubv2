@@ -8,7 +8,6 @@ use chrono::Utc;
 use chrono_tz::Asia::Jakarta;
 use fsub_bot::{
     decode_data_url_image, markdown_to_telegram_html, normalize_button_style,
-    normalize_custom_emoji_id,
 };
 use fsub_db::is_pro_plan;
 use serde::Deserialize;
@@ -182,6 +181,7 @@ pub async fn api_bot_settings_state(
     let admins = st.db.get_admins(bid).await.unwrap_or_default();
     let fsub_ids = st.db.get_chfsub(bid).await.unwrap_or_default();
     let fsub_links = st.db.get_linkfsub_cache(bid);
+    let button_overrides = st.db.get_button_overrides(bid).await.unwrap_or_default();
     let mut fsub_channels = Vec::with_capacity(fsub_ids.len());
     for (idx, cid) in fsub_ids.iter().copied().enumerate() {
         let title = if let Some(t) = title_map.get(&cid) {
@@ -200,7 +200,14 @@ pub async fn api_bot_settings_state(
             format!("Channel {cid}")
         };
         let link = fsub_links.get(idx).cloned().unwrap_or_default();
-        fsub_channels.push(json!({ "id": cid, "title": title, "link": link }));
+        let ov = button_overrides.get(&cid);
+        fsub_channels.push(json!({
+            "id": cid,
+            "title": title,
+            "link": link,
+            "button_text": ov.map(|o| o.text.as_str()).unwrap_or(""),
+            "button_style": ov.and_then(|o| o.style.as_deref()),
+        }));
     }
 
     let start_text = st.db.get_start_text(bid).await.unwrap_or_default();
@@ -674,22 +681,43 @@ pub async fn api_bot_settings_update(
             if txt.is_empty() {
                 return err_msg("Teks button tidak boleh kosong.");
             }
-            if let Some(raw_eid) = req.emoji_id.as_deref() {
-                let trimmed = raw_eid.trim();
-                if trimmed.is_empty() {
-                    let _ = st.db.set_button_emoji_id(bid, None).await;
-                } else if let Some(valid_id) = normalize_custom_emoji_id(trimmed) {
-                    let _ = st.db.set_button_emoji_id(bid, Some(&valid_id)).await;
-                } else {
-                    return err_msg("ID Emoji Premium tidak valid (harus angka 10-24 digit atau kosongkan).");
-                }
-            }
+            let _ = st.db.set_button_text(bid, txt).await;
+            let _ = st.db.set_button_emoji_id(bid, None).await;
             if let Some(raw_style) = req.style.as_deref() {
                 let norm = normalize_button_style(raw_style);
                 let _ = st.db.set_button_style(bid, &norm).await;
             }
-            let _ = st.db.set_button_text(bid, txt).await;
-            ok_msg("Pengaturan tombol berhasil diperbarui.".to_string())
+            ok_msg("Pengaturan tombol default berhasil disimpan.".to_string())
+        }
+
+        "set_channel_button" => {
+            if !ctx.is_pro {
+                return pro_locked_err();
+            }
+            let Some(cid) = req.channel_id.filter(|&c| c < 0) else {
+                return err_msg("ID Channel tidak valid.");
+            };
+            let _ = st
+                .db
+                .set_channel_button_override(
+                    bid,
+                    cid,
+                    req.text.as_deref(),
+                    req.style.as_deref(),
+                )
+                .await;
+            ok_msg("Pengaturan tombol channel berhasil disimpan.".to_string())
+        }
+
+        "reset_channel_button" => {
+            if !ctx.is_pro {
+                return pro_locked_err();
+            }
+            let Some(cid) = req.channel_id.filter(|&c| c < 0) else {
+                return err_msg("ID Channel tidak valid.");
+            };
+            let _ = st.db.remove_channel_button_override(bid, cid).await;
+            ok_msg("Tombol channel dikembalikan ke default.".to_string())
         }
 
         "set_button_style" => {
@@ -706,7 +734,7 @@ pub async fn api_bot_settings_update(
                 return pro_locked_err();
             }
             let _ = st.db.remove_button_text(bid).await;
-            ok_msg("Button text, emoji & warna dikembalikan ke default.".to_string())
+            ok_msg("Semua pengaturan tombol dikembalikan ke default.".to_string())
         }
 
         "vvip_toggle" => {

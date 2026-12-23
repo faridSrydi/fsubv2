@@ -742,56 +742,20 @@ pub fn extract_telegram_html(msg: &Value) -> String {
     extract_telegram_html_with_offset(msg, 0)
 }
 
-/// Extract `(button_label, optional_custom_emoji_id)` from a user message for Button Text.
-/// Supports BOTH native Telegram premium emoji entities AND pasted `<tg-emoji emoji-id="...">...</tg-emoji>`.
-pub fn extract_button_text_and_emoji(msg: &Value) -> (String, Option<String>) {
-    let raw = msg.get("text").and_then(|v| v.as_str()).unwrap_or("").trim();
-    if raw.is_empty() {
+/// Parse a stored button text string (which may contain `<tg-emoji emoji-id="...">...</tg-emoji>`
+/// or `<emoji id=...>...</emoji>`) into `(clean_button_label, optional_custom_emoji_id)`.
+pub fn parse_button_text_and_emoji(raw: &str) -> (String, Option<String>) {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
         return (String::new(), None);
     }
-
-    // 1. Check native Telegram `custom_emoji` entity
-    if let Some(entities) = msg.get("entities").and_then(|v| v.as_array()) {
-        for ent in entities {
-            if ent.get("type").and_then(|v| v.as_str()) == Some("custom_emoji") {
-                if let Some(cid) = ent
-                    .get("custom_emoji_id")
-                    .and_then(|v| v.as_str())
-                    .and_then(normalize_custom_emoji_id)
-                {
-                    let off = ent.get("offset").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
-                    let len = ent.get("length").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
-                    let u16s: Vec<u16> = msg
-                        .get("text")
-                        .and_then(|v| v.as_str())
-                        .unwrap_or("")
-                        .encode_utf16()
-                        .collect();
-                    let s = off.min(u16s.len());
-                    let e = (off + len).min(u16s.len());
-                    let mut remaining = Vec::with_capacity(u16s.len());
-                    remaining.extend_from_slice(&u16s[..s]);
-                    remaining.extend_from_slice(&u16s[e..]);
-                    let stripped = String::from_utf16_lossy(&remaining).trim().to_string();
-                    let label = if stripped.is_empty() {
-                        raw.to_string()
-                    } else {
-                        stripped
-                    };
-                    return (label, Some(cid));
-                }
-            }
-        }
-    }
-
-    // 2. Also support pasted `<tg-emoji emoji-id="12345">...</tg-emoji>` or `<emoji id=12345>...</emoji>`
     let re = regex::Regex::new(
         r#"(?i)<(?:tg-emoji\s+emoji-id|emoji\s+id)=["']?(\d{10,24})["']?[^>]*>.*?</(?:tg-emoji|emoji)>"#,
     )
     .unwrap();
-    if let Some(caps) = re.captures(raw) {
+    if let Some(caps) = re.captures(trimmed) {
         let cid = caps.get(1).map(|m| m.as_str().to_string());
-        let stripped = re.replace(raw, "").trim().to_string();
+        let stripped = re.replace_all(trimmed, "").trim().to_string();
         let label = if stripped.is_empty() {
             "Join dulu".to_string()
         } else {
@@ -799,8 +763,14 @@ pub fn extract_button_text_and_emoji(msg: &Value) -> (String, Option<String>) {
         };
         return (label, cid);
     }
+    (trimmed.to_string(), None)
+}
 
-    (raw.to_string(), None)
+/// Extract `(button_label, optional_custom_emoji_id)` from a user message for Button Text.
+/// Supports BOTH native Telegram premium emoji entities AND pasted `<tg-emoji emoji-id="...">...</tg-emoji>`.
+pub fn extract_button_text_and_emoji(msg: &Value) -> (String, Option<String>) {
+    let html = extract_telegram_html(msg);
+    parse_button_text_and_emoji(&html)
 }
 
 /// Normalize Pyrogram `<emoji id=12345>X</emoji>` tags to Bot API `<tg-emoji emoji-id="12345">X</tg-emoji>`.

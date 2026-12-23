@@ -1,8 +1,8 @@
 use crate::fonts::{gens_font, FONT_PAGE_0, FONT_PAGE_1};
 use crate::{
     apply_button_decor, build_post_keyboard, decode_payload, encode_payload, escape_html,
-    extract_button_text_and_emoji, extract_telegram_html, extract_telegram_html_with_offset,
-    format_user_template, markdown_to_telegram_html, normalize_button_style,
+    extract_telegram_html, extract_telegram_html_with_offset, format_user_template,
+    markdown_to_telegram_html, normalize_button_style, parse_button_text_and_emoji,
     parse_post_button_specs, user_mention_html, BotManager, BotMe, ConvState, TgBotApi,
 };
 use chrono_tz::Asia::Jakarta;
@@ -147,40 +147,73 @@ async fn build_fsub_buttons(
     retry_payload: Option<&str>,
 ) -> Value {
     let mut rows: Vec<Vec<Value>> = Vec::new();
-    let btn_text = mgr
+    let raw_btn_text = mgr
         .db()
         .get_button_text(me.id)
         .await
         .unwrap_or_else(|_| "Join dulu".into());
-    let btn_emoji_id = mgr.db().get_button_emoji_id(me.id).await.ok().flatten();
-    let btn_style = mgr.db().get_button_style(me.id).await.unwrap_or_default();
-    let style_opt = (!btn_style.is_empty()).then_some(btn_style.as_str());
-    let emoji_opt = btn_emoji_id.as_deref();
-    let make_join_btn = |url: String| -> Value {
-        apply_button_decor(json!({"text": btn_text, "url": url}), style_opt, emoji_opt)
+    let (default_label, parsed_default_emoji) = parse_button_text_and_emoji(&raw_btn_text);
+    let legacy_emoji = mgr.db().get_button_emoji_id(me.id).await.ok().flatten();
+    let default_emoji = parsed_default_emoji.or(legacy_emoji);
+    let default_style = mgr.db().get_button_style(me.id).await.unwrap_or_default();
+    let overrides = mgr.db().get_button_overrides(me.id).await.unwrap_or_default();
+
+    let default_style_opt = (!default_style.is_empty()).then_some(default_style.as_str());
+    let make_default_btn = |url: String| -> Value {
+        apply_button_decor(
+            json!({"text": default_label, "url": url}),
+            default_style_opt,
+            default_emoji.as_deref(),
+        )
     };
     let is_priv = is_bot_admin_or_owner(mgr, me.id, user_id).await;
 
     // 1. Fake button FIRST for normal users (exact button.py behavior!)
     if !is_priv {
         if let Ok(Some(fake_link)) = mgr.db().get_fake_button(me.id).await {
-            rows.push(vec![make_join_btn(fake_link)]);
+            rows.push(vec![make_default_btn(fake_link)]);
         }
     }
 
-    // 2. List Mode single addlist button OR 2-column invite link grid
+    // 2. List Mode single addlist button OR 2-column invite link grid with per-channel custom text/emoji/color
     let list_mode = mgr.db().get_listmode(me.id).await.unwrap_or(false);
     if list_mode {
         if let Ok(Some(url)) = mgr.db().get_link_listmode(me.id).await {
-            rows.push(vec![make_join_btn(url)]);
+            rows.push(vec![make_default_btn(url)]);
         }
     } else {
-        let links = mgr.db().get_linkfsub_cache(me.id);
+        let pairs = mgr.db().get_linkfsub_pairs_cache(me.id);
         let mut temp = Vec::new();
-        for (idx, link) in links.into_iter().enumerate() {
-            temp.push(make_join_btn(link));
-            if (idx + 1) % 2 == 0 {
-                rows.push(std::mem::take(&mut temp));
+        if !pairs.is_empty() {
+            for (idx, (ch_id, link)) in pairs.into_iter().enumerate() {
+                let (lbl, emo_opt, st_val) = if let Some(ov) = overrides.get(&ch_id) {
+                    let (l, e) = if !ov.text.trim().is_empty() {
+                        parse_button_text_and_emoji(&ov.text)
+                    } else {
+                        (default_label.clone(), default_emoji.clone())
+                    };
+                    let st = ov.style.clone().unwrap_or_else(|| default_style.clone());
+                    (l, e, st)
+                } else {
+                    (default_label.clone(), default_emoji.clone(), default_style.clone())
+                };
+                let st_opt = (!st_val.is_empty()).then_some(st_val.as_str());
+                temp.push(apply_button_decor(
+                    json!({"text": lbl, "url": link}),
+                    st_opt,
+                    emo_opt.as_deref(),
+                ));
+                if (idx + 1) % 2 == 0 {
+                    rows.push(std::mem::take(&mut temp));
+                }
+            }
+        } else {
+            let links = mgr.db().get_linkfsub_cache(me.id);
+            for (idx, link) in links.into_iter().enumerate() {
+                temp.push(make_default_btn(link));
+                if (idx + 1) % 2 == 0 {
+                    rows.push(std::mem::take(&mut temp));
+                }
             }
         }
         if !temp.is_empty() {
@@ -195,7 +228,7 @@ async fn build_fsub_buttons(
                 "text": "Coba Lagi",
                 "url": format!("https://t.me/{}?start={payload}", me.username)
             }),
-            style_opt,
+            default_style_opt,
             None,
         )]);
     } else {
@@ -1091,22 +1124,54 @@ async fn handle_conv_input(
 
         ConvState::AwaitButtonText => {
             let back = json!({"inline_keyboard": [[{"text": "🔙 Kembali", "callback_data": "cb_setting_buttontext"}]]});
-            let (btn_label, btn_emoji) = extract_button_text_and_emoji(msg);
+            let html_text = extract_telegram_html(msg);
+            let (btn_label, btn_emoji) = parse_button_text_and_emoji(&html_text);
             if btn_label.is_empty() {
                 let _ = api.send_html(user_id, "😤 Format Text tidak valid!", Some(back), Some(msg_id), true, None).await;
                 return;
             }
-            let _ = mgr.db().set_button_text(me.id, &btn_label).await;
-            let _ = mgr.db().set_button_emoji_id(me.id, btn_emoji.as_deref()).await;
+            let _ = mgr.db().set_button_text(me.id, &html_text).await;
+            let _ = mgr.db().set_button_emoji_id(me.id, None).await;
             let emoji_note = match btn_emoji {
-                Some(ref eid) => format!("\n✨ Emoji Premium terdeteksi: <tg-emoji emoji-id=\"{eid}\">⭐</tg-emoji> (<code>{eid}</code>)"),
+                Some(ref eid) => format!(" (<tg-emoji emoji-id=\"{eid}\">⭐</tg-emoji>)"),
                 None => String::new(),
             };
             let _ = api
                 .send_html(
                     user_id,
                     &format!(
-                        "✅ <b>Text Button</b> berhasil diset ke <b>{}</b>{emoji_note}\n\nLihat hasil di /start",
+                        "✅ <b>Text Button Default</b> berhasil diset ke <b>{}</b>{emoji_note}\n\nLihat hasil di /start",
+                        escape_html(&btn_label)
+                    ),
+                    Some(back),
+                    Some(msg_id),
+                    true,
+                    None,
+                )
+                .await;
+        }
+
+        ConvState::AwaitChannelButtonText { channel_id } => {
+            let back = json!({"inline_keyboard": [[{"text": "🔙 Kembali", "callback_data": format!("cb_btn_ch {channel_id}")}]]});
+            let html_text = extract_telegram_html(msg);
+            let (btn_label, btn_emoji) = parse_button_text_and_emoji(&html_text);
+            if btn_label.is_empty() {
+                let _ = api.send_html(user_id, "😤 Format Text tidak valid!", Some(back), Some(msg_id), true, None).await;
+                return;
+            }
+            let _ = mgr
+                .db()
+                .set_channel_button_override(me.id, channel_id, Some(&html_text), None)
+                .await;
+            let emoji_note = match btn_emoji {
+                Some(ref eid) => format!(" (<tg-emoji emoji-id=\"{eid}\">⭐</tg-emoji>)"),
+                None => String::new(),
+            };
+            let _ = api
+                .send_html(
+                    user_id,
+                    &format!(
+                        "✅ <b>Text Button</b> channel <code>{channel_id}</code> berhasil diset ke <b>{}</b>{emoji_note}",
                         escape_html(&btn_label)
                     ),
                     Some(back),
@@ -1930,6 +1995,17 @@ async fn handle_child_callback(mgr: &BotManager, me: &BotMe, api: &TgBotApi, cb:
             let _ = api.edit_html(chat_id, msg_id, "↪️ Text, Emoji &amp; Warna <b>Button</b> berhasil di set ke <b>Default</b>", Some(kb), true).await;
         }
 
+        "cb_custom_per_button" => {
+            let plan = mgr.db().get_plan(me.id).await.unwrap_or_else(|_| "fsub".into());
+            if !is_pro_plan(&plan) {
+                api.answer_callback(cb_id, "⭐ Fitur khusus Fsub Pro.", true).await;
+                return;
+            }
+            api.answer_callback(cb_id, "", false).await;
+            mgr.clear_conv_state(me.id, user_id);
+            render_per_button_list(mgr, me.id, api, chat_id, msg_id).await;
+        }
+
         // --- MODE VVIP (PRO) ---
         "cb_setting_modevvip" => {
             let plan = mgr.db().get_plan(me.id).await.unwrap_or_else(|_| "fsub".into());
@@ -2247,8 +2323,56 @@ async fn handle_child_callback(mgr: &BotManager, me: &BotMe, api: &TgBotApi, cb:
                     "danger" => "Merah",
                     _ => "Default",
                 };
-                api.answer_callback(cb_id, &format!("✅ Warna tombol diubah ke {lbl}"), false).await;
+                api.answer_callback(cb_id, &format!("✅ Warna tombol default diubah ke {lbl}"), false).await;
                 render_button_text_setting(mgr, me.id, api, chat_id, msg_id).await;
+            } else if let Some(cid_s) = other.strip_prefix("cb_btn_ch ") {
+                if let Ok(cid) = cid_s.trim().parse::<i64>() {
+                    api.answer_callback(cb_id, "", false).await;
+                    mgr.clear_conv_state(me.id, user_id);
+                    render_channel_button_setting(mgr, me.id, cid, api, chat_id, msg_id).await;
+                }
+            } else if let Some(cid_s) = other.strip_prefix("cb_edit_btn_ch ") {
+                if let Ok(cid) = cid_s.trim().parse::<i64>() {
+                    api.answer_callback(cb_id, "", false).await;
+                    mgr.set_conv_state(me.id, user_id, ConvState::AwaitChannelButtonText { channel_id: cid });
+                    let kb = json!({"inline_keyboard": [[{"text": "❌ Batalkan", "callback_data": format!("cb_btn_ch {cid}")}]]});
+                    let _ = api
+                        .edit_html(
+                            chat_id,
+                            msg_id,
+                            &format!(
+                                "👉 <b>Kirimkan Teks Tombol</b> khusus untuk channel <code>{cid}</code>.\n\n\
+                                 ✨ Bisa langsung sertakan emoji premium di depan teks!"
+                            ),
+                            Some(kb),
+                            true,
+                        )
+                        .await;
+                }
+            } else if let Some(rest) = other.strip_prefix("btn_ch_style ") {
+                let mut sp = rest.split_whitespace();
+                if let (Some(cid_s), Some(st_raw)) = (sp.next(), sp.next()) {
+                    if let Ok(cid) = cid_s.parse::<i64>() {
+                        let _ = mgr
+                            .db()
+                            .set_channel_button_override(me.id, cid, None, Some(st_raw))
+                            .await;
+                        let lbl = match normalize_button_style(st_raw).as_str() {
+                            "primary" => "Biru",
+                            "success" => "Hijau",
+                            "danger" => "Merah",
+                            _ => "Default",
+                        };
+                        api.answer_callback(cb_id, &format!("✅ Warna tombol diubah ke {lbl}"), false).await;
+                        render_channel_button_setting(mgr, me.id, cid, api, chat_id, msg_id).await;
+                    }
+                }
+            } else if let Some(cid_s) = other.strip_prefix("btn_ch_reset ") {
+                if let Ok(cid) = cid_s.trim().parse::<i64>() {
+                    let _ = mgr.db().remove_channel_button_override(me.id, cid).await;
+                    api.answer_callback(cb_id, "↪️ Dikembalikan ke default", false).await;
+                    render_channel_button_setting(mgr, me.id, cid, api, chat_id, msg_id).await;
+                }
             } else if let Some(aid_s) = other.strip_prefix("cb_hapus_admin ") {
                 if let Ok(aid) = aid_s.trim().parse::<i64>() {
                     api.answer_callback(cb_id, "", false).await;
@@ -2541,8 +2665,10 @@ async fn render_button_text_setting(
     chat_id: i64,
     msg_id: i64,
 ) {
-    let cur = mgr.db().get_button_text(bot_id).await.unwrap_or_default();
-    let emoji_id = mgr.db().get_button_emoji_id(bot_id).await.ok().flatten();
+    let raw_cur = mgr.db().get_button_text(bot_id).await.unwrap_or_default();
+    let (cur_label, parsed_emoji) = parse_button_text_and_emoji(&raw_cur);
+    let legacy_emoji = mgr.db().get_button_emoji_id(bot_id).await.ok().flatten();
+    let emoji_id = parsed_emoji.or(legacy_emoji);
     let style = mgr.db().get_button_style(bot_id).await.unwrap_or_default();
     let style_label = match style.as_str() {
         "primary" => "Biru (Primary)",
@@ -2550,36 +2676,135 @@ async fn render_button_text_setting(
         "danger" => "Merah (Danger)",
         _ => "Default",
     };
-    let emoji_line = match &emoji_id {
-        Some(eid) => format!("<tg-emoji emoji-id=\"{eid}\">⭐</tg-emoji> (<code>{eid}</code>)"),
-        None => "Tidak diset".to_string(),
-    };
     let preview_btn = apply_button_decor(
-        json!({"text": format!("Preview: {cur}"), "callback_data": "cb_alert_dua"}),
+        json!({"text": format!("Preview: {cur_label}"), "callback_data": "cb_alert_dua"}),
         (!style.is_empty()).then_some(style.as_str()),
         emoji_id.as_deref(),
     );
     let kb = json!({
         "inline_keyboard": [
             [preview_btn],
-            [{"text": "✏️ Set button text (support emoji prem)", "callback_data": "cb_tambah_buttontext"}],
+            [{"text": "✏️ Set Teks Default", "callback_data": "cb_tambah_buttontext"}],
             [
                 {"text": if style.is_empty() { "• Default" } else { "Default" }, "callback_data": "btn_style default"},
                 {"text": if style == "primary" { "• Biru" } else { "Biru" }, "callback_data": "btn_style primary", "style": "primary"},
                 {"text": if style == "success" { "• Hijau" } else { "Hijau" }, "callback_data": "btn_style success", "style": "success"},
                 {"text": if style == "danger" { "• Merah" } else { "Merah" }, "callback_data": "btn_style danger", "style": "danger"}
             ],
-            [{"text": "↪️ Reset ke Default", "callback_data": "cb_default_buttontext"}],
+            [{"text": "🎨 Custom Per Button (Per Channel)", "callback_data": "cb_custom_per_button", "style": "primary"}],
+            [{"text": "↪️ Reset Semua ke Default", "callback_data": "cb_default_buttontext"}],
             [{"text": "🔙 Kembali", "callback_data": "cb_setting_all"}]
         ]
     });
     let html = format!(
         "🎛 <b>Pengaturan Button Text &amp; Warna Tombol</b>\n\n\
-         • <b>Teks Tombol:</b> {}\n\
-         • <b>Emoji Premium:</b> {emoji_line}\n\
-         • <b>Warna Tombol:</b> <code>{style_label}</code>\n\n\
-         Pilih warna tombol di bawah atau tekan <b>Set button text</b> untuk mengganti teks &amp; ikon emoji premium.",
-        escape_html(&cur)
+         • <b>Teks Default:</b> {}\n\
+         • <b>Warna Default:</b> <code>{style_label}</code>\n\n\
+         Atur tampilan default di bawah, atau tekan <b>Custom Per Button</b> untuk mengatur teks &amp; warna tiap tombol channel satu per satu.",
+        escape_html(&cur_label)
+    );
+    let _ = api.edit_html(chat_id, msg_id, &html, Some(kb), true).await;
+}
+
+async fn render_per_button_list(
+    mgr: &BotManager,
+    bot_id: i64,
+    api: &TgBotApi,
+    chat_id: i64,
+    msg_id: i64,
+) {
+    let fsubs = mgr.db().get_chfsub(bot_id).await.unwrap_or_default();
+    let overrides = mgr.db().get_button_overrides(bot_id).await.unwrap_or_default();
+    let raw_def = mgr.db().get_button_text(bot_id).await.unwrap_or_default();
+    let (def_lbl, def_emo) = parse_button_text_and_emoji(&raw_def);
+    let def_style = mgr.db().get_button_style(bot_id).await.unwrap_or_default();
+
+    let mut rows: Vec<Vec<Value>> = Vec::new();
+    for (idx, cid) in fsubs.iter().copied().enumerate() {
+        let title = fetch_chat_title_or_name(api, cid).await;
+        let (lbl, emo, st) = if let Some(ov) = overrides.get(&cid) {
+            let (l, e) = if !ov.text.trim().is_empty() {
+                parse_button_text_and_emoji(&ov.text)
+            } else {
+                (def_lbl.clone(), def_emo.clone())
+            };
+            (l, e, ov.style.clone().unwrap_or_else(|| def_style.clone()))
+        } else {
+            (def_lbl.clone(), def_emo.clone(), def_style.clone())
+        };
+        rows.push(vec![apply_button_decor(
+            json!({
+                "text": format!("#{} {} ({})", idx + 1, lbl, title),
+                "callback_data": format!("cb_btn_ch {cid}")
+            }),
+            (!st.is_empty()).then_some(st.as_str()),
+            emo.as_deref(),
+        )]);
+    }
+    rows.push(vec![json!({"text": "🔙 Kembali", "callback_data": "cb_setting_buttontext"})]);
+    let txt = if fsubs.is_empty() {
+        "🤷 Belum ada Channel Force-Sub. Tambahkan Channel Force-Sub terlebih dahulu di menu <b>Ch fsub</b>."
+    } else {
+        "🎨 <b>Custom Per Button</b>\n\nPilih tombol channel di bawah untuk mengatur teks, emoji premium &amp; warna khususnya:"
+    };
+    let _ = api.edit_html(chat_id, msg_id, txt, Some(json!({"inline_keyboard": rows})), true).await;
+}
+
+async fn render_channel_button_setting(
+    mgr: &BotManager,
+    bot_id: i64,
+    cid: i64,
+    api: &TgBotApi,
+    chat_id: i64,
+    msg_id: i64,
+) {
+    let title = fetch_chat_title_or_name(api, cid).await;
+    let overrides = mgr.db().get_button_overrides(bot_id).await.unwrap_or_default();
+    let raw_def = mgr.db().get_button_text(bot_id).await.unwrap_or_default();
+    let (def_lbl, def_emo) = parse_button_text_and_emoji(&raw_def);
+    let def_style = mgr.db().get_button_style(bot_id).await.unwrap_or_default();
+
+    let ov = overrides.get(&cid);
+    let (cur_lbl, cur_emo) = match ov.filter(|o| !o.text.trim().is_empty()) {
+        Some(o) => parse_button_text_and_emoji(&o.text),
+        None => (def_lbl, def_emo),
+    };
+    let cur_style = ov
+        .and_then(|o| o.style.clone())
+        .unwrap_or_else(|| def_style);
+    let style_label = match cur_style.as_str() {
+        "primary" => "Biru (Primary)",
+        "success" => "Hijau (Success)",
+        "danger" => "Merah (Danger)",
+        _ => "Default",
+    };
+
+    let preview_btn = apply_button_decor(
+        json!({"text": format!("Preview: {cur_lbl}"), "callback_data": "cb_alert_dua"}),
+        (!cur_style.is_empty()).then_some(cur_style.as_str()),
+        cur_emo.as_deref(),
+    );
+    let kb = json!({
+        "inline_keyboard": [
+            [preview_btn],
+            [{"text": "✏️ Ubah Teks Button", "callback_data": format!("cb_edit_btn_ch {cid}")}],
+            [
+                {"text": if cur_style.is_empty() { "• Default" } else { "Default" }, "callback_data": format!("btn_ch_style {cid} default")},
+                {"text": if cur_style == "primary" { "• Biru" } else { "Biru" }, "callback_data": format!("btn_ch_style {cid} primary"), "style": "primary"},
+                {"text": if cur_style == "success" { "• Hijau" } else { "Hijau" }, "callback_data": format!("btn_ch_style {cid} success"), "style": "success"},
+                {"text": if cur_style == "danger" { "• Merah" } else { "Merah" }, "callback_data": format!("btn_ch_style {cid} danger"), "style": "danger"}
+            ],
+            [{"text": "↪️ Ikut Default", "callback_data": format!("btn_ch_reset {cid}")}],
+            [{"text": "🔙 Kembali", "callback_data": "cb_custom_per_button"}]
+        ]
+    });
+    let html = format!(
+        "🎨 <b>Custom Button Channel</b>\n\n\
+         • <b>Channel:</b> {} (<code>{cid}</code>)\n\
+         • <b>Teks Button:</b> {}\n\
+         • <b>Warna Button:</b> <code>{style_label}</code>",
+        escape_html(&title),
+        escape_html(&cur_lbl)
     );
     let _ = api.edit_html(chat_id, msg_id, &html, Some(kb), true).await;
 }
