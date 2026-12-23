@@ -1064,16 +1064,23 @@
         const loading = document.getElementById('loadingBox'), fatal = document.getElementById('fatalErr');
         if (!botId) { loading.classList.add('d-none'); fatal.textContent = 'Parameter bot_id tidak ditemukan. Buka dari tombol /setting di bot Anda.'; fatal.classList.remove('d-none'); return; }
         if (!getInitData()) { loading.classList.add('d-none'); fatal.textContent = 'Buka halaman ini langsung lewat tombol "Setting Bot via Web" di dalam Telegram.'; fatal.classList.remove('d-none'); return; }
+        let data;
         try {
-            const data = await apiPost('/api/bot-settings/state', {});
-            loading.classList.add('d-none');
-            if (!data.success) { fatal.textContent = data.message || 'Gagal memuat pengaturan bot.'; fatal.classList.remove('d-none'); return; }
-            fatal.classList.add('d-none');
-            document.getElementById('appArea').classList.remove('d-none');
-            curState = data; renderState(data);
+            data = await apiPost('/api/bot-settings/state', {});
         } catch (_) {
             loading.classList.add('d-none');
             fatal.textContent = 'Koneksi ke server gagal. Coba muat ulang.'; fatal.classList.remove('d-none');
+            return;
+        }
+        loading.classList.add('d-none');
+        if (!data.success) { fatal.textContent = data.message || 'Gagal memuat pengaturan bot.'; fatal.classList.remove('d-none'); return; }
+        fatal.classList.add('d-none');
+        document.getElementById('appArea').classList.remove('d-none');
+        curState = data;
+        try {
+            renderState(data);
+        } catch (err) {
+            console.error('renderState error:', err);
         }
     }
 
@@ -1255,22 +1262,24 @@
     function updateFsubMultiUI() {
         const n = selectedFsubIds.size;
         const lbl = document.getElementById('fsubMultiLabel');
-        if (fsubRecList.length && !document.getElementById('fsubMultiToggle').disabled) {
+        const toggleBtn = document.getElementById('fsubMultiToggle');
+        if (lbl && fsubRecList.length && toggleBtn && !toggleBtn.disabled) {
             lbl.textContent = n > 0
                 ? `${n} channel/grup dipilih dari ${fsubRecList.length} rekomendasi`
                 : `Pilih channel / grup rekomendasi (${fsubRecList.length} tersedia)`;
         }
         const addBtn = document.getElementById('btnAddFsubMulti');
-        addBtn.classList.toggle('d-none', n === 0);
-        document.getElementById('btnAddFsubMultiTxt').textContent = `Tambah ${n} Channel Terpilih`;
+        if (addBtn) addBtn.classList.toggle('d-none', n === 0);
+        const txtEl = document.getElementById('btnAddFsubMultiTxt');
+        if (txtEl) txtEl.textContent = `Tambah ${n} Channel Terpilih`;
     }
-    function addSelectedFsub(btn) {
+    async function addSelectedFsub(btn) {
         const ids = Array.from(selectedFsubIds);
         if (!ids.length) return showToast('Pilih minimal 1 channel terlebih dahulu.', false);
-        doUpdate({ action: 'add_fsub', channel_ids: ids }, btn, `Menambahkan (${ids.length})...`).then(() => {
-            selectedFsubIds.clear();
-            document.getElementById('fsubMultiMenu').classList.add('d-none');
-        });
+        selectedFsubIds.clear();
+        document.getElementById('fsubMultiMenu').classList.add('d-none');
+        await doUpdate({ action: 'add_fsub', channel_ids: ids }, btn, `Menambahkan (${ids.length})...`);
+        updateFsubMultiUI();
     }
 
     function renderVvipStats(vs) {
