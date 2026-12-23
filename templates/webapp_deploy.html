@@ -44,7 +44,8 @@
     .hero-sub { font-size: 12px; opacity: .88; margin-top: 2px; }
     .hero-btn {
       border: 1px solid rgba(255,255,255,0.28); background: rgba(255,255,255,0.16); color: #fff;
-      border-radius: 10px; padding: 7px 10px; font-size: 12.5px; font-weight: 700; cursor: pointer;
+      border-radius: 10px; width: 34px; height: 34px; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
     }
     .card {
       background: var(--card); border: 1px solid var(--border);
@@ -58,6 +59,7 @@
     .tab-btn {
       border: none; border-radius: 10px; padding: 10px 8px; background: transparent;
       color: var(--muted); font-family: 'Plus Jakarta Sans', sans-serif; font-size: 13px; font-weight: 700; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
     }
     .tab-btn.active {
       background: linear-gradient(135deg, #2563eb, #0284c7); color: #fff;
@@ -69,7 +71,7 @@
       border-radius: 12px; padding: 12px; margin-bottom: 14px;
     }
     .pill {
-      display: inline-block; padding: 3px 9px; border-radius: 999px;
+      display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px;
       font-size: 10.5px; font-weight: 800; text-transform: uppercase;
     }
     .pill-ok { background: var(--ok-bg); color: var(--ok); }
@@ -94,31 +96,38 @@
       margin-top: 12px; background: var(--soft); border: 1px solid var(--border);
       border-radius: 11px; padding: 9px 12px; font-size: 12px; color: var(--muted);
     }
-    details summary { cursor: pointer; font-weight: 600; }
+    details summary { cursor: pointer; font-weight: 600; display: flex; align-items: center; gap: 6px; list-style: none; }
     .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
     .btn {
       border: 1px solid var(--border); background: var(--soft); color: var(--text);
       border-radius: 10px; padding: 9px 12px; font-size: 12.5px; font-weight: 700;
-      cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
     }
     .btn-blue {
       width: 100%; margin-top: 14px; border: none; border-radius: 12px; padding: 12px;
       background: linear-gradient(135deg, #2563eb, #0284c7); color: #fff;
       font-family: 'Plus Jakarta Sans', sans-serif; font-size: 13.5px; font-weight: 700;
       cursor: pointer; box-shadow: 0 8px 18px rgba(37, 99, 235, 0.25);
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
     }
     .btn-blue:disabled { opacity: .45; cursor: not-allowed; }
     .btn-warn {
       width: 100%; margin-top: 14px; border: none; border-radius: 12px; padding: 12px;
       background: linear-gradient(90deg, #f59e0b, #ea580c); color: #fff;
       font-size: 13px; font-weight: 700; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
     }
     .btn-soft-blue { background: var(--blue-soft); border-color: var(--border); color: var(--primary); }
     .btn-soft-warn { background: var(--warn-bg); border-color: var(--warn-bd); color: var(--warn); }
     .stat-box { background: var(--soft); border: 1px solid var(--border); border-radius: 11px; padding: 8px 6px; text-align: center; }
     .stat-k { font-size: 10.5px; color: var(--muted); }
     .stat-v { font-size: 12.5px; font-weight: 800; margin-top: 2px; }
+    .icon-circle {
+      width: 56px; height: 56px; border-radius: 16px; margin: 0 auto 12px;
+      background: var(--warn-bg); color: var(--warn);
+      display: flex; align-items: center; justify-content: center;
+    }
     .alert {
       border-radius: 12px; padding: 12px 14px; font-size: 12.5px; line-height: 1.45;
       border: 1px solid var(--border); background: var(--blue-soft); color: var(--primary);
@@ -148,8 +157,10 @@
         <div class="hero-sub" id="userSub">Memverifikasi sesi Telegram...</div>
       </div>
       <div style="display:flex; gap:6px; flex-shrink:0;">
-        <button id="themeBtn" class="hero-btn" onclick="toggleTheme()">🌙</button>
-        <button class="hero-btn" onclick="loadStatus()">🔄</button>
+        <button id="themeBtn" class="hero-btn" onclick="toggleTheme()" title="Ganti Tema"></button>
+        <button class="hero-btn" onclick="loadStatus()" title="Refresh">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+        </button>
       </div>
     </div>
 
@@ -162,18 +173,27 @@
 
     <div id="mainArea" class="hidden" style="display:flex; flex-direction:column; gap:12px;">
       <div class="tabs">
-        <button id="tabBtnDeploy" class="tab-btn active" onclick="switchTab('deploy')">🚀 Deploy Bot Baru</button>
-        <button id="tabBtnMyBots" class="tab-btn" onclick="switchTab('mybots')">🤖 Bot Saya (<span id="myBotCount">0</span>)</button>
+        <button id="tabBtnDeploy" class="tab-btn active" onclick="switchTab('deploy')">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></svg>
+          <span>Deploy Bot</span>
+        </button>
+        <button id="tabBtnMyBots" class="tab-btn" onclick="switchTab('mybots')">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg>
+          <span>Bot Saya (<span id="myBotCount">0</span>)</span>
+        </button>
       </div>
 
       <!-- TAB 1: DEPLOY -->
       <div id="secDeploy">
         <div id="aksesReadyCard" class="card hidden">
           <div class="badge-ok">
-            <div>
-              <div style="font-size:13px; font-weight:800;">✅ Akses Deploy Aktif</div>
-              <div style="font-size:11.5px; margin-top:2px;">
-                Paket: <b id="aksesPlan" style="text-transform:uppercase;">-</b> · Exp: <span id="aksesExp">-</span>
+            <div style="display:flex; align-items:center; gap:9px;">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+              <div>
+                <div style="font-size:13px; font-weight:800;">Akses Deploy Aktif</div>
+                <div style="font-size:11.5px; margin-top:2px;">
+                  Paket: <b id="aksesPlan" style="text-transform:uppercase;">-</b> · Exp: <span id="aksesExp">-</span>
+                </div>
               </div>
             </div>
             <span class="pill pill-ok">SIAP</span>
@@ -182,19 +202,25 @@
           <label for="deployToken">Bot Token dari @BotFather</label>
           <div class="row">
             <input id="deployToken" class="mono" type="text" autocomplete="off" spellcheck="false" placeholder="1234567890:AAFxxxxxxxxxxxxxx" />
-            <button id="checkTokenBtn" class="btn btn-soft-blue" onclick="checkToken()">🔎 Cek</button>
+            <button id="checkTokenBtn" class="btn btn-soft-blue" onclick="checkToken()">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+              <span>Cek</span>
+            </button>
           </div>
           <div class="hint">
             Buat bot baru di <a href="https://t.me/BotFather" target="_blank">@BotFather</a> (<code>/newbot</code>), lalu tempel tokennya di sini.
           </div>
 
           <div id="tokenPreview" class="preview hidden">
-            <div style="font-weight:800;">🤖 Bot Terdeteksi</div>
+            <div style="font-weight:800;">Bot Terdeteksi</div>
             <div id="tokenPreviewText" style="margin-top:3px;"></div>
           </div>
 
           <details>
-            <summary>⚙️ Opsi Lanjutan (API ID &amp; API Hash — opsional)</summary>
+            <summary>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+              <span>Opsi Lanjutan (API ID &amp; API Hash — opsional)</span>
+            </summary>
             <div class="grid2" style="margin-top:10px;">
               <input id="deployApiId" type="number" placeholder="API_ID" />
               <input id="deployApiHash" type="text" placeholder="API_HASH" />
@@ -202,19 +228,28 @@
           </details>
 
           <button id="deploySubmitBtn" class="btn-blue" onclick="submitDeploy()">
-            🚀 Deploy &amp; Aktifkan Bot Sekarang
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/></svg>
+            <span id="deploySubmitText">Deploy &amp; Aktifkan Bot Sekarang</span>
           </button>
         </div>
 
-        <div id="noAksesCard" class="card hidden" style="text-align:center; padding:24px 16px;">
-          <div style="font-size:34px; margin-bottom:8px;">🔒</div>
+        <div id="noAksesCard" class="card hidden" style="text-align:center; padding:26px 16px;">
+          <div class="icon-circle">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          </div>
           <div class="jakarta" style="font-size:16px; font-weight:800; margin-bottom:6px;">Belum Ada Akses Deploy</div>
           <div style="font-size:12.5px; color:var(--muted); line-height:1.5; margin-bottom:14px;">
             Untuk membuat bot FileSharing baru, silakan order paket <b>Fsub</b> atau <b>Fsub Pro</b> ke admin/seller terlebih dahulu.
           </div>
           <div class="grid2">
-            <a id="supportLink" class="btn btn-soft-blue" href="https://t.me/" target="_blank">💬 Hubungi Support</a>
-            <a id="tutorLink" class="btn" href="https://t.me/" target="_blank">📙 Tutorial</a>
+            <a id="supportLink" class="btn btn-soft-blue" href="https://t.me/" target="_blank">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>
+              <span>Support</span>
+            </a>
+            <a id="tutorLink" class="btn" href="https://t.me/" target="_blank">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+              <span>Tutorial</span>
+            </a>
           </div>
         </div>
       </div>
@@ -230,25 +265,38 @@
   <div id="replaceModal" class="modal-bg hidden">
     <div class="card modal-card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-        <div class="jakarta" style="font-size:15px; font-weight:800;">🔁 Ganti Bot (Migrasi)</div>
-        <button class="btn" style="padding:5px 9px;" onclick="closeReplaceModal()">✕</button>
+        <div class="jakarta" style="font-size:15px; font-weight:800;">Ganti Bot (Migrasi)</div>
+        <button class="btn" style="padding:6px 8px;" onclick="closeReplaceModal()">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
       </div>
       <div id="replaceInfo" class="alert" style="margin-bottom:12px; font-size:12px;"></div>
       <label for="replaceToken">Bot Token Baru dari @BotFather</label>
       <input id="replaceToken" class="mono" type="text" autocomplete="off" spellcheck="false" placeholder="1234567890:AAFxxxxxxxxxxxxxx" />
       <div class="hint">Semua pengaturan (Owner, Plan, Expired, CH DB, Force-Sub, Admin, Text, VVIP, Konten) akan dipindahkan otomatis.</div>
-      <button id="replaceSubmitBtn" class="btn-warn" onclick="submitReplace()">🔁 Pindahkan &amp; Aktifkan Bot Baru</button>
+      <button id="replaceSubmitBtn" class="btn-warn" onclick="submitReplace()">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>
+        <span id="replaceSubmitText">Pindahkan &amp; Aktifkan Bot Baru</span>
+      </button>
     </div>
   </div>
 
   <script>
+    const SUN_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>';
+    const MOON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>';
+    const ICO_SET = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>';
+    const ICO_EXT = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>';
+    const ICO_REF = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>';
+    const ICO_SWAP = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>';
+    const ICO_CROWN = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z"/></svg>';
+
     const tg = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
     if (tg) { try { tg.ready(); tg.expand(); } catch (_) {} }
 
     function applyTheme(mode) {
       const dark = mode === 'dark';
       document.documentElement.classList.toggle('dark', dark);
-      document.getElementById('themeBtn').textContent = dark ? '☀️' : '🌙';
+      document.getElementById('themeBtn').innerHTML = dark ? SUN_SVG : MOON_SVG;
       if (tg) {
         try {
           if (tg.setHeaderColor) tg.setHeaderColor('#2563eb');
@@ -293,7 +341,7 @@
         loading.classList.add('hidden');
         document.getElementById('userName').textContent = 'Telegram WebApp Diperlukan';
         document.getElementById('userSub').textContent = 'Buka dari tombol di chat bot';
-        showAlert('Buka halaman ini langsung melalui tombol <b>🚀 Deploy / Kelola Bot (WebApp)</b> di chat Telegram bot.', 'err');
+        showAlert('Buka halaman ini langsung melalui tombol <b>Deploy / Kelola Bot (WebApp)</b> di chat Telegram bot.', 'err');
         return;
       }
       try {
@@ -337,7 +385,7 @@
               <div style="font-size:11.5px; color:var(--muted); font-family:monospace;">ID: ${b.bot_id}</div>
             </div>
             <div style="display:flex; gap:5px;">
-              <span class="pill ${b.is_pro ? 'pill-pro' : 'pill-std'}">${b.is_pro ? '⭐ PRO' : 'FSUB'}</span>
+              <span class="pill ${b.is_pro ? 'pill-pro' : 'pill-std'}">${b.is_pro ? ICO_CROWN + ' PRO' : 'FSUB'}</span>
               <span class="pill ${b.online ? 'pill-ok' : 'pill-err'}">${b.online ? 'Online' : 'Offline'}</span>
             </div>
           </div>
@@ -347,10 +395,10 @@
             <div class="stat-box"><div class="stat-k">Force-Sub</div><div class="stat-v">${b.fsub_count} ch</div></div>
           </div>
           <div class="grid2">
-            <a class="btn btn-soft-blue" href="/bot-settings?bot_id=${b.bot_id}">⚙️ Setting Web</a>
-            <a class="btn" href="https://t.me/${encodeURIComponent(b.username || '')}" target="_blank">🔗 Buka Bot</a>
-            <button class="btn" onclick="restartMyBot(${b.bot_id})">♻️ Restart</button>
-            <button class="btn btn-soft-warn" onclick="openReplaceModal(${b.bot_id}, '${esc(b.username || b.bot_id)}')">🔁 Ganti Bot</button>
+            <a class="btn btn-soft-blue" href="/bot-settings?bot_id=${b.bot_id}">${ICO_SET}<span>Setting Web</span></a>
+            <a class="btn" href="https://t.me/${encodeURIComponent(b.username || '')}" target="_blank">${ICO_EXT}<span>Buka Bot</span></a>
+            <button class="btn" onclick="restartMyBot(${b.bot_id})">${ICO_REF}<span>Restart</span></button>
+            <button class="btn btn-soft-warn" onclick="openReplaceModal(${b.bot_id}, '${esc(b.username || b.bot_id)}')">${ICO_SWAP}<span>Ganti Bot</span></button>
           </div>
         </div>
       `).join('');
@@ -361,7 +409,7 @@
       const preview = document.getElementById('tokenPreview');
       if (!token) return showAlert('Masukkan Bot Token terlebih dahulu.', 'err');
       const btn = document.getElementById('checkTokenBtn');
-      btn.disabled = true; btn.textContent = '...';
+      btn.disabled = true; btn.querySelector('span').textContent = '...';
       try {
         const res = await apiPost('/api/webapp/check_token', { bot_token: token });
         if (res.success) {
@@ -369,7 +417,7 @@
           document.getElementById('tokenPreviewText').textContent = res.bot.first_name + ' (@' + res.bot.username + ') · ID: ' + res.bot.id;
         } else { preview.classList.add('hidden'); showAlert(esc(res.message || 'Token tidak valid.'), 'err'); }
       } catch (_) { showAlert('Gagal memeriksa token.', 'err'); }
-      finally { btn.disabled = false; btn.textContent = '🔎 Cek'; }
+      finally { btn.disabled = false; btn.querySelector('span').textContent = 'Cek'; }
     }
 
     async function submitDeploy() {
@@ -378,7 +426,8 @@
       const apiIdRaw = document.getElementById('deployApiId').value.trim();
       const apiHash = document.getElementById('deployApiHash').value.trim();
       const btn = document.getElementById('deploySubmitBtn');
-      btn.disabled = true; btn.textContent = '⏳ Memverifikasi & Mengaktifkan Bot...';
+      const txt = document.getElementById('deploySubmitText');
+      btn.disabled = true; txt.textContent = 'Memverifikasi & Mengaktifkan Bot...';
       try {
         const res = await apiPost('/api/webapp/deploy', { bot_token: token, api_id: apiIdRaw ? parseInt(apiIdRaw, 10) : 0, api_hash: apiHash });
         if (res.success) {
@@ -388,7 +437,7 @@
           await loadStatus(); switchTab('mybots');
         } else { showAlert(esc(res.message || 'Deploy gagal.'), 'err'); }
       } catch (_) { showAlert('Kesalahan jaringan saat deploy.', 'err'); }
-      finally { btn.disabled = false; btn.textContent = '🚀 Deploy & Aktifkan Bot Sekarang'; }
+      finally { btn.disabled = false; txt.textContent = 'Deploy & Aktifkan Bot Sekarang'; }
     }
 
     async function restartMyBot(botId) {
@@ -407,13 +456,14 @@
       const newToken = document.getElementById('replaceToken').value.trim();
       if (!newToken) return showAlert('Masukkan Bot Token baru.', 'err');
       const btn = document.getElementById('replaceSubmitBtn');
-      btn.disabled = true; btn.textContent = '⏳ Memindahkan Pengaturan...';
+      const txt = document.getElementById('replaceSubmitText');
+      btn.disabled = true; txt.textContent = 'Memindahkan Pengaturan...';
       try {
         const res = await apiPost('/api/webapp/replace', { old_bot_id: replaceOldBotId, new_bot_token: newToken });
         if (res.success) { closeReplaceModal(); showAlert(esc(res.message), 'ok'); await loadStatus(); }
         else { showAlert(esc(res.message || 'Gagal mengganti bot.'), 'err'); }
       } catch (_) { showAlert('Gagal menghubungi server.', 'err'); }
-      finally { btn.disabled = false; btn.textContent = '🔁 Pindahkan & Aktifkan Bot Baru'; }
+      finally { btn.disabled = false; txt.textContent = 'Pindahkan & Aktifkan Bot Baru'; }
     }
 
     loadStatus();

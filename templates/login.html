@@ -56,14 +56,14 @@
     .theme-btn {
       position: absolute; top: 18px; right: 18px;
       border: 1px solid var(--border); background: var(--input-bg); color: var(--text);
-      border-radius: 10px; padding: 6px 10px; font-size: 13px; cursor: pointer;
+      border-radius: 10px; width: 36px; height: 36px; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
     }
     .logo-wrap { text-align: center; margin-bottom: 24px; }
     .logo-box {
       width: 60px; height: 60px; border-radius: 16px; margin: 0 auto 14px;
       background: linear-gradient(135deg, #2563eb, #0ea5e9); color: #fff;
       display: flex; align-items: center; justify-content: center;
-      font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 800; font-size: 24px;
       box-shadow: 0 10px 24px rgba(37, 99, 235, 0.28);
     }
     h1 { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 21px; font-weight: 800; margin-bottom: 4px; }
@@ -89,6 +89,7 @@
       background: linear-gradient(135deg, #2563eb, #0284c7); color: #fff;
       font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 700; font-size: 14.5px;
       cursor: pointer; box-shadow: 0 8px 20px rgba(37, 99, 235, 0.28); transition: .18s;
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
     }
     button.btn-blue:hover { transform: translateY(-1px); }
     button.btn-blue:disabled { opacity: .55; transform: none; }
@@ -100,9 +101,11 @@
   <div class="blob blob-2"></div>
 
   <div class="login-card">
-    <button id="themeBtn" class="theme-btn" type="button" onclick="toggleTheme()" title="Ganti Tema">🌙</button>
+    <button id="themeBtn" class="theme-btn" type="button" onclick="toggleTheme()" title="Ganti Tema"></button>
     <div class="logo-wrap">
-      <div class="logo-box">F2</div>
+      <div class="logo-box">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg>
+      </div>
       <h1>Fsub v2 Admin</h1>
       <div class="subtitle">Multi-FileSharing &amp; Seller Control Portal</div>
     </div>
@@ -114,19 +117,24 @@
       <input id="username" name="username" type="text" required autocomplete="username" placeholder="Masukkan username admin" />
       <label for="password">Password</label>
       <input id="password" name="password" type="password" required autocomplete="current-password" placeholder="Masukkan password" />
-      <button id="submitBtn" class="btn-blue" type="submit">Masuk Admin Portal</button>
+      <button id="submitBtn" class="btn-blue" type="submit">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" x2="3" y1="12" y2="12"/></svg>
+        <span>Masuk Admin Portal</span>
+      </button>
     </form>
 
     <div class="foot">Powered by Pure Rust · Axum · MongoDB</div>
   </div>
 
   <script>
+    const SUN_SVG = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>';
+    const MOON_SVG = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>';
     const tg = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
     if (tg) { try { tg.ready(); tg.expand(); } catch (_) {} }
     function applyTheme(mode) {
       const dark = mode === 'dark';
       document.documentElement.classList.toggle('dark', dark);
-      document.getElementById('themeBtn').textContent = dark ? '☀️' : '🌙';
+      document.getElementById('themeBtn').innerHTML = dark ? SUN_SVG : MOON_SVG;
       localStorage.setItem('fsub_theme', dark ? 'dark' : 'light');
     }
     function toggleTheme() { applyTheme(document.documentElement.classList.contains('dark') ? 'light' : 'dark'); }
@@ -136,7 +144,7 @@
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       errBox.classList.add('hidden');
-      btn.disabled = true; btn.textContent = 'Memverifikasi...';
+      btn.disabled = true; btn.querySelector('span').textContent = 'Memverifikasi...';
       try {
         const res = await fetch('/api/auth/login', { method: 'POST', body: new URLSearchParams(new FormData(form)) });
         const data = await res.json();
@@ -145,7 +153,7 @@
       } catch (_) {
         errBox.textContent = 'Koneksi ke server gagal.'; errBox.classList.remove('hidden');
       } finally {
-        btn.disabled = false; btn.textContent = 'Masuk Admin Portal';
+        btn.disabled = false; btn.querySelector('span').textContent = 'Masuk Admin Portal';
       }
     });
   </script>
