@@ -1272,6 +1272,10 @@ async fn api_webapp_status(
         }));
     }
 
+    let uname_str = tg_user.username.clone().unwrap_or_default();
+    st.db
+        .record_tg_user_cached(tg_user.id, &uname_str, &tg_user.full_name());
+
     Json(json!({
         "success": true,
         "brand": st.config.brand_name,
@@ -1280,7 +1284,7 @@ async fn api_webapp_status(
         "user": {
             "id": tg_user.id,
             "full_name": tg_user.full_name(),
-            "username": tg_user.username.unwrap_or_default()
+            "username": uname_str
         },
         "has_akses": has_akses,
         "akses_plan": akses_plan,

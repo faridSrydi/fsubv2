@@ -177,6 +177,19 @@ impl BotManager {
         self.usernames.get(&bot_id).map(|v| v.clone())
     }
 
+    pub fn find_bot_id_by_username_mem(&self, username: &str) -> Option<(i64, String)> {
+        let clean = username.trim().trim_start_matches('@');
+        if clean.is_empty() {
+            return None;
+        }
+        for e in self.usernames.iter() {
+            if e.value().eq_ignore_ascii_case(clean) {
+                return Some((*e.key(), e.value().clone()));
+            }
+        }
+        None
+    }
+
     pub fn get_child_api(&self, bot_id: i64) -> Option<TgBotApi> {
         self.child_bots.get(&bot_id).map(|b| b.api.clone())
     }
@@ -244,6 +257,11 @@ impl BotManager {
         for rec in bots {
             if self.root_cancel.is_cancelled() {
                 break;
+            }
+            if let Some(ref u) = rec.username {
+                if !u.trim().is_empty() {
+                    self.usernames.insert(rec.bot_id, u.trim().trim_start_matches('@').to_string());
+                }
             }
             if let Err(e) = self.start_child_bot(&rec).await {
                 warn!(bot_id = rec.bot_id, error = %e, "Gagal start child bot saat boot");

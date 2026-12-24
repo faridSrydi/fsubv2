@@ -100,6 +100,14 @@ async fn handle_main_message(mgr: &BotManager, msg: &Value) {
         Some(l) => format!("{first_name} {l}"),
         None => first_name.to_string(),
     };
+    // Cache user's @username (RAM-deduplicated) so `/fsub @username` & `/fsubpro @username` resolve instantly
+    mgr.db().record_tg_user_cached(user_id, username, &full_name);
+    if let Some(rep_from) = msg.pointer("/reply_to_message/from") {
+        let rid = rep_from.get("id").and_then(|v| v.as_i64()).unwrap_or(0);
+        let ru = rep_from.get("username").and_then(|v| v.as_str()).unwrap_or("");
+        let rf = rep_from.get("first_name").and_then(|v| v.as_str()).unwrap_or("");
+        mgr.db().record_tg_user_cached(rid, ru, rf);
+    }
     let mention = user_mention_html(user_id, first_name, last_name);
     let text = msg
         .get("text")
@@ -325,6 +333,7 @@ async fn handle_main_message(mgr: &BotManager, msg: &Value) {
             }
             cmd_seller_grant(
                 mgr,
+                msg,
                 chat_id,
                 msg_id,
                 user_id,
@@ -368,7 +377,7 @@ async fn handle_main_message(mgr: &BotManager, msg: &Value) {
             if !mgr.config().is_seller_group(chat_id) && !mgr.config().is_owner(user_id) {
                 return;
             }
-            cmd_setowner(mgr, chat_id, msg_id, &args).await;
+            cmd_setowner(mgr, msg, chat_id, msg_id, &args).await;
         }
 
         "set" => {
@@ -1073,31 +1082,114 @@ async fn finish_gantibot_deploy(mgr: &BotManager, user_id: i64, old_bot_id: i64,
 
 // ==================== SELLER COMMANDS + SALES TRACKING ====================
 
-async fn resolve_target_id_and_username(mgr: &BotManager, raw: &str) -> Option<(i64, String)> {
+fn clean_tg_username(raw: &str) -> String {
+    raw.trim()
+        .trim_start_matches("https://")
+        .trim_start_matches("http://")
+        .trim_start_matches("t.me/")
+        .trim_start_matches("telegram.me/")
+        .trim_start_matches('@')
+        .split(['/', '?'])
+        .next()
+        .unwrap_or("")
+        .trim()
+        .to_string()
+}
+
+/// Resolves a Telegram **User** target (`user_id`, `username`) for `/fsub`, `/fsubpro`, `/setowner`.
+/// Supports numeric ID, `@username` / `t.me/username` (via `tg_users`, `bot_user_starts`, `seller_records`,
+/// `seller_transactions`, `getChat`), inline `text_mention` entity, and reply-to-message!
+async fn resolve_user_target(mgr: &BotManager, msg: &Value, raw: &str) -> Option<(i64, String)> {
     let trimmed = raw.trim();
     if let Ok(id) = trimmed.parse::<i64>() {
-        let uname = mgr
-            .get_bot_username(id)
-            .or(mgr.db().get_username_by_bot_id(id).await)
-            .unwrap_or_default();
-        return Some((id, uname));
+        if id > 0 {
+            return Some((id, String::new()));
+        }
     }
-    let clean = trimmed.trim_start_matches('@');
-    if let Ok(Some(bid)) = mgr.db().get_backup_bot(clean).await {
-        return Some((bid, clean.to_string()));
+
+    // 1. Check inline `text_mention` entity (Telegram attaches exact `user.id` directly!)
+    if let Some(entities) = msg.get("entities").and_then(|v| v.as_array()) {
+        for ent in entities {
+            if ent.get("type").and_then(|v| v.as_str()) == Some("text_mention") {
+                if let Some(uid) = ent.pointer("/user/id").and_then(|v| v.as_i64()).filter(|&u| u > 0) {
+                    let uname = ent
+                        .pointer("/user/username")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("")
+                        .to_string();
+                    let fname = ent
+                        .pointer("/user/first_name")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("");
+                    mgr.db().record_tg_user_cached(uid, &uname, fname);
+                    return Some((uid, uname));
+                }
+            }
+        }
     }
-    // Check running bots by username
+
+    // 2. Clean `@username` / `t.me/username` lookup across RAM + MongoDB collections
+    let clean = clean_tg_username(trimmed);
+    if !clean.is_empty() {
+        if let Some((uid, uname)) = mgr.db().find_any_user_id_by_username(&clean).await {
+            return Some((uid, uname));
+        }
+        // Fallback: try Bot API `getChat` (works if Telegram resolves the handle)
+        if let Ok(chat) = mgr.main_api().get_chat(json!(format!("@{clean}"))).await {
+            if let Some(id) = chat.get("id").and_then(|v| v.as_i64()).filter(|&u| u > 0) {
+                let u = chat
+                    .get("username")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or(&clean)
+                    .to_string();
+                let fname = chat.get("first_name").and_then(|v| v.as_str()).unwrap_or("");
+                mgr.db().record_tg_user_cached(id, &u, fname);
+                return Some((id, u));
+            }
+        }
+    }
+    None
+}
+
+/// Resolves a **Child Bot** target (`bot_id`, `bot_username`) for `/exfsub`, `/upgrade`, `/info`, `/keban`, `/setowner`.
+/// Supports numeric `bot_id`, `@botusername`, `botusername`, or `https://t.me/botusername` (online OR expired/offline!).
+async fn resolve_bot_target(mgr: &BotManager, raw: &str) -> Option<(i64, String)> {
+    let trimmed = raw.trim();
+    if let Ok(id) = trimmed.parse::<i64>() {
+        if id > 0 {
+            let uname = mgr
+                .get_bot_username(id)
+                .or(mgr.db().get_username_by_bot_id(id).await)
+                .unwrap_or_default();
+            return Some((id, uname));
+        }
+    }
+    let clean = clean_tg_username(trimmed);
+    if clean.is_empty() {
+        return None;
+    }
+
+    // 1. Check running child bots in RAM (case-insensitive)
     for rb in mgr.list_running_bots() {
-        if rb.username.eq_ignore_ascii_case(clean) {
+        if rb.username.eq_ignore_ascii_case(&clean) {
             return Some((rb.bot_id, rb.username));
         }
     }
+    // 2. Check all cached bot usernames in RAM (includes expired/offline bots loaded at startup)
+    if let Some((bid, uname)) = mgr.find_bot_id_by_username_mem(&clean) {
+        return Some((bid, uname));
+    }
+    // 3. Check MongoDB `bot`, `backup`, and `seller_transactions` collections (case-insensitive)
+    if let Some((bid, uname)) = mgr.db().find_bot_by_username(&clean).await {
+        return Some((bid, uname));
+    }
+    // 4. Fallback `getChat`
     if let Ok(chat) = mgr.main_api().get_chat(json!(format!("@{clean}"))).await {
-        if let Some(id) = chat.get("id").and_then(|v| v.as_i64()) {
+        if let Some(id) = chat.get("id").and_then(|v| v.as_i64()).filter(|&u| u > 0) {
             let u = chat
                 .get("username")
                 .and_then(|v| v.as_str())
-                .unwrap_or(clean)
+                .unwrap_or(&clean)
                 .to_string();
             return Some((id, u));
         }
@@ -1108,6 +1200,7 @@ async fn resolve_target_id_and_username(mgr: &BotManager, raw: &str) -> Option<(
 #[allow(clippy::too_many_arguments)]
 async fn cmd_seller_grant(
     mgr: &BotManager,
+    msg: &Value,
     chat_id: i64,
     msg_id: i64,
     seller_id: i64,
@@ -1117,17 +1210,16 @@ async fn cmd_seller_grant(
     args: &[&str],
 ) {
     let api = mgr.main_api();
+    let main_me = mgr.main_me().await;
     if args.is_empty() {
-        let _ = api
-            .send_html(chat_id, "Berikan user_id/username.", None, Some(msg_id), true, None)
-            .await;
-        return;
-    }
-    if args.len() < 2 {
         let _ = api
             .send_html(
                 chat_id,
-                &format!("Berikan plan 1 - 12 Bulan\n\nContoh: <code>/{plan_cmd} 123456789 1</code>"),
+                &format!(
+                    "Berikan user_id/username dan durasi (1 - 12 Bulan).\n\n\
+                     Contoh:\n<code>/{plan_cmd} 123456789 1</code>\n<code>/{plan_cmd} @username 1</code>\n\
+                     Atau reply pesan user: <code>/{plan_cmd} 1</code>"
+                ),
                 None,
                 Some(msg_id),
                 true,
@@ -1136,25 +1228,73 @@ async fn cmd_seller_grant(
             .await;
         return;
     }
-    let Ok(months) = args[1].parse::<i64>() else {
-        let _ = api
-            .send_html(chat_id, "❌ Durasi plan harus angka 1 sampai 12 bulan.", None, Some(msg_id), true, None)
-            .await;
-        return;
+
+    // Support BOTH `/fsub <user_id/@username> <bulan>` AND replying to a user's message with `/fsub <bulan>`!
+    let (target_uid, target_uname, months) = if args.len() == 1 {
+        let Ok(m) = args[0].parse::<i64>() else {
+            let _ = api
+                .send_html(
+                    chat_id,
+                    &format!("Berikan plan 1 - 12 Bulan\n\nContoh:\n<code>/{plan_cmd} 123456789 1</code>\n<code>/{plan_cmd} @username 1</code>"),
+                    None,
+                    Some(msg_id),
+                    true,
+                    None,
+                )
+                .await;
+            return;
+        };
+        let Some(rep_uid) = msg.pointer("/reply_to_message/from/id").and_then(|v| v.as_i64()).filter(|&u| u > 0) else {
+            let _ = api
+                .send_html(
+                    chat_id,
+                    &format!("Berikan plan 1 - 12 Bulan\n\nContoh:\n<code>/{plan_cmd} 123456789 1</code>\n<code>/{plan_cmd} @username 1</code>"),
+                    None,
+                    Some(msg_id),
+                    true,
+                    None,
+                )
+                .await;
+            return;
+        };
+        let rep_uname = msg
+            .pointer("/reply_to_message/from/username")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string();
+        (rep_uid, rep_uname, m)
+    } else {
+        let Ok(m) = args[1].parse::<i64>() else {
+            let _ = api
+                .send_html(chat_id, "❌ Durasi plan harus angka 1 sampai 12 bulan.", None, Some(msg_id), true, None)
+                .await;
+            return;
+        };
+        let Some((uid, uname)) = resolve_user_target(mgr, msg, args[0]).await else {
+            let clean = clean_tg_username(args[0]);
+            let hint = if !clean.is_empty() && clean.parse::<i64>().is_err() {
+                format!(
+                    "❌ Username <code>@{clean}</code> belum terdeteksi di bot.\n\
+                     Minta buyer <b>/start @{}</b> terlebih dahulu, atau gunakan <code>user_id</code> angka.",
+                    escape_html(&main_me.username)
+                )
+            } else {
+                "❌ Target tidak ditemukan. Gunakan <code>user_id</code> angka atau <code>@username</code>.".to_string()
+            };
+            let _ = api
+                .send_html(chat_id, &hint, None, Some(msg_id), true, None)
+                .await;
+            return;
+        };
+        (uid, uname, m)
     };
+
     if !(1..=12).contains(&months) {
         let _ = api
             .send_html(chat_id, "❌ Plan duration must be between 1 and 12 months.", None, Some(msg_id), true, None)
             .await;
         return;
     }
-
-    let Some((target_uid, target_uname)) = resolve_target_id_and_username(mgr, args[0]).await else {
-        let _ = api
-            .send_html(chat_id, "❌ Target tidak ditemukan. Gunakan <code>user_id</code> angka.", None, Some(msg_id), true, None)
-            .await;
-        return;
-    };
 
     let prev_exp = mgr.db().get_expired(target_uid).await.ok().flatten();
     let had_akses = mgr.db().has_akses(target_uid).await.unwrap_or(false);
@@ -1184,7 +1324,6 @@ async fn cmd_seller_grant(
         )
         .await;
 
-    let main_me = mgr.main_me().await;
     let exp_fmt = exp.with_timezone(&Jakarta).format("%d-%B-%Y").to_string();
     let (tx_line, kb) = match &tx_res {
         Ok(tx) => (
@@ -1323,9 +1462,16 @@ async fn cmd_seller_extend(
             .await;
         return;
     }
-    let Some((bot_id, uname)) = resolve_target_id_and_username(mgr, args[0]).await else {
+    let Some((bot_id, uname)) = resolve_bot_target(mgr, args[0]).await else {
         let _ = api
-            .send_html(chat_id, "❌ Bot tidak ditemukan di database.", None, Some(msg_id), true, None)
+            .send_html(
+                chat_id,
+                "❌ Bot tidak ditemukan di database.\nPastikan username bot benar (contoh: <code>/exfsub @namabot 1</code>) atau gunakan <code>bot_id</code>.",
+                None,
+                Some(msg_id),
+                true,
+                None,
+            )
             .await;
         return;
     };
@@ -1466,7 +1612,7 @@ async fn cmd_seller_upgrade(
             .await;
         return;
     };
-    let Some((bot_id, uname)) = resolve_target_id_and_username(mgr, raw).await else {
+    let Some((bot_id, uname)) = resolve_bot_target(mgr, raw).await else {
         let _ = api
             .send_html(chat_id, "❌ Bot tidak ditemukan.", None, Some(msg_id), true, None)
             .await;
@@ -1509,7 +1655,7 @@ async fn cmd_seller_info(mgr: &BotManager, chat_id: i64, msg_id: i64, args: &[&s
             .await;
         return;
     };
-    let Some((bot_id, uname)) = resolve_target_id_and_username(mgr, raw).await else {
+    let Some((bot_id, uname)) = resolve_bot_target(mgr, raw).await else {
         let _ = api
             .send_html(chat_id, "❌ Bot tidak ditemukan.", None, Some(msg_id), true, None)
             .await;
@@ -1580,7 +1726,7 @@ async fn cmd_seller_gantibot(
             .await;
         return;
     };
-    let Some((bot_id, _)) = resolve_target_id_and_username(mgr, raw).await else {
+    let Some((bot_id, _)) = resolve_bot_target(mgr, raw).await else {
         let _ = api
             .send_html(chat_id, "bot tidak ada di database", None, Some(msg_id), true, None)
             .await;
@@ -1634,21 +1780,21 @@ async fn cmd_seller_gantibot(
         .await;
 }
 
-async fn cmd_setowner(mgr: &BotManager, chat_id: i64, msg_id: i64, args: &[&str]) {
+async fn cmd_setowner(mgr: &BotManager, msg: &Value, chat_id: i64, msg_id: i64, args: &[&str]) {
     let api = mgr.main_api();
     if args.len() < 2 {
         let _ = api
-            .send_html(chat_id, "<code>/setowner bot_id owner_id</code>", None, Some(msg_id), true, None)
+            .send_html(chat_id, "<code>/setowner bot_id/@bot owner_id/@user</code>", None, Some(msg_id), true, None)
             .await;
         return;
     }
-    let Some((bot_id, _)) = resolve_target_id_and_username(mgr, args[0]).await else {
+    let Some((bot_id, _)) = resolve_bot_target(mgr, args[0]).await else {
         let _ = api
             .send_html(chat_id, "❌ Bot tidak ditemukan.", None, Some(msg_id), true, None)
             .await;
         return;
     };
-    let Some((owner_id, _)) = resolve_target_id_and_username(mgr, args[1]).await else {
+    let Some((owner_id, _)) = resolve_user_target(mgr, msg, args[1]).await else {
         let _ = api
             .send_html(chat_id, "❌ Owner ID tidak valid.", None, Some(msg_id), true, None)
             .await;
@@ -1903,6 +2049,9 @@ async fn handle_main_callback(mgr: &BotManager, cb: &Value) {
     let cb_id = cb.get("id").and_then(|v| v.as_str()).unwrap_or("");
     let data = cb.get("data").and_then(|v| v.as_str()).unwrap_or("");
     let actor_id = cb.pointer("/from/id").and_then(|v| v.as_i64()).unwrap_or(0);
+    let actor_uname = cb.pointer("/from/username").and_then(|v| v.as_str()).unwrap_or("");
+    let actor_fname = cb.pointer("/from/first_name").and_then(|v| v.as_str()).unwrap_or("");
+    mgr.db().record_tg_user_cached(actor_id, actor_uname, actor_fname);
     let actor_fname = cb
         .pointer("/from/first_name")
         .and_then(|v| v.as_str())

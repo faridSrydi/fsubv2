@@ -71,6 +71,9 @@ struct HotCache {
     admin_chats: DashMap<i64, CachedVal<Vec<AdminChatRecord>>>,
     runtime_webapp_url: DashMap<u8, CachedVal<Option<String>>>,
     known_users: DashMap<i64, HashSet<i64>>,
+    /// RAM cache for username resolution: `username_lower -> user_id` and `user_id -> username_lower`
+    tg_user_by_uname: DashMap<String, i64>,
+    tg_uname_by_uid: DashMap<i64, String>,
 }
 
 /// Unified MongoDB + Redis + Write-Through In-Memory Hot Cache layer for Fsub v2.
@@ -390,6 +393,200 @@ impl AppDatabase {
             .ok()
             .flatten()
             .and_then(|d| d.get_str("username_bot").ok().map(String::from))
+    }
+
+    /// Resolves a Child Bot's `(bot_id, canonical_username)` from a `@username` or `t.me/username`
+    /// across the `bot` collection, `backup` collection, and `seller_transactions` (case-insensitive).
+    pub async fn find_bot_by_username(&self, raw_username: &str) -> Option<(i64, String)> {
+        let clean = raw_username
+            .trim()
+            .trim_start_matches("https://")
+            .trim_start_matches("http://")
+            .trim_start_matches("t.me/")
+            .trim_start_matches("telegram.me/")
+            .trim_start_matches('@')
+            .split(['/', '?'])
+            .next()
+            .unwrap_or("")
+            .trim();
+        if clean.is_empty() {
+            return None;
+        }
+        let rx = format!("^{}$", regex_escape_lite(clean));
+
+        // 1. Primary `bot` collection (covers all deployed bots, online or expired/offline!)
+        let bot_coll: Collection<Document> = self.db().collection("bot");
+        if let Ok(Some(d)) = bot_coll
+            .find_one(doc! {
+                "$or": [
+                    { "username": { "$regex": &rx, "$options": "i" } },
+                    { "username": { "$regex": format!("^@{}$", regex_escape_lite(clean)), "$options": "i" } }
+                ]
+            })
+            .await
+        {
+            if let Some(bid) = get_i64_flex(&d, "bot_id").filter(|&b| b > 0) {
+                let uname = d
+                    .get_str("username")
+                    .ok()
+                    .map(|s| s.trim().trim_start_matches('@').to_string())
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or_else(|| clean.to_string());
+                return Some((bid, uname));
+            }
+        }
+
+        // 2. `backup` username mapping collection
+        if let Ok(Some(bid)) = self.get_backup_bot(clean).await {
+            if bid > 0 {
+                let uname = self
+                    .get_username_by_bot_id(bid)
+                    .await
+                    .unwrap_or_else(|| clean.to_string());
+                return Some((bid, uname));
+            }
+        }
+
+        // 3. `seller_transactions` fallback (in case bot username was recorded on an earlier extend)
+        let tx_coll: Collection<Document> = self.db().collection("seller_transactions");
+        let opts = mongodb::options::FindOneOptions::builder()
+            .sort(doc! { "created_ts": -1 })
+            .build();
+        if let Ok(Some(d)) = tx_coll
+            .find_one(doc! {
+                "bot_id": { "$gt": 0_i64 },
+                "target_username": { "$regex": &rx, "$options": "i" }
+            })
+            .with_options(opts)
+            .await
+        {
+            if let Some(bid) = get_i64_flex(&d, "bot_id").filter(|&b| b > 0) {
+                return Some((bid, clean.to_string()));
+            }
+        }
+        None
+    }
+
+    /// Lightweight RAM-deduplicated upsert of a Telegram user's `(user_id, username, name)`
+    /// into `tg_users` so `/fsub @username` and `/fsubpro @username` resolve instantly without DB spam.
+    pub fn record_tg_user_cached(&self, user_id: i64, username: &str, name: &str) {
+        if user_id <= 0 {
+            return;
+        }
+        let clean_u = username.trim().trim_start_matches('@');
+        if clean_u.is_empty() {
+            return;
+        }
+        let lower = clean_u.to_ascii_lowercase();
+        if let Some(existing) = self.hot.tg_uname_by_uid.get(&user_id) {
+            if *existing == lower {
+                return;
+            }
+        }
+        self.hot.tg_uname_by_uid.insert(user_id, lower.clone());
+        self.hot.tg_user_by_uname.insert(lower.clone(), user_id);
+        let db = self.clone();
+        let u_owned = clean_u.to_string();
+        let n_owned = name.trim().to_string();
+        tokio::spawn(async move {
+            let coll: Collection<Document> = db.db().collection("tg_users");
+            let _ = coll
+                .update_one(
+                    doc! { "user_id": user_id },
+                    doc! {
+                        "$set": {
+                            "user_id": user_id,
+                            "username": &u_owned,
+                            "username_lower": &lower,
+                            "name": &n_owned,
+                            "updated_at": Utc::now().timestamp(),
+                        }
+                    },
+                )
+                .upsert(true)
+                .await;
+        });
+    }
+
+    /// Resolves a Telegram User ID from `@username` / `t.me/username` across RAM cache,
+    /// `tg_users`, `bot_user_starts`, `seller_records`, and `seller_transactions`.
+    pub async fn find_any_user_id_by_username(&self, raw_username: &str) -> Option<(i64, String)> {
+        let clean = raw_username
+            .trim()
+            .trim_start_matches("https://")
+            .trim_start_matches("http://")
+            .trim_start_matches("t.me/")
+            .trim_start_matches("telegram.me/")
+            .trim_start_matches('@')
+            .split(['/', '?'])
+            .next()
+            .unwrap_or("")
+            .trim();
+        let lower = clean.to_ascii_lowercase();
+        if lower.is_empty() {
+            return None;
+        }
+
+        // 1. Instant RAM hit
+        if let Some(uid) = self.hot.tg_user_by_uname.get(&lower) {
+            return Some((*uid, clean.to_string()));
+        }
+
+        let rx = format!("^{}$", regex_escape_lite(&lower));
+        let sort_ts = mongodb::options::FindOneOptions::builder()
+            .sort(doc! { "updated_at": -1 })
+            .build();
+
+        // 2. `tg_users` collection
+        let tg_coll: Collection<Document> = self.db().collection("tg_users");
+        if let Ok(Some(d)) = tg_coll
+            .find_one(doc! {
+                "$or": [
+                    { "username_lower": &lower },
+                    { "username": { "$regex": &rx, "$options": "i" } }
+                ]
+            })
+            .with_options(sort_ts)
+            .await
+        {
+            if let Some(uid) = get_i64_flex(&d, "user_id").filter(|&u| u > 0) {
+                let uname = d.get_str("username").unwrap_or(clean).to_string();
+                self.hot.tg_user_by_uname.insert(lower.clone(), uid);
+                self.hot.tg_uname_by_uid.insert(uid, lower);
+                return Some((uid, uname));
+            }
+        }
+
+        // 3. `bot_user_starts` + `seller_records`
+        if let Some(uid) = self.find_user_id_by_username(0, clean).await {
+            self.hot.tg_user_by_uname.insert(lower.clone(), uid);
+            self.hot.tg_uname_by_uid.insert(uid, lower);
+            return Some((uid, clean.to_string()));
+        }
+
+        // 4. `seller_transactions` (`fsub` / `fsubpro` where `target_username` was stored)
+        let tx_coll: Collection<Document> = self.db().collection("seller_transactions");
+        let sort_tx = mongodb::options::FindOneOptions::builder()
+            .sort(doc! { "created_ts": -1 })
+            .build();
+        if let Ok(Some(d)) = tx_coll
+            .find_one(doc! {
+                "command": { "$in": ["fsub", "fsubpro"] },
+                "target_user_id": { "$gt": 0_i64 },
+                "target_username": { "$regex": &rx, "$options": "i" }
+            })
+            .with_options(sort_tx)
+            .await
+        {
+            if let Some(uid) = get_i64_flex(&d, "target_user_id").filter(|&u| u > 0) {
+                let uname = d.get_str("target_username").unwrap_or(clean).to_string();
+                self.hot.tg_user_by_uname.insert(lower.clone(), uid);
+                self.hot.tg_uname_by_uid.insert(uid, lower);
+                return Some((uid, uname));
+            }
+        }
+
+        None
     }
 
     // ==================== EXPIRED (`expired.users`, exact Motor schema!) ====================

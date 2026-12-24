@@ -373,6 +373,9 @@ async fn handle_child_message(mgr: &BotManager, me: &BotMe, api: &TgBotApi, msg:
         .unwrap_or("User");
     let last_name = msg.pointer("/from/last_name").and_then(|v| v.as_str());
     let username = msg.pointer("/from/username").and_then(|v| v.as_str());
+    if let Some(u) = username {
+        mgr.db().record_tg_user_cached(user_id, u, first_name);
+    }
     let text = msg
         .get("text")
         .or_else(|| msg.get("caption"))
