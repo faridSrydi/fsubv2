@@ -376,7 +376,7 @@
     function requestSettle() {
         const initData = tg ? tg.initData : '';
         if (!initData) return;
-        document.getElementById('settleModalMsg').textContent = `Ajukan konfirmasi setoran lunas sebesar ${fmtRp(lastUnpaidSummary.amount)} (${lastUnpaidSummary.count} transaksi, periode ${lastUnpaidSummary.period}) ke Owner?`;
+        document.getElementById('settleModalMsg').textContent = `Ajukan setoran sebesar ${fmtRp(lastUnpaidSummary.amount)} (${lastUnpaidSummary.count} transaksi, ${lastUnpaidSummary.period}) ke Owner?`;
         document.getElementById('settleModal').classList.remove('d-none');
     }
     function closeSettleModal() { document.getElementById('settleModal').classList.add('d-none'); }
@@ -395,7 +395,7 @@
             });
             const data = await res.json();
             closeSettleModal();
-            showInlineToast(data.message || (data.success ? 'Pengajuan setoran terkirim!' : 'Gagal mengajukan setoran.'));
+            showInlineToast(data.message || (data.success ? 'Pengajuan setoran terkirim.' : 'Gagal mengajukan setoran.'));
             await loadMySales();
         } catch (_) {
             closeSettleModal();

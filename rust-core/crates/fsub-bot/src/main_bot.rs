@@ -23,7 +23,7 @@ fn start_keyboard(support_username: &str, webapp_url: &str) -> Value {
     if webapp_url.starts_with("https://") {
         rows.push(json!([
             {
-                "text": "Deploy / Kelola Bot (WebApp)",
+                "text": "Deploy / Kelola Bot",
                 "web_app": {"url": format!("{webapp_url}/webapp")},
                 "icon_custom_emoji_id": "5445284980978621387",
                 "style": "primary"
@@ -32,7 +32,7 @@ fn start_keyboard(support_username: &str, webapp_url: &str) -> Value {
     }
     rows.push(json!([
         {
-            "text": "Order fsub",
+            "text": "Order Fsub",
             "callback_data": "start_payment",
             "icon_custom_emoji_id": "5431499171045581032",
             "style": "success"
@@ -40,7 +40,7 @@ fn start_keyboard(support_username: &str, webapp_url: &str) -> Value {
     ]));
     rows.push(json!([
         {
-            "text": "About",
+            "text": "Tentang",
             "callback_data": "cb_about",
             "icon_custom_emoji_id": "5879785854284599288"
         }
@@ -64,11 +64,11 @@ fn render_start_msg(mgr: &BotManager, mention_html: &str, bot_username: &str) ->
     let active = mgr.active_child_count();
     let safe_uname = escape_html(bot_username);
     format!(
-        "<tg-emoji emoji-id=\"5994750571041525522\">👋</tg-emoji> Hallo {mention_html} !\n\n\
-         Dengan bot ini, anda dapat melakukan pembuatan bot filesharing dengan mudah !!\n\n\
-         <tg-emoji emoji-id=\"5877485980901971030\">📊</tg-emoji> <u>Statistic</u>:\n\
-         <tg-emoji emoji-id=\"5931415565955503486\">🤖</tg-emoji> <b>{active}</b> Bot Active\n\n\
-         <tg-emoji emoji-id=\"5843553939672274145\">⚡</tg-emoji> <i>© powered by <b><a href=\"https://t.me/{safe_uname}\">{safe_uname}</a></b></i>"
+        "<tg-emoji emoji-id=\"5994750571041525522\">👋</tg-emoji> Halo {mention_html},\n\n\
+         Buat dan kelola bot FileSharing Anda dengan mudah.\n\n\
+         <tg-emoji emoji-id=\"5877485980901971030\">📊</tg-emoji> <b>Statistik</b>\n\
+         <tg-emoji emoji-id=\"5931415565955503486\">🤖</tg-emoji> Bot Aktif: <b>{active}</b>\n\n\
+         <tg-emoji emoji-id=\"5843553939672274145\">⚡</tg-emoji> <i>Powered by <a href=\"https://t.me/{safe_uname}\">@{safe_uname}</a></i>"
     )
 }
 
@@ -123,11 +123,11 @@ async fn handle_main_message(mgr: &BotManager, msg: &Value) {
     if chat_type == "private" && text.to_ascii_lowercase().starts_with("/cancel") {
         if mgr.take_conv_state(main_me.id, user_id).is_some() {
             let _ = api
-                .send_html(chat_id, "Proses dibatalkan, silahkan coba lagi.", None, Some(msg_id), true, None)
+                .send_html(chat_id, "Proses dibatalkan.", None, Some(msg_id), true, None)
                 .await;
         } else {
             let _ = api
-                .send_html(chat_id, "Tidak ada proses aktif yang dibatalkan.", None, Some(msg_id), true, None)
+                .send_html(chat_id, "Tidak ada proses yang sedang berjalan.", None, Some(msg_id), true, None)
                 .await;
         }
         return;
@@ -230,13 +230,13 @@ async fn handle_main_message(mgr: &BotManager, msg: &Value) {
             let has_access = mgr.db().has_akses(user_id).await.unwrap_or(false);
             if !has_access {
                 let beli = json!({
-                    "inline_keyboard": [[{"text": "Order Bot", "callback_data": "start_payment"}]]
+                    "inline_keyboard": [[{"text": "Order Bot", "callback_data": "start_payment", "style": "success"}]]
                 });
                 let _ = api
                     .send_html(
                         chat_id,
                         &format!(
-                            "👋🏻 Halo kak silahkan order untuk membuat <b>{}</b>",
+                            "Silakan pesan paket terlebih dahulu untuk membuat bot <b>{}</b>.",
                             escape_html(&mgr.config().brand_name)
                         ),
                         Some(beli),
@@ -286,7 +286,7 @@ async fn handle_main_message(mgr: &BotManager, msg: &Value) {
             let _ = api
                 .send_html(
                     chat_id,
-                    "Silahkan masukan <b>Bot Token</b> Anda (atau tekan tombol <b>Deploy via WebApp</b> di bawah).\nJika belum mempunyai bot token, buat terlebih dahulu di <a href=\"https://t.me/BotFather\">@BotFather</a>.\n\nKetik <code>/cancel</code> untuk membatalkan.",
+                    "Kirimkan <b>Bot Token</b> dari <a href=\"https://t.me/BotFather\">@BotFather</a>, atau gunakan tombol <b>Deploy via WebApp</b> di bawah.\n\nKetik <code>/cancel</code> untuk batal.",
                     kb,
                     Some(msg_id),
                     true,
@@ -906,11 +906,11 @@ async fn finish_buatbot_deploy(
         .send_html(
             user_id,
             &format!(
-                "<b>✨ Bot Filesharing kamu sudah aktif sekarang!</b>\n\n\
-                 <blockquote>🤖 Bot: @{safe_uname}\n\
-                 📦 Plan: <b>{}</b>\n\
-                 📅 Expired: <code>{exp_str}</code></blockquote>\n\n\
-                 <i>Silahkan ketik</i> /start <i>pada bot anda</i> @{safe_uname}",
+                "<b>Bot Aktif</b>\n\n\
+                 <blockquote>Bot: @{safe_uname}\n\
+                 Paket: <b>{}</b>\n\
+                 Expired: <code>{exp_str}</code></blockquote>\n\n\
+                 Buka @{safe_uname} lalu ketik <code>/start</code> untuk mulai mengatur.",
                 escape_html(&plan)
             ),
             None,
@@ -1378,10 +1378,10 @@ async fn cmd_seller_grant(
         .send_html(
             target_uid,
             &format!(
-                "🎉 <b>Akses Pembuatan Bot Aktif!</b>\n\n\
-                 📦 Paket: <b>{plan_cmd}</b> (<code>{months} bulan</code>)\n\
-                 📅 Expired: <code>{exp_fmt}</code>\n\n\
-                 Silakan klik tombol <b>Deploy Bot Sekarang (WebApp)</b> di bawah atau ketik <code>/buatbot</code>."
+                "<b>Akses Deploy Aktif</b>\n\n\
+                 • Paket: <b>{plan_cmd}</b> (<code>{months} bulan</code>)\n\
+                 • Expired: <code>{exp_fmt}</code>\n\n\
+                 Klik tombol di bawah atau ketik <code>/buatbot</code> untuk mengaktifkan bot."
             ),
             buyer_kb,
             None,
@@ -1578,12 +1578,11 @@ async fn cmd_seller_extend(
     // Notify bot owner via child bot & main bot
     if let Ok(Some(owner_id)) = mgr.db().get_owner(bot_id).await {
         let owner_msg = format!(
-            "✨ <b>Langganan bot kamu telah diperpanjang!</b>\n\n\
-             • <u>Bot:</u> {uname_disp}\n\
-             • <u>Paket:</u> {plan_disp}\n\
-             • <u>Durasi tambahan:</u> <code>{bulan} Bulan</code>\n\
-             • <u>Expired sampai:</u> <code>{exp_new_s}</code>\n\n\
-             Terima kasih telah memperpanjang layanan 😊"
+            "<b>Masa Aktif Bot Diperpanjang</b>\n\n\
+             • Bot: {uname_disp}\n\
+             • Paket: {plan_disp}\n\
+             • Tambahan: <code>{bulan} bulan</code>\n\
+             • Expired: <code>{exp_new_s}</code>"
         );
         if let Some(child_api) = mgr.get_child_api(bot_id) {
             let _ = child_api
@@ -2106,7 +2105,7 @@ async fn handle_main_callback(mgr: &BotManager, cb: &Value) {
                 chat_id,
                 msg_id,
                 &format!(
-                    "Berikut ini adalah Tutorial cara pembuatan dan penggunaan <b>{}.</b>",
+                    "Panduan pembuatan dan penggunaan <b>{}</b>.",
                     escape_html(&mgr.config().brand_name)
                 ),
                 Some(kb),
@@ -2138,20 +2137,15 @@ async fn handle_main_callback(mgr: &BotManager, cb: &Value) {
         let brand = escape_html(&mgr.config().brand_name);
         let prices = mgr.db().get_plan_prices().await;
         let msg = format!(
-            "🐣 <b><u>{brand}</u></b>\n\n\
-             🤖 <b>{brand}</b> adalah Bot Filesharing Deployer yang berguna untuk mempermudah anda dalam membuat dan mengkonfigurasi bot FileSharing.\n\n\
-             💎 <b>Plan?</b>\n\
-             <b>{brand}</b> memiliki dua plan yaitu:\n\
-             1. <b>Fsub</b> ({}/bln) > maksimal 2 button/fsub.\n\
-             2. <b>Fsub Pro</b> ({}/bln) > button/fsub Unlimited + List Mode + Custom Button + Mode VVIP + Konten Editor.\n\n\
-             ❓ <b>Tutorial</b>\n\
-             Jika anda tidak mengerti cara pembuatannya bisa dilihat 👉 <a href=\"{}\">disini</a>\n\n\
-             ↪️ <b>Kebijakan pengembalian</b>\n\
-             Setelah melakukan pembayaran, dan jika Anda belum mendapatkan produk dari pesanan yang Anda buat, Anda memiliki <b>2 hari</b> hak penggantian/pengembalian.\n\n\
-             🙋‍♂️ <b>Bantuan</b>\n\
-             • Hubungi Customer Service pada button start bot\n\
-             • Bertanya ke grup support @{}\n\n\
-             👉🏻 Tekan <b>tombol hijau</b> untuk melanjutkan pembayaran, jika tidak, batalkan.",
+            "<b>{brand}</b>\n\
+             Layanan pembuatan dan pengelolaan bot FileSharing.\n\n\
+             <b>Pilihan Paket:</b>\n\
+             • <b>Fsub Biasa</b> ({}/bln) — Maksimal 2 channel Force-Sub.\n\
+             • <b>Fsub Pro</b> ({}/bln) — Force-Sub tanpa batas, List Mode, Custom Button &amp; Warna, Mode VVIP, dan Konten Editor.\n\n\
+             <b>Panduan:</b> <a href=\"{}\">Lihat Tutorial</a>\n\
+             <b>Support:</b> @{}\n\
+             <b>Garansi:</b> Berlaku 2 hari jika layanan belum diterima setelah pembayaran.\n\n\
+             Tekan tombol di bawah untuk melanjutkan pemesanan.",
             format_idr(prices.fsub),
             format_idr(prices.fsubpro),
             escape_html(&mgr.config().tutorial_url),
@@ -2159,8 +2153,8 @@ async fn handle_main_callback(mgr: &BotManager, cb: &Value) {
         );
         let kb = json!({
             "inline_keyboard": [
-                [{"text": "✅ Setuju & Lanjutkan", "callback_data": "start_buy_admin_random"}],
-                [{"text": "❌ Batalkan", "callback_data": "back_start"}]
+                [{"text": "Lanjutkan Order", "callback_data": "start_buy_admin_random", "style": "success"}],
+                [{"text": "Batal", "callback_data": "back_start"}]
             ]
         });
         let _ = api.edit_html(chat_id, msg_id, &msg, Some(kb), true).await;
@@ -2177,7 +2171,7 @@ async fn handle_main_callback(mgr: &BotManager, cb: &Value) {
         };
         let kb = json!({
             "inline_keyboard": [
-                [{"text": "👮‍♂️ Admin", "url": format!("tg://user?id={chosen}")}],
+                [{"text": "Hubungi Admin", "url": format!("tg://user?id={chosen}"), "style": "primary"}],
                 [{"text": "Kembali", "callback_data": "start_payment"}]
             ]
         });
@@ -2186,7 +2180,7 @@ async fn handle_main_callback(mgr: &BotManager, cb: &Value) {
                 chat_id,
                 msg_id,
                 &format!(
-                    "👨🏻‍💻 Silahkan hubungi admin dibawah ini untuk order <b>{}</b>.",
+                    "Silakan hubungi admin berikut untuk pemesanan <b>{}</b>.",
                     escape_html(&mgr.config().brand_name)
                 ),
                 Some(kb),
@@ -2200,16 +2194,13 @@ async fn handle_main_callback(mgr: &BotManager, cb: &Value) {
         api.answer_callback(cb_id, "", false).await;
         let brand = escape_html(&mgr.config().brand_name);
         let text = format!(
-            "🤖 Tentang <b>{brand}.</b>\n\n\
-             <i>{brand} adalah bot File Sharing!!</i>\n\n\
-             <b>Apa itu File Sharing??</b>\n\n\
-             <i>File Sharing adalah bot untuk mengelola Grup/Channel anda, yang dapat merubah konten menjadi link join, yang berfungsi untuk menambah member pada Channel/Grup anda.</i>\n\n\
-             Dengan <b>{brand}</b>, Anda dapat melakukan:\n\
-             • Membuat bot File Sharing dengan mudah &amp; instan.\n\
-             • Tanpa memikirkan server karena menggunakan server Rust super ringan.\n\
-             • Mengatur button/fsub, list admin, protect, broadcast, batch, genlink.\n\
-             • Custom Start Text, Custom Button Text, List Mode, Mode VVIP, Konten Editor, Font Generator (40 font).\n\n\
-             <i>...Dan masih banyak lagi!</i>"
+            "<b>Tentang {brand}</b>\n\n\
+             Layanan untuk membuat dan mengelola bot FileSharing secara instan.\n\n\
+             <b>Fitur Utama:</b>\n\
+             • Deploy cepat melalui chat atau WebApp.\n\
+             • Pengaturan Force-Sub, Channel Database, Admin, dan Protect Konten.\n\
+             • Broadcast, Batch, Genlink, dan Statistik Pengguna.\n\
+             • Fitur Pro: Custom Button &amp; Warna, List Mode, Mode VVIP, Konten Editor, dan Font Generator."
         );
         let kb = json!({"inline_keyboard": [[{"text": "Kembali", "callback_data": "back_start"}]]});
         let _ = api.edit_html(chat_id, msg_id, &text, Some(kb), true).await;

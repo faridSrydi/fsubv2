@@ -453,8 +453,8 @@
         <!-- Header -->
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
             <div>
-                <h4 class="mb-0" id="pageTitle">Overview Server &amp; Bot Fsub</h4>
-                <div class="text-muted" style="font-size:12.5px;" id="pageSubtitle">Monitoring real-time bot filesharing, resource VPS, dan penjualan</div>
+                <h4 class="mb-0" id="pageTitle">Overview</h4>
+                <div class="text-muted" style="font-size:12.5px;" id="pageSubtitle">Ringkasan bot, server, dan penjualan</div>
             </div>
             <div class="d-flex align-items-center gap-2 flex-wrap">
                 <button class="btn btn-outline-blue btn-sm" onclick="openAddBotModal()"><i class="bi bi-plus-circle-fill me-1"></i> Tambah Bot</button>
@@ -572,13 +572,13 @@
                         </div>
                         <div class="d-grid gap-2">
                             <button class="btn btn-blue btn-sm text-start py-2 px-3" onclick="openAddBotModal()">
-                                <i class="bi bi-plus-circle-fill me-2"></i> Tambah Bot FileSharing Baru
+                                <i class="bi bi-plus-circle-fill me-2"></i> Tambah Bot Baru
                             </button>
                             <button class="btn btn-outline-blue btn-sm text-start py-2 px-3" onclick="runExpiryCheck(this)">
-                                <i class="bi bi-calendar-check-fill me-2"></i> Cek &amp; Bersihkan Bot Expired
+                                <i class="bi bi-calendar-check-fill me-2"></i> Cek Bot Expired
                             </button>
                             <button class="btn btn-outline-blue btn-sm text-start py-2 px-3" onclick="bulkRestartBots()">
-                                <i class="bi bi-arrow-repeat me-2"></i> Hot-Reload Seluruh Child Bot
+                                <i class="bi bi-arrow-repeat me-2"></i> Restart Semua Bot
                             </button>
                         </div>
                     </div>
@@ -632,8 +632,8 @@
             <div class="card-panel mb-3">
                 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
                     <div>
-                        <h6 class="mb-0"><i class="bi bi-robot text-primary me-1"></i> Daftar Bot FileSharing</h6>
-                        <div class="small text-muted">Hot-start/stop/restart tanpa restart server utama</div>
+                        <h6 class="mb-0"><i class="bi bi-robot text-primary me-1"></i> Daftar Bot</h6>
+                        <div class="small text-muted">Kelola status, paket, dan masa aktif bot</div>
                     </div>
                     <div class="d-flex gap-2 flex-wrap">
                         <input id="botSearch" class="form-control form-control-sm rounded-3" style="width:220px;" oninput="renderBots()" placeholder="Cari username / bot_id / owner...">
@@ -770,16 +770,16 @@
                 <div class="mb-3">
                     <label class="form-label small fw-semibold text-muted">Target Penerima</label>
                     <select id="bcTarget" class="form-select">
-                        <option value="main_users">Semua User Main Bot (botuser)</option>
-                        <option value="bot_owners">Semua Owner Bot FileSharing</option>
+                        <option value="main_users">Semua User Main Bot</option>
+                        <option value="bot_owners">Semua Owner Bot</option>
                     </select>
                 </div>
                 <div class="mb-3">
-                    <label class="form-label small fw-semibold text-muted">Isi Pesan (mendukung **bold**, `code`, HTML Telegram)</label>
+                    <label class="form-label small fw-semibold text-muted">Isi Pesan</label>
                     <textarea id="bcMessage" rows="6" class="form-control" placeholder="Tulis pesan broadcast..."></textarea>
                 </div>
                 <button onclick="startBroadcast(this)" class="btn btn-blue px-4 py-2">
-                    <i class="bi bi-send-fill me-1"></i> Kirim Broadcast Sekarang
+                    <i class="bi bi-send-fill me-1"></i> Kirim Broadcast
                 </button>
             </div>
         </section>

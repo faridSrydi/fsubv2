@@ -10,30 +10,24 @@ use fsub_db::is_pro_plan;
 use serde_json::{json, Value};
 use std::time::{Duration, Instant};
 
-const SETTING_MENU_HTML: &str = "<b>Another command:</b>\n\n\
-    » /broadcast - Mengirim pesan ke semua user\n\
-    » /batch - Untuk membuat link lebih dari satu file\n\
-    » /genlink - Buat tautan untuk satu posting\n\
-    » /id - Untuk mencari ID {Grup/Channel/User}\n\
-    » /info - Informasi bot\n\n\
-    👉 Silahkan pilih apa yang anda mau atur/setting!";
+const SETTING_MENU_HTML: &str = "<b>Pengaturan Bot</b>\n\n\
+    <b>Perintah Lainnya:</b>\n\
+    • /broadcast — Kirim pesan ke semua user\n\
+    • /batch — Buat tautan untuk beberapa file\n\
+    • /genlink — Buat tautan untuk satu file\n\
+    • /id — Cek ID User, Grup, atau Channel\n\
+    • /info — Informasi paket &amp; masa aktif\n\n\
+    Pilih menu di bawah untuk mengatur bot.";
 
-const MARKDOWN_GUIDE_HTML: &str = "<b><u>Markdown Formatting</u></b>\n\
-    Anda dapat memformat pesan Anda menggunakan huruf <b>tebal</b>, <i>miring</i>, <u>garis bawah</u>, dan banyak lagi.\n\n\
-    <b>Supported Markdown:</b>\n\
-    • <code>__miring__</code>: teks miring\n\
-    • <code>**tebal**</code>: teks tebal\n\
-    • <code>`code`</code>: monospace\n\
-    • <code>~~strike~~</code>: <s>coret</s>\n\
-    • <code>--underline--</code>: <u>garis bawah</u>\n\
-    • <code>||spoiler||</code>: <tg-spoiler>spoiler</tg-spoiler>\n\n\
-    <b>Format User:</b>\n\
-    • <code>{name}</code> — nama user\n\
-    • <code>{mention}</code> — mention user\n\
-    • <code>{id}</code> — id user\n\
-    • <code>{username}</code> — username user\n\n\
-    <b>Format Foto/Link:</b> <code>[QRIS](https://...)</code>\n\
-    <b>Emoji Premium:</b> Kirim langsung pakai emoji premium Telegram (otomatis tersimpan) atau pakai tag <code>&lt;tg-emoji emoji-id=\"ID\"&gt;⭐&lt;/tg-emoji&gt;</code>";
+const MARKDOWN_GUIDE_HTML: &str = "<b>Format Teks</b>\n\
+    • <code>**tebal**</code> — <b>tebal</b>\n\
+    • <code>__miring__</code> — <i>miring</i>\n\
+    • <code>`code`</code> — <code>monospace</code>\n\
+    • <code>~~coret~~</code> — <s>coret</s>\n\
+    • <code>--garis bawah--</code> — <u>garis bawah</u>\n\
+    • <code>||spoiler||</code> — <tg-spoiler>spoiler</tg-spoiler>\n\n\
+    <b>Variabel User:</b> <code>{mention}</code>, <code>{name}</code>, <code>{id}</code>, <code>{username}</code>\n\
+    <b>Tautan:</b> <code>[Teks](https://...)</code>";
 
 fn setting_keyboard(bot_id: i64, webapp_url: &str) -> Value {
     let mut rows: Vec<Value> = Vec::new();
@@ -444,7 +438,7 @@ async fn handle_child_message(mgr: &BotManager, me: &BotMe, api: &TgBotApi, msg:
                 }
                 if mgr.db().get_chdb(me.id).await.ok().flatten().is_none() {
                     let _ = api
-                        .send_html(chat_id, "Upss Channel database kamu belum diset, ketik /setting", None, Some(msg_id), true, None)
+                        .send_html(chat_id, "Channel Database belum diatur. Gunakan /setting untuk mengaturnya.", None, Some(msg_id), true, None)
                         .await;
                     return;
                 }
@@ -467,7 +461,7 @@ async fn handle_child_message(mgr: &BotManager, me: &BotMe, api: &TgBotApi, msg:
                 }
                 if mgr.db().get_chdb(me.id).await.ok().flatten().is_none() {
                     let _ = api
-                        .send_html(chat_id, "Upss Channel database kamu belum diset, ketik /setting", None, Some(msg_id), true, None)
+                        .send_html(chat_id, "Channel Database belum diatur. Gunakan /setting untuk mengaturnya.", None, Some(msg_id), true, None)
                         .await;
                     return;
                 }
@@ -563,7 +557,7 @@ async fn handle_child_message(mgr: &BotManager, me: &BotMe, api: &TgBotApi, msg:
                     let _ = api
                         .send_html(
                             chat_id,
-                            "Fitur ini hanya untuk plan <b>Fsub Pro</b>, silahkan chat admin untuk upgrade plan ✨",
+                            "Fitur ini khusus paket <b>Fsub Pro</b>. Hubungi seller untuk upgrade.",
                             None,
                             Some(msg_id),
                             true,
@@ -767,7 +761,7 @@ async fn handle_child_message(mgr: &BotManager, me: &BotMe, api: &TgBotApi, msg:
     if chat_type == "private" && is_bot_admin_or_owner(mgr, me.id, user_id).await {
         let Ok(Some(chdb)) = mgr.db().get_chdb(me.id).await else {
             let _ = api
-                .send_html(chat_id, "Upss Channel database kamu belum di set, silahkan ketik /setting", None, Some(msg_id), true, None)
+                .send_html(chat_id, "Channel Database belum diatur. Gunakan /setting untuk mengaturnya.", None, Some(msg_id), true, None)
                 .await;
             return;
         };
@@ -837,7 +831,7 @@ async fn handle_child_start(
     if !subscribed {
         let tpl = if chdb_opt.is_none() {
             format!(
-                "<b>Welcome to {}</b> ✨\n\nUntuk pertama kali menggunakan bot ini, ayo setting bot mu terlebih dahulu.\n\n👉 Lanjutkan /setting",
+                "<b>Selamat datang di {}</b>\n\nSilakan atur konfigurasi bot melalui /setting.",
                 escape_html(&mgr.config().brand_name)
             )
         } else {
@@ -856,7 +850,7 @@ async fn handle_child_start(
             return;
         };
         let Some(decoded) = decode_payload(b64) else {
-            let _ = api.send_html(chat_id, "<b>Telah Terjadi Error</b> 🥺", None, Some(msg_id), true, None).await;
+            let _ = api.send_html(chat_id, "Tautan file tidak valid.", None, Some(msg_id), true, None).await;
             return;
         };
         let parts: Vec<&str> = decoded.split('-').collect();
@@ -866,7 +860,7 @@ async fn handle_child_start(
         }
         let ids: Vec<i64> = if parts.len() == 3 {
             let (Ok(a), Ok(b)) = (parts[1].parse::<i64>(), parts[2].parse::<i64>()) else {
-                let _ = api.send_html(chat_id, "<b>Telah Terjadi Error</b> 🥺", None, Some(msg_id), true, None).await;
+                let _ = api.send_html(chat_id, "Tautan file tidak valid.", None, Some(msg_id), true, None).await;
                 return;
             };
             let start = a / abs_ch;
@@ -878,12 +872,12 @@ async fn handle_child_start(
             }
         } else if parts.len() == 2 {
             let Ok(a) = parts[1].parse::<i64>() else {
-                let _ = api.send_html(chat_id, "<b>Telah Terjadi Error</b> 🥺", None, Some(msg_id), true, None).await;
+                let _ = api.send_html(chat_id, "Tautan file tidak valid.", None, Some(msg_id), true, None).await;
                 return;
             };
             vec![a / abs_ch]
         } else {
-            let _ = api.send_html(chat_id, "<b>Telah Terjadi Error</b> 🥺", None, Some(msg_id), true, None).await;
+            let _ = api.send_html(chat_id, "Tautan file tidak valid.", None, Some(msg_id), true, None).await;
             return;
         };
 
@@ -935,7 +929,7 @@ async fn handle_child_start(
                     )
                     .await;
             } else {
-                let _ = api.send_html(chat_id, "<b>Telah Terjadi Error</b> 🥺", None, Some(msg_id), true, None).await;
+                let _ = api.send_html(chat_id, "File tidak ditemukan atau sudah dihapus.", None, Some(msg_id), true, None).await;
             }
         }
         return;
@@ -944,7 +938,7 @@ async fn handle_child_start(
     // Normal `/start` without payload
     let tpl = if chdb_opt.is_none() {
         format!(
-            "<b>Welcome to {}</b> ✨\n\nUntuk pertama kali menggunakan bot ini, ayo setting bot mu terlebih dahulu.\n\n👉 Lanjutkan /setting",
+            "<b>Selamat datang di {}</b>\n\nSilakan atur konfigurasi bot melalui /setting.",
             escape_html(&mgr.config().brand_name)
         )
     } else {
@@ -1056,81 +1050,81 @@ async fn handle_conv_input(
         }
 
         ConvState::AwaitAddAdmin => {
-            let back = json!({"inline_keyboard": [[{"text": "🔙 Kembali", "callback_data": "cb_setting_admin"}]]});
+            let back = json!({"inline_keyboard": [[{"text": "Kembali", "callback_data": "cb_setting_admin"}]]});
             let Some(aid) = resolve_chat_or_user_id(api, text).await else {
-                let _ = api.send_html(user_id, "😤 ID/Username tidak valid!", Some(back), Some(msg_id), true, None).await;
+                let _ = api.send_html(user_id, "❌ ID atau username tidak valid.", Some(back), Some(msg_id), true, None).await;
                 return;
             };
             let list = mgr.db().get_admins(me.id).await.unwrap_or_default();
             if list.contains(&aid) {
-                let _ = api.send_html(user_id, &format!("👀 <code>{aid}</code> sudah ada di daftar <b>Admin</b>"), Some(back), Some(msg_id), true, None).await;
+                let _ = api.send_html(user_id, &format!("ℹ️ <code>{aid}</code> sudah terdaftar sebagai admin."), Some(back), Some(msg_id), true, None).await;
             } else {
                 let _ = mgr.db().add_admin(me.id, aid).await;
-                let _ = api.send_html(user_id, &format!("✅ <code>{aid}</code> berhasil ditambahkan jadi <b>Admin</b>"), Some(back), Some(msg_id), true, None).await;
+                let _ = api.send_html(user_id, &format!("✅ <code>{aid}</code> berhasil ditambahkan sebagai admin."), Some(back), Some(msg_id), true, None).await;
             }
         }
 
         ConvState::AwaitAddFsub => {
-            let back = json!({"inline_keyboard": [[{"text": "🔙 Kembali", "callback_data": "cb_setting_fsub"}]]});
+            let back = json!({"inline_keyboard": [[{"text": "Kembali", "callback_data": "cb_setting_fsub"}]]});
             let Ok(cid) = text.parse::<i64>() else {
-                let _ = api.send_html(user_id, "😤 ID Grup/Channel tidak valid!", Some(back), Some(msg_id), true, None).await;
+                let _ = api.send_html(user_id, "❌ ID Grup/Channel tidak valid.", Some(back), Some(msg_id), true, None).await;
                 return;
             };
             let cur = mgr.db().get_chfsub(me.id).await.unwrap_or_default();
             if cur.contains(&cid) {
-                let _ = api.send_html(user_id, &format!("👀 <code>{cid}</code> sudah ada di daftar fsub"), Some(back), Some(msg_id), true, None).await;
+                let _ = api.send_html(user_id, &format!("ℹ️ <code>{cid}</code> sudah ada di daftar Force-Sub."), Some(back), Some(msg_id), true, None).await;
                 return;
             }
             if api.export_chat_invite_link(cid).await.is_ok() || api.get_chat(json!(cid)).await.is_ok() {
                 let _ = mgr.db().add_chfsub(me.id, cid).await;
                 let _ = mgr.reback_fsub(api, me.id).await;
-                let _ = api.send_html(user_id, &format!("✅ <code>{cid}</code> berhasil ditambahkan ke daftar <b>Fsub</b>"), Some(back), Some(msg_id), true, None).await;
+                let _ = api.send_html(user_id, &format!("✅ <code>{cid}</code> berhasil ditambahkan ke Force-Sub."), Some(back), Some(msg_id), true, None).await;
             } else {
-                let _ = api.send_html(user_id, "😤 Bot kamu belum jadi admin di Grup/Channel tersebut", Some(back), Some(msg_id), true, None).await;
+                let _ = api.send_html(user_id, "❌ Bot belum menjadi admin di Grup/Channel tersebut.", Some(back), Some(msg_id), true, None).await;
             }
         }
 
         ConvState::AwaitAddChdb => {
-            let back = json!({"inline_keyboard": [[{"text": "🔙 Kembali", "callback_data": "cb_setting_chdb"}]]});
+            let back = json!({"inline_keyboard": [[{"text": "Kembali", "callback_data": "cb_setting_chdb"}]]});
             let Ok(cid) = text.parse::<i64>() else {
-                let _ = api.send_html(user_id, "😤 ID Channel tidak valid!", Some(back), Some(msg_id), true, None).await;
+                let _ = api.send_html(user_id, "❌ ID Channel tidak valid.", Some(back), Some(msg_id), true, None).await;
                 return;
             };
             if api.export_chat_invite_link(cid).await.is_ok() || api.get_chat(json!(cid)).await.is_ok() {
                 let _ = mgr.db().set_chdb(me.id, cid).await;
-                let _ = api.send_html(user_id, &format!("✅ <code>{cid}</code> berhasil diset jadi <b>Channel Database</b>"), Some(back), Some(msg_id), true, None).await;
+                let _ = api.send_html(user_id, &format!("✅ <code>{cid}</code> berhasil diatur sebagai Channel Database."), Some(back), Some(msg_id), true, None).await;
             } else {
-                let _ = api.send_html(user_id, "😤 Bot kamu belum jadi admin di Channel tersebut", Some(back), Some(msg_id), true, None).await;
+                let _ = api.send_html(user_id, "❌ Bot belum menjadi admin di Channel tersebut.", Some(back), Some(msg_id), true, None).await;
             }
         }
 
         ConvState::AwaitListModeLink => {
-            let back = json!({"inline_keyboard": [[{"text": "🔙 Kembali", "callback_data": "cb_setting_listmode"}]]});
+            let back = json!({"inline_keyboard": [[{"text": "Kembali", "callback_data": "cb_setting_listmode"}]]});
             if text.contains("t.me/addlist/") || text.contains("telegram.me/addlist/") {
                 let _ = mgr.db().set_link_listmode(me.id, text).await;
-                let _ = api.send_html(user_id, &format!("✅ <code>{}</code> link berhasil diatur", escape_html(text)), Some(back), Some(msg_id), true, None).await;
+                let _ = api.send_html(user_id, &format!("✅ Tautan List Mode disimpan: <code>{}</code>", escape_html(text)), Some(back), Some(msg_id), true, None).await;
             } else {
-                let _ = api.send_html(user_id, "😤 Link tidak valid! Harus berupa tautan <code>https://t.me/addlist/...</code>", Some(back), Some(msg_id), true, None).await;
+                let _ = api.send_html(user_id, "❌ Tautan tidak valid. Gunakan link folder <code>https://t.me/addlist/...</code>", Some(back), Some(msg_id), true, None).await;
             }
         }
 
         ConvState::AwaitStartText => {
-            let back = json!({"inline_keyboard": [[{"text": "🔙 Kembali", "callback_data": "cb_setting_starttext"}]]});
+            let back = json!({"inline_keyboard": [[{"text": "Kembali", "callback_data": "cb_setting_starttext"}]]});
             let html_text = extract_telegram_html(msg);
             if html_text.is_empty() {
-                let _ = api.send_html(user_id, "😤 Format Text tidak valid!", Some(back), Some(msg_id), true, None).await;
+                let _ = api.send_html(user_id, "❌ Format teks tidak valid.", Some(back), Some(msg_id), true, None).await;
                 return;
             }
             let _ = mgr.db().set_start_text(me.id, &html_text).await;
-            let _ = api.send_html(user_id, "✅ <b>Text Start</b> berhasil diset (support emoji premium),\nlihat /start", Some(back), Some(msg_id), true, None).await;
+            let _ = api.send_html(user_id, "✅ Start Text berhasil disimpan. Cek hasil di /start.", Some(back), Some(msg_id), true, None).await;
         }
 
         ConvState::AwaitButtonText => {
-            let back = json!({"inline_keyboard": [[{"text": "🔙 Kembali", "callback_data": "cb_setting_buttontext"}]]});
+            let back = json!({"inline_keyboard": [[{"text": "Kembali", "callback_data": "cb_setting_buttontext"}]]});
             let html_text = extract_telegram_html(msg);
             let (btn_label, btn_emoji) = parse_button_text_and_emoji(&html_text);
             if btn_label.is_empty() {
-                let _ = api.send_html(user_id, "😤 Format Text tidak valid!", Some(back), Some(msg_id), true, None).await;
+                let _ = api.send_html(user_id, "❌ Format teks tidak valid.", Some(back), Some(msg_id), true, None).await;
                 return;
             }
             let _ = mgr.db().set_button_text(me.id, &html_text).await;
@@ -1143,7 +1137,7 @@ async fn handle_conv_input(
                 .send_html(
                     user_id,
                     &format!(
-                        "✅ <b>Text Button Default</b> berhasil diset ke <b>{}</b>{emoji_note}\n\nLihat hasil di /start",
+                        "✅ Button Text default disimpan: <b>{}</b>{emoji_note}",
                         escape_html(&btn_label)
                     ),
                     Some(back),
@@ -1155,11 +1149,11 @@ async fn handle_conv_input(
         }
 
         ConvState::AwaitChannelButtonText { channel_id } => {
-            let back = json!({"inline_keyboard": [[{"text": "🔙 Kembali", "callback_data": format!("cb_btn_ch {channel_id}")}]]});
+            let back = json!({"inline_keyboard": [[{"text": "Kembali", "callback_data": format!("cb_btn_ch {channel_id}")}]]});
             let html_text = extract_telegram_html(msg);
             let (btn_label, btn_emoji) = parse_button_text_and_emoji(&html_text);
             if btn_label.is_empty() {
-                let _ = api.send_html(user_id, "😤 Format Text tidak valid!", Some(back), Some(msg_id), true, None).await;
+                let _ = api.send_html(user_id, "❌ Format teks tidak valid.", Some(back), Some(msg_id), true, None).await;
                 return;
             }
             let _ = mgr
@@ -1174,7 +1168,7 @@ async fn handle_conv_input(
                 .send_html(
                     user_id,
                     &format!(
-                        "✅ <b>Text Button</b> channel <code>{channel_id}</code> berhasil diset ke <b>{}</b>{emoji_note}",
+                        "✅ Teks tombol channel <code>{channel_id}</code> disimpan: <b>{}</b>{emoji_note}",
                         escape_html(&btn_label)
                     ),
                     Some(back),
@@ -1186,49 +1180,49 @@ async fn handle_conv_input(
         }
 
         ConvState::AwaitVvipText => {
-            let back = json!({"inline_keyboard": [[{"text": "🔙 Kembali", "callback_data": "cb_setting_modevvip"}]]});
+            let back = json!({"inline_keyboard": [[{"text": "Kembali", "callback_data": "cb_setting_modevvip"}]]});
             let html_text = extract_telegram_html(msg);
             if html_text.is_empty() {
-                let _ = api.send_html(user_id, "😤 Format Text tidak valid!", Some(back), Some(msg_id), true, None).await;
+                let _ = api.send_html(user_id, "❌ Format teks tidak valid.", Some(back), Some(msg_id), true, None).await;
                 return;
             }
             let _ = mgr.db().set_text_vvip(me.id, &html_text).await;
-            let _ = api.send_html(user_id, "✅ <b>Text VVIP</b> berhasil diset (support emoji premium),\nlihat /join", Some(back), Some(msg_id), true, None).await;
+            let _ = api.send_html(user_id, "✅ Teks VVIP berhasil disimpan. Cek hasil di /join.", Some(back), Some(msg_id), true, None).await;
         }
 
         ConvState::AwaitVvipPaymentText => {
-            let back = json!({"inline_keyboard": [[{"text": "🔙 Kembali", "callback_data": "cb_setting_modevvip"}]]});
+            let back = json!({"inline_keyboard": [[{"text": "Kembali", "callback_data": "cb_setting_modevvip"}]]});
             let html_text = extract_telegram_html(msg);
             if html_text.is_empty() {
-                let _ = api.send_html(user_id, "😤 Format Text tidak valid!", Some(back), Some(msg_id), true, None).await;
+                let _ = api.send_html(user_id, "❌ Format teks tidak valid.", Some(back), Some(msg_id), true, None).await;
                 return;
             }
             let _ = mgr.db().set_text_payment_vvip(me.id, &html_text).await;
-            let _ = api.send_html(user_id, "✅ Text <b>Payment VVIP</b> berhasil diset (support emoji premium),\nlihat /join", Some(back), Some(msg_id), true, None).await;
+            let _ = api.send_html(user_id, "✅ Teks Payment VVIP berhasil disimpan.", Some(back), Some(msg_id), true, None).await;
         }
 
         ConvState::AwaitVvipChannel => {
-            let back = json!({"inline_keyboard": [[{"text": "🔙 Kembali", "callback_data": "cb_ganti_channel"}]]});
+            let back = json!({"inline_keyboard": [[{"text": "Kembali", "callback_data": "cb_ganti_channel"}]]});
             let Ok(cid) = text.parse::<i64>() else {
-                let _ = api.send_html(user_id, "😤 ID Channel/Grup tidak valid!", Some(back), Some(msg_id), true, None).await;
+                let _ = api.send_html(user_id, "❌ ID Channel/Grup tidak valid.", Some(back), Some(msg_id), true, None).await;
                 return;
             };
             if api.export_chat_invite_link(cid).await.is_ok() || api.get_chat(json!(cid)).await.is_ok() {
                 let _ = mgr.db().add_channel_vvip(me.id, cid).await;
-                let _ = api.send_html(user_id, &format!("✅ <code>{cid}</code> berhasil ditambahkan"), Some(back), Some(msg_id), true, None).await;
+                let _ = api.send_html(user_id, &format!("✅ Channel VVIP <code>{cid}</code> ditambahkan."), Some(back), Some(msg_id), true, None).await;
             } else {
-                let _ = api.send_html(user_id, "😤 Bot kamu belum jadi admin di Channel/Grup tersebut", Some(back), Some(msg_id), true, None).await;
+                let _ = api.send_html(user_id, "❌ Bot belum menjadi admin di Channel/Grup tersebut.", Some(back), Some(msg_id), true, None).await;
             }
         }
 
         ConvState::AwaitVvipHarga { channel_id } => {
-            let back = json!({"inline_keyboard": [[{"text": "🔙 Kembali", "callback_data": format!("setting_ch {channel_id}")}]]});
+            let back = json!({"inline_keyboard": [[{"text": "Kembali", "callback_data": format!("setting_ch {channel_id}")}]]});
             let Ok(harga) = text.replace(['.', ',', ' '], "").parse::<i64>() else {
-                let _ = api.send_html(user_id, "😤 Harga yang dimasukan tidak valid!", Some(back), Some(msg_id), true, None).await;
+                let _ = api.send_html(user_id, "❌ Nominal harga tidak valid.", Some(back), Some(msg_id), true, None).await;
                 return;
             };
             let _ = mgr.db().set_harga_vvip(channel_id, harga).await;
-            let _ = api.send_html(user_id, &format!("✅ Berhasil harga channel/grup <code>{channel_id}</code> adalah: <code>{harga}</code>"), Some(back), Some(msg_id), true, None).await;
+            let _ = api.send_html(user_id, &format!("✅ Harga channel <code>{channel_id}</code> diatur ke <code>Rp {harga}</code>."), Some(back), Some(msg_id), true, None).await;
         }
 
         ConvState::AwaitVvipProof { channel_id } => {
@@ -1238,7 +1232,7 @@ async fn handle_conv_input(
                 let _ = api
                     .send_html(
                         user_id,
-                        "<b>❌ Tidak dapat diproses</b>\n\n💬 Harap kirimkan screenshot bukti pembayaran anda yang valid\n\n✅ Silahkan konfirmasi ulang pembayaran anda",
+                        "<b>Bukti Tidak Valid</b>\n\nHarap kirimkan foto screenshot bukti pembayaran. Tekan tombol Konfirmasi untuk mengulang.",
                         Some(retry_kb),
                         Some(msg_id),
                         true,
@@ -1264,15 +1258,14 @@ async fn handle_conv_input(
             );
             let _ = api.copy_message(owner, user_id, msg_id, false, Some(&cap), Some(owner_kb)).await;
             let admin_kb = json!({
-                "inline_keyboard": [[{"text": "👮‍♀️ Admin", "url": format!("tg://openmessage?user_id={owner}")}]]
+                "inline_keyboard": [[{"text": "Hubungi Admin", "url": format!("tg://openmessage?user_id={owner}")}]]
             });
             let _ = api
                 .send_html(
                     user_id,
                     &format!(
-                        "<b>💬 Baik {buyer_mention} silahkan ditunggu</b>\n\n\
-                         <b>🏦 Pembayaran anda akan dikonfirmasi</b>\n\n\
-                         <b>‼️ Jika pembayaran anda belum dikonfirmasi silahkan hubungi admin</b>"
+                        "<b>Bukti Pembayaran Diterima</b>\n\n\
+                         Halo {buyer_mention}, pembayaran Anda sedang diverifikasi oleh admin. Jika belum diproses, silakan hubungi admin."
                     ),
                     Some(admin_kb),
                     Some(msg_id),
@@ -1322,14 +1315,14 @@ async fn handle_conv_input(
         }
 
         ConvState::AwaitFontText => {
-            let back = json!({"inline_keyboard": [[{"text": "🔙 Kembali", "callback_data": "cb_setting_font"}]]});
+            let back = json!({"inline_keyboard": [[{"text": "Kembali", "callback_data": "cb_setting_font"}]]});
             if text.is_empty() {
-                let _ = api.send_html(user_id, "😤 Format harus berupa Text!", Some(back), Some(msg_id), true, None).await;
+                let _ = api.send_html(user_id, "❌ Kirimkan teks yang valid.", Some(back), Some(msg_id), true, None).await;
                 return;
             }
             let _ = mgr.db().save_text_font(me.id, text).await;
             let kb = build_font_page_keyboard(0);
-            let _ = api.send_html(user_id, "<b>Silahkan pilih font!</b>", Some(kb), Some(msg_id), true, None).await;
+            let _ = api.send_html(user_id, "<b>Pilih gaya font:</b>", Some(kb), Some(msg_id), true, None).await;
         }
 
         _ => {}
@@ -1478,7 +1471,7 @@ async fn handle_child_callback(mgr: &BotManager, me: &BotMe, api: &TgBotApi, cb:
                     .send_html(
                         buyer_id,
                         &format!(
-                            "TERIMAKASIH SUDAH JOIN, LINK HANYA BISA DI AKSES 1x JADI JANGAN KELUAR GRUP / CHANNEL\n{inv}"
+                            "<b>Pembayaran Disetujui</b>\n\nTerima kasih telah bergabung. Tautan berikut hanya berlaku untuk 1 kali akses, mohon tidak keluar dari grup/channel.\n{inv}"
                         ),
                         None,
                         None,
@@ -1539,7 +1532,7 @@ async fn handle_child_callback(mgr: &BotManager, me: &BotMe, api: &TgBotApi, cb:
         let _ = api
             .send_html(
                 buyer_id,
-                "<b>❌ Pembayaran anda tidak bisa dikonfirmasi</b>\n\n<b>💬 Silahkan lakukan pembayaran dengan benar</b>",
+                "<b>Pembayaran Ditolak</b>\n\nBukti pembayaran tidak dapat dikonfirmasi. Silakan lakukan pembayaran ulang dengan benar.",
                 None,
                 None,
                 true,
@@ -1710,7 +1703,7 @@ async fn handle_child_callback(mgr: &BotManager, me: &BotMe, api: &TgBotApi, cb:
                         [{"text": "🔙 Kembali", "callback_data": "cb_setting_all"}]
                     ]
                 });
-                let _ = api.edit_html(chat_id, msg_id, "🤷 Kamu belum memiliki admin bot, silahkan tambahkan!", Some(kb), true).await;
+                let _ = api.edit_html(chat_id, msg_id, "Belum ada admin yang terdaftar.", Some(kb), true).await;
                 return;
             }
             let mut rows = vec![vec![
@@ -1779,7 +1772,7 @@ async fn handle_child_callback(mgr: &BotManager, me: &BotMe, api: &TgBotApi, cb:
                         [{"text": "🔙 Kembali", "callback_data": "cb_setting_all"}]
                     ]
                 });
-                let _ = api.edit_html(chat_id, msg_id, "🤷 Kamu belum memiliki Channel database, silahkan set!", Some(kb), true).await;
+                let _ = api.edit_html(chat_id, msg_id, "Belum ada Channel Database yang diatur.", Some(kb), true).await;
                 return;
             };
             let title = fetch_chat_title_or_name(api, cid).await;
@@ -1816,7 +1809,7 @@ async fn handle_child_callback(mgr: &BotManager, me: &BotMe, api: &TgBotApi, cb:
                         [{"text": "🔙 Kembali", "callback_data": "cb_setting_all"}]
                     ]
                 });
-                let _ = api.edit_html(chat_id, msg_id, "🤷 Kamu belum memiliki channel/grup fsub, silahkan tambahkan!", Some(kb), true).await;
+                let _ = api.edit_html(chat_id, msg_id, "Belum ada Channel/Grup Force-Sub.", Some(kb), true).await;
                 return;
             }
             let mut rows = vec![vec![
@@ -1841,7 +1834,7 @@ async fn handle_child_callback(mgr: &BotManager, me: &BotMe, api: &TgBotApi, cb:
             let max_sub = if is_pro_plan(&plan) { 100 } else { 2 };
             let cur = mgr.db().get_chfsub(me.id).await.unwrap_or_default();
             if cur.len() >= max_sub {
-                api.answer_callback(cb_id, "⭐ Upgrade bot mu ke Fsub Pro, agar bisa menambahkan fsub lebih dari dua", true).await;
+                api.answer_callback(cb_id, "Paket Fsub Biasa maksimal 2 channel. Upgrade ke Fsub Pro untuk tanpa batas.", true).await;
                 return;
             }
             api.answer_callback(cb_id, "", false).await;
@@ -1983,8 +1976,7 @@ async fn handle_child_callback(mgr: &BotManager, me: &BotMe, api: &TgBotApi, cb:
                 .edit_html(
                     chat_id,
                     msg_id,
-                    "👉 <b>Silahkan kirimkan Text</b> untuk tampilan <b>Text Button</b> pada bot anda.\n\n\
-                     ✨ <b>Support Emoji Premium:</b> langsung sertakan 1 emoji premium Telegram di depan teks (contoh: <code>⭐ Join Channel</code>), otomatis akan menjadi ikon premium tombol!",
+                    "Kirimkan teks untuk tampilan <b>Button Text</b> bot.",
                     Some(kb),
                     true,
                 )
@@ -2746,9 +2738,9 @@ async fn render_per_button_list(
     }
     rows.push(vec![json!({"text": "🔙 Kembali", "callback_data": "cb_setting_buttontext"})]);
     let txt = if fsubs.is_empty() {
-        "🤷 Belum ada Channel Force-Sub. Tambahkan Channel Force-Sub terlebih dahulu di menu <b>Ch fsub</b>."
+        "Belum ada Channel Force-Sub. Tambahkan terlebih dahulu di menu Ch fsub."
     } else {
-        "🎨 <b>Custom Per Button</b>\n\nPilih tombol channel di bawah untuk mengatur teks, emoji premium &amp; warna khususnya:"
+        "<b>Custom Per Button</b>\n\nPilih channel di bawah untuk mengatur teks dan warna tombolnya:"
     };
     let _ = api.edit_html(chat_id, msg_id, txt, Some(json!({"inline_keyboard": rows})), true).await;
 }

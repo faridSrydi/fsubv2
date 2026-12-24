@@ -174,8 +174,8 @@
     <button type="button" id="themeBtn" class="theme-fab" onclick="toggleTheme()" title="Ganti Tema"></button>
     <div class="text-center">
         <div class="logo-box"><i class="bi bi-shield-lock-fill"></i></div>
-        <h4>Fsub v2 Admin Portal</h4>
-        <p class="subtitle">Masuk untuk mengelola bot filesharing, seller &amp; server</p>
+        <h4>Admin Portal</h4>
+        <p class="subtitle">Masuk untuk mengelola bot dan penjualan</p>
     </div>
 
     <div id="alert-container"></div>
@@ -190,7 +190,7 @@
             <input type="password" class="form-control" id="password" placeholder="Masukkan password" required autocomplete="current-password">
         </div>
         <button type="submit" id="btnSubmit" class="btn btn-blue w-100">
-            <i class="bi bi-box-arrow-in-right me-1"></i> Masuk ke Dashboard
+            <i class="bi bi-box-arrow-in-right me-1"></i> Masuk
         </button>
     </form>
 </div>
@@ -245,7 +245,7 @@
             alertContainer.innerHTML = `<div class="alert alert-danger py-2 px-3 mb-3"><i class="bi bi-wifi-off me-2"></i>Gagal terhubung ke server.</div>`;
         } finally {
             btn.disabled = false;
-            btn.innerHTML = '<i class="bi bi-box-arrow-in-right me-1"></i> Masuk ke Dashboard';
+            btn.innerHTML = '<i class="bi bi-box-arrow-in-right me-1"></i> Masuk';
         }
     });
 </script>

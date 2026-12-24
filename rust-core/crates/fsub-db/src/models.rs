@@ -1,9 +1,9 @@
 use serde::{Deserialize, Serialize};
 
-pub const DEFAULT_START_TEXT: &str = "Hello {mention}\n\nAnda harus bergabung di Channel/Group saya terlebih dahulu untuk melihat file yang saya bagikan.";
+pub const DEFAULT_START_TEXT: &str = "Halo {mention},\n\nSilakan bergabung ke Channel/Grup di bawah terlebih dahulu untuk mengakses file.";
 pub const DEFAULT_BUTTON_TEXT: &str = "Join dulu";
-pub const DEFAULT_TEXT_VVIP: &str = "Hello **{mention}**\n\nKami menyediakan Grup/Channel VVIP berbayar jika kalian ingin join silahkan pilih kategori di bawah ini";
-pub const DEFAULT_TEXT_VVIP_PAYMENT: &str = "Default Text Payment\n\nDana:\n    0800000000\n    a/n name\n\nBank:\n    111111111\n    a/n name\n\nSetelah Pembayaran, Tekan tombol konfirmasi dan kirim bukti screenshot transfer anda, bot akan otomatis kirim link Grup/Channel VVIP.";
+pub const DEFAULT_TEXT_VVIP: &str = "Halo <b>{mention}</b>,\n\nSilakan pilih paket Grup/Channel VVIP yang tersedia di bawah ini.";
+pub const DEFAULT_TEXT_VVIP_PAYMENT: &str = "<b>Informasi Pembayaran</b>\n\n<b>DANA:</b> 0800000000 (a/n Nama)\n<b>Bank:</b> 111111111 (a/n Nama)\n\nSetelah transfer, tekan tombol <b>Konfirmasi</b> dan kirim bukti pembayaran. Tautan akses akan dikirim setelah diverifikasi.";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ChildBotRecord {

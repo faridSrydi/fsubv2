@@ -58,7 +58,7 @@ async fn verify_bot_settings_auth(
                 StatusCode::UNAUTHORIZED,
                 Json(json!({
                     "success": false,
-                    "message": "Sesi Telegram WebApp tidak valid atau kedaluwarsa. Tutup dan buka ulang dari tombol /setting bot."
+                    "message": "Sesi WebApp tidak valid atau berakhir. Buka ulang dari /setting bot."
                 })),
             )
         })?;
@@ -100,7 +100,7 @@ fn pro_locked_err() -> Response {
         Json(json!({
             "success": false,
             "pro_locked": true,
-            "message": "Fitur ini terkunci — khusus paket Fsub Pro! Hubungi admin/seller untuk upgrade."
+            "message": "Fitur ini khusus paket Fsub Pro. Hubungi seller untuk upgrade."
         })),
     )
         .into_response()
@@ -440,9 +440,9 @@ pub async fn api_bot_settings_update(
                         let ct = chat.get("type").and_then(|v| v.as_str()).unwrap_or("channel");
                         let _ = st.db.upsert_admin_chat(bid, cid, t, u, ct).await;
                     }
-                    Err(e) => {
+                    Err(_) => {
                         return err_msg(&format!(
-                            "Bot belum menjadi admin di channel {cid} ({e}). Pastikan bot sudah dimasukkan sebagai admin terlebih dahulu."
+                            "Bot belum menjadi admin di channel {cid}. Jadikan bot admin terlebih dahulu."
                         ));
                     }
                 }

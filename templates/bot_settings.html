@@ -388,7 +388,7 @@
 
     <div id="loadingBox" class="panel text-center py-4">
         <div class="spinner-border text-primary mb-2"></div>
-        <div class="text-muted small">Memuat konfigurasi bot...</div>
+        <div class="text-muted small">Memuat pengaturan...</div>
     </div>
 
     <div id="fatalErr" class="alert alert-danger rounded-3 small d-none"></div>
@@ -671,7 +671,7 @@
             <div class="switch-row">
                 <div>
                     <div class="fw-bold small">Protect Konten</div>
-                    <div class="text-muted" style="font-size:12px;">Mencegah user meneruskan (forward), menyimpan, atau screenshot media yang dikirim bot.</div>
+                    <div class="text-muted" style="font-size:12px;">Cegah pengguna meneruskan atau menyimpan file dari bot.</div>
                 </div>
                 <button id="toggleProtect" class="toggle" onclick="toggleProtect()"></button>
             </div>
@@ -711,7 +711,7 @@
                 <button id="toggleBcSkipAdmin" class="toggle" onclick="this.classList.toggle('on')"></button>
             </div>
             <button class="btn btn-blue btn-sm w-100 py-2 mt-3" onclick="startBotBroadcast(this)">
-                <i class="bi bi-send-fill me-1"></i> Kirim Broadcast Sekarang
+                <i class="bi bi-send-fill me-1"></i> Kirim Broadcast
             </button>
         </div>
 
@@ -734,8 +734,8 @@
                 <i class="bi bi-lock-fill"></i>
             </div>
             <h6 class="mb-1">Fitur Khusus Fsub Pro</h6>
-            <div class="text-muted small mx-auto mb-3" style="max-width:340px;">
-                Menu ini terkunci karena bot Anda menggunakan paket <b>Fsub Biasa</b>. Upgrade ke <b>Fsub Pro</b> untuk membuka List Mode, Custom Button Text, Mode VVIP, Konten Editor, dan Force-Sub Unlimited.
+            <div class="text-muted small mx-auto mb-3" style="max-width:320px;">
+                Fitur ini hanya tersedia untuk paket <b>Fsub Pro</b>. Hubungi seller untuk upgrade.
             </div>
             <a id="upgradeLinkLock" href="https://t.me/" target="_blank" class="btn btn-blue btn-sm px-4 py-2">
                 <i class="bi bi-star-fill me-1"></i> <span id="upgradeSellerBtnTxt">Hubungi Seller untuk Upgrade Pro</span>
@@ -747,7 +747,7 @@
             <div class="switch-row mb-3">
                 <div>
                     <div class="fw-bold small">Aktifkan List Mode</div>
-                    <div class="text-muted" style="font-size:12px;">Gabungkan tombol Force-Sub menjadi 1 tombol folder Telegram (addlist)</div>
+                    <div class="text-muted" style="font-size:12px;">Gabungkan channel Force-Sub menjadi satu tautan folder Telegram.</div>
                 </div>
                 <button id="toggleListMode" class="toggle" onclick="toggleListMode()"></button>
             </div>
@@ -804,7 +804,7 @@
                 <span class="fw-bold small"><i class="bi bi-sliders text-primary me-1"></i> Custom Per Button (Per Channel)</span>
                 <span id="perBtnCountBadge" class="pill pill-blue">0 button</span>
             </div>
-            <div class="text-muted mb-2" style="font-size:11.5px;">Atur teks dan warna khusus untuk masing-masing tombol channel Force-Sub secara terpisah.</div>
+            <div class="text-muted mb-2" style="font-size:11.5px;">Atur teks dan warna khusus untuk tiap tombol channel.</div>
             <div id="perBtnList"></div>
         </div>
 
@@ -813,7 +813,7 @@
             <div class="switch-row mb-3">
                 <div>
                     <div class="fw-bold small">Status Mode VVIP</div>
-                    <div class="text-muted" style="font-size:12px;">Aktifkan /joinvvip &amp; konfirmasi bukti transfer otomatis</div>
+                    <div class="text-muted" style="font-size:12px;">Kelola channel berbayar dan verifikasi bukti transfer.</div>
                 </div>
                 <button id="toggleVvip" class="toggle" onclick="toggleVvip()"></button>
             </div>
@@ -830,7 +830,7 @@
             <div class="qris-box">
                 <img id="vvipQrisImg" class="qris-preview d-none" alt="Preview QRIS">
                 <div id="vvipQrisEmpty" class="text-muted small py-2">
-                    Belum ada gambar QRIS. Jika diupload, gambar QRIS otomatis dikirim bersama teks payment saat pembeli memilih paket VVIP.
+                    Belum ada gambar QRIS. Upload gambar agar otomatis tampil saat pembayaran VVIP.
                 </div>
                 <input id="inVvipQrisFile" type="file" accept="image/png,image/jpeg,image/webp" class="d-none" onchange="onPickVvipQris(event)">
                 <div class="row g-2 mt-1">
@@ -1253,7 +1253,7 @@
     async function loadState() {
         const loading = document.getElementById('loadingBox'), fatal = document.getElementById('fatalErr');
         if (!botId) { loading.classList.add('d-none'); fatal.textContent = 'Parameter bot_id tidak ditemukan. Buka dari tombol /setting di bot Anda.'; fatal.classList.remove('d-none'); return; }
-        if (!getInitData()) { loading.classList.add('d-none'); fatal.textContent = 'Buka halaman ini langsung lewat tombol "Setting Bot via Web" di dalam Telegram.'; fatal.classList.remove('d-none'); return; }
+        if (!getInitData()) { loading.classList.add('d-none'); fatal.textContent = 'Buka halaman ini melalui tombol Setting Bot di Telegram.'; fatal.classList.remove('d-none'); return; }
         let data;
         try {
             data = await apiPost('/api/bot-settings/state', {});

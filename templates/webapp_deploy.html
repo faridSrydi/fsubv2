@@ -200,7 +200,7 @@
 
     <div id="loadingCard" class="panel text-center py-4">
         <div class="spinner-border text-primary mb-2"></div>
-        <div class="text-muted small">Menghubungkan ke server Fsub v2...</div>
+        <div class="text-muted small">Memuat...</div>
     </div>
 
     <div id="alertBox" class="alert d-none py-2 px-3 small rounded-3"></div>
@@ -254,7 +254,7 @@
                 </details>
 
                 <button id="deploySubmitBtn" class="btn btn-blue w-100 mt-3 py-2" onclick="submitDeploy()">
-                    <i class="bi bi-rocket-takeoff-fill me-1"></i> <span id="deploySubmitText">Deploy &amp; Aktifkan Bot Sekarang</span>
+                    <i class="bi bi-rocket-takeoff-fill me-1"></i> <span id="deploySubmitText">Deploy Bot</span>
                 </button>
             </div>
 
@@ -264,7 +264,7 @@
                 </div>
                 <h6 class="mb-1">Belum Ada Akses Deploy</h6>
                 <div class="text-muted small mb-3">
-                    Untuk membuat bot FileSharing baru, silakan order paket <b>Fsub</b> atau <b>Fsub Pro</b> ke admin/seller terlebih dahulu.
+                    Silakan pesan paket <b>Fsub</b> atau <b>Fsub Pro</b> ke admin/seller untuk mendapatkan akses deploy.
                 </div>
                 <div class="row g-2">
                     <div class="col-6">
@@ -298,9 +298,9 @@
         <div id="replaceInfo" class="alert alert-primary py-2 px-3 small mb-3"></div>
         <label for="replaceToken" class="form-label small fw-semibold text-muted mb-1">Bot Token Baru dari @BotFather</label>
         <input id="replaceToken" class="form-control font-monospace" type="text" autocomplete="off" spellcheck="false" placeholder="1234567890:AAFxxxxxxxxxxxxxx">
-        <div class="text-muted mt-1" style="font-size:11.5px;">Semua pengaturan (Owner, Plan, Expired, CH DB, Force-Sub, Admin, Text, VVIP, Konten) akan dipindahkan otomatis.</div>
+        <div class="text-muted mt-1" style="font-size:11.5px;">Seluruh data dan pengaturan bot lama akan dipindahkan otomatis.</div>
         <button id="replaceSubmitBtn" class="btn btn-warning text-dark fw-bold w-100 mt-3 py-2 rounded-3" onclick="submitReplace()">
-            <i class="bi bi-arrow-repeat me-1"></i> <span id="replaceSubmitText">Pindahkan &amp; Aktifkan Bot Baru</span>
+            <i class="bi bi-arrow-repeat me-1"></i> <span id="replaceSubmitText">Pindahkan Bot</span>
         </button>
     </div>
 </div>
@@ -358,7 +358,7 @@
             loading.classList.add('d-none');
             document.getElementById('userName').textContent = 'Telegram WebApp Diperlukan';
             document.getElementById('userSub').textContent = 'Buka dari tombol di chat bot';
-            showAlert('<i class="bi bi-exclamation-circle-fill me-1"></i> Buka halaman ini langsung melalui tombol <b>Deploy / Kelola Bot (WebApp)</b> di chat Telegram bot.', 'err');
+            showAlert('<i class="bi bi-exclamation-circle-fill me-1"></i> Buka halaman ini melalui tombol <b>Deploy / Kelola Bot</b> di Telegram.', 'err');
             return;
         }
         try {
