@@ -93,7 +93,13 @@ impl TgBotApi {
             .json(&json!({
                 "offset": offset,
                 "timeout": timeout_secs,
-                "allowed_updates": ["message", "callback_query", "channel_post", "my_chat_member"],
+                "allowed_updates": [
+                    "message",
+                    "callback_query",
+                    "channel_post",
+                    "my_chat_member",
+                    "chat_member"
+                ],
             }))
             .timeout(Duration::from_secs(timeout_secs + 15))
             .send()
@@ -313,15 +319,32 @@ impl TgBotApi {
         message_id: i64,
         reply_markup: Value,
     ) -> Result<Value> {
-        self.call(
-            "editMessageReplyMarkup",
-            json!({
-                "chat_id": chat_id,
-                "message_id": message_id,
-                "reply_markup": reply_markup,
-            }),
-        )
-        .await
+        let mut payload = json!({
+            "chat_id": chat_id,
+            "message_id": message_id,
+            "reply_markup": reply_markup,
+        });
+        match self.call("editMessageReplyMarkup", payload.clone()).await {
+            Ok(v) => Ok(v),
+            Err(e) => {
+                let s = e.to_string();
+                if s.contains("message is not modified") {
+                    return Ok(Value::Null);
+                }
+                let stripped_icon = payload
+                    .get_mut("reply_markup")
+                    .is_some_and(|rm| strip_markup_field(rm, "icon_custom_emoji_id"));
+                if stripped_icon {
+                    if let Ok(v) = self.call("editMessageReplyMarkup", payload.clone()).await {
+                        return Ok(v);
+                    }
+                }
+                if let Some(rm) = payload.get_mut("reply_markup") {
+                    strip_markup_field(rm, "style");
+                }
+                self.call("editMessageReplyMarkup", payload).await
+            }
+        }
     }
 
     pub async fn delete_message(&self, chat_id: i64, message_id: i64) -> Result<()> {

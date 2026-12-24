@@ -3,11 +3,13 @@ use crate::{
     apply_button_decor, build_post_keyboard, decode_payload, encode_payload, escape_html,
     extract_telegram_html, extract_telegram_html_with_offset, format_user_template,
     markdown_to_telegram_html, normalize_button_style, parse_button_text_and_emoji,
-    parse_post_button_specs, user_mention_html, BotManager, BotMe, ConvState, TgBotApi,
+    parse_post_button_specs, user_mention_html, ActiveFsubPrompt, BotManager, BotMe, ConvState,
+    TgBotApi,
 };
 use chrono_tz::Asia::Jakarta;
 use fsub_db::is_pro_plan;
 use serde_json::{json, Value};
+use std::collections::HashSet;
 use std::time::{Duration, Instant};
 
 const SETTING_MENU_HTML: &str = "<b>Pengaturan Bot</b>\n\n\
@@ -99,39 +101,68 @@ async fn is_bot_owner_only(mgr: &BotManager, bot_id: i64, user_id: i64) -> bool 
         .unwrap_or(false)
 }
 
-/// Exact `fsubbeta-main` Force-Subscribe + Fake Button 600s check.
-async fn is_user_subscribed(mgr: &BotManager, api: &TgBotApi, bot_id: i64, user_id: i64) -> bool {
+/// Checks Force-Subscribe + Fake Button 600s gate across all configured channels concurrently.
+/// Returns `(all_subscribed, joined_channel_ids)` so every channel the user already joined is
+/// immediately marked with `✓` on its button.
+async fn check_user_subscription(
+    mgr: &BotManager,
+    api: &TgBotApi,
+    bot_id: i64,
+    user_id: i64,
+) -> (bool, HashSet<i64>) {
+    let fsubs = mgr.db().get_chfsub(bot_id).await.unwrap_or_default();
     if is_bot_admin_or_owner(mgr, bot_id, user_id).await {
-        return true;
+        return (true, fsubs.into_iter().collect());
     }
+
+    let mut fake_gate_passed = true;
     if let Ok(Some(_fake_link)) = mgr.db().get_fake_button(bot_id).await {
         let seen = mgr.db().check_or_mark_fake_seen(bot_id, user_id).await;
         if !seen {
-            return false;
+            fake_gate_passed = false;
         }
     }
-    let fsubs = mgr.db().get_chfsub(bot_id).await.unwrap_or_default();
+
     if fsubs.is_empty() {
-        return true;
+        return (fake_gate_passed, HashSet::new());
     }
+
+    let mut joined = HashSet::with_capacity(fsubs.len());
+    let mut all_channels_ok = true;
+    let mut checks = tokio::task::JoinSet::new();
+
     for ch_id in fsubs {
-        match api.get_chat_member(ch_id, user_id).await {
-            Ok(status) => {
-                if !matches!(status.as_str(), "creator" | "administrator" | "member") {
-                    return false;
+        let api_c = api.clone();
+        checks.spawn(async move {
+            let res = api_c.get_chat_member(ch_id, user_id).await;
+            (ch_id, res)
+        });
+    }
+
+    while let Some(res) = checks.join_next().await {
+        if let Ok((ch_id, member_res)) = res {
+            match member_res {
+                Ok(status) => {
+                    if matches!(status.as_str(), "creator" | "administrator" | "member") {
+                        joined.insert(ch_id);
+                    } else {
+                        all_channels_ok = false;
+                    }
                 }
-            }
-            Err(e) => {
-                let s = e.to_string().to_ascii_lowercase();
-                if s.contains("user not found") || s.contains("participant") {
-                    return false;
+                Err(e) => {
+                    let s = e.to_string().to_ascii_lowercase();
+                    if s.contains("user not found") || s.contains("participant") {
+                        all_channels_ok = false;
+                    } else {
+                        // ChatAdminRequired / ChannelPrivate -> ignore this channel cleanly (exact v1 behavior)
+                        continue;
+                    }
                 }
-                // ChatAdminRequired / ChannelPrivate -> ignore this channel cleanly (exact v1 behavior)
-                continue;
             }
         }
     }
-    true
+
+    (fake_gate_passed && all_channels_ok, joined)
 }
 
 async fn build_fsub_buttons(
@@ -139,6 +170,7 @@ async fn build_fsub_buttons(
     me: &BotMe,
     user_id: i64,
     retry_payload: Option<&str>,
+    joined_channels: &HashSet<i64>,
 ) -> Value {
     let mut rows: Vec<Vec<Value>> = Vec::new();
     let raw_btn_text = mgr
@@ -180,7 +212,7 @@ async fn build_fsub_buttons(
         let mut temp = Vec::new();
         if !pairs.is_empty() {
             for (idx, (ch_id, link)) in pairs.into_iter().enumerate() {
-                let (lbl, emo_opt, st_val) = if let Some(ov) = overrides.get(&ch_id) {
+                let (mut lbl, emo_opt, st_val) = if let Some(ov) = overrides.get(&ch_id) {
                     let (l, e) = if !ov.text.trim().is_empty() {
                         parse_button_text_and_emoji(&ov.text)
                     } else {
@@ -191,6 +223,9 @@ async fn build_fsub_buttons(
                 } else {
                     (default_label.clone(), default_emoji.clone(), default_style.clone())
                 };
+                if joined_channels.contains(&ch_id) && !lbl.trim_end().ends_with('✓') {
+                    lbl = format!("{} ✓", lbl.trim_end());
+                }
                 let st_opt = (!st_val.is_empty()).then_some(st_val.as_str());
                 temp.push(apply_button_decor(
                     json!({"text": lbl, "url": link}),
@@ -274,6 +309,10 @@ pub async fn handle_child_update(mgr: &BotManager, me: &BotMe, api: &TgBotApi, u
         return;
     }
 
+    if let Some(cm) = upd.get("chat_member") {
+        handle_chat_member(mgr, me, api, cm).await;
+        return;
+    }
     if let Some(cb) = upd.get("callback_query") {
         handle_child_callback(mgr, me, api, cb).await;
         return;
@@ -317,6 +356,49 @@ async fn handle_my_chat_member(mgr: &BotManager, me: &BotMe, mcm: &Value) {
     } else if matches!(status, "left" | "kicked" | "member" | "restricted") {
         let _ = mgr.db().remove_admin_chat(me.id, chat_id).await;
     }
+}
+
+/// Real-time Force-Subscribe checkmark updater:
+/// Whenever a user joins/leaves one of this bot's Force-Sub channels, if they currently have an
+/// active Fsub prompt message in RAM (<= 15 min), immediately live-edit the inline keyboard to
+/// append `✓` to the right side of the joined channel's button!
+async fn handle_chat_member(mgr: &BotManager, me: &BotMe, api: &TgBotApi, cm: &Value) {
+    let chat_id = cm.pointer("/chat/id").and_then(|v| v.as_i64()).unwrap_or(0);
+    let user_id = cm
+        .pointer("/new_chat_member/user/id")
+        .and_then(|v| v.as_i64())
+        .unwrap_or(0);
+    if chat_id >= 0 || user_id <= 0 {
+        return;
+    }
+
+    // O(1) RAM check: ignore channels that are not configured as this bot's Force-Sub channels
+    let pairs = mgr.db().get_linkfsub_pairs_cache(me.id);
+    if !pairs.iter().any(|(cid, _)| *cid == chat_id) {
+        return;
+    }
+
+    let new_status = cm
+        .pointer("/new_chat_member/status")
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
+    let is_joined = matches!(new_status, "creator" | "administrator" | "member");
+
+    let Some(prompt) = mgr.update_fsub_prompt_channel(me.id, user_id, chat_id, is_joined) else {
+        return;
+    };
+
+    let kb = build_fsub_buttons(
+        mgr,
+        me,
+        user_id,
+        prompt.retry_payload.as_deref(),
+        &prompt.joined_channels,
+    )
+    .await;
+    let _ = api
+        .edit_reply_markup(prompt.chat_id, prompt.message_id, kb)
+        .await;
 }
 
 /// Exact `post_channel` parity: auto-adds `🔁 Share Link` button to every new post in `chdb`.
@@ -827,7 +909,7 @@ async fn handle_child_start(
     let chdb_opt = mgr.db().get_chdb(me.id).await.ok().flatten();
 
     // Check Force-Sub + Fake Button gate
-    let subscribed = is_user_subscribed(mgr, api, me.id, user_id).await;
+    let (subscribed, joined_channels) = check_user_subscription(mgr, api, me.id, user_id).await;
     if !subscribed {
         let tpl = if chdb_opt.is_none() {
             format!(
@@ -838,10 +920,30 @@ async fn handle_child_start(
             mgr.db().get_start_text(me.id).await.unwrap_or_default()
         };
         let html = format_user_template(&tpl, user_id, first_name, username);
-        let kb = build_fsub_buttons(mgr, me, user_id, payload).await;
-        let _ = api.send_html(chat_id, &html, Some(kb), Some(msg_id), true, None).await;
+        let kb = build_fsub_buttons(mgr, me, user_id, payload, &joined_channels).await;
+        if let Ok(sent) = api
+            .send_html(chat_id, &html, Some(kb), Some(msg_id), true, None)
+            .await
+        {
+            if let Some(prompt_msg_id) = sent.get("message_id").and_then(|v| v.as_i64()) {
+                mgr.set_fsub_prompt(
+                    me.id,
+                    user_id,
+                    ActiveFsubPrompt {
+                        chat_id,
+                        message_id: prompt_msg_id,
+                        retry_payload: payload.map(str::to_string),
+                        joined_channels,
+                        updated_at: Instant::now(),
+                    },
+                );
+            }
+        }
         return;
     }
+
+    // User passed all Force-Sub requirements -> clear any active Fsub prompt from RAM immediately
+    mgr.clear_fsub_prompt(me.id, user_id);
 
     // Subscribed AND has base64 file-sharing payload -> deliver file(s)!
     if let Some(b64) = payload.filter(|s| !s.is_empty()) {
@@ -945,7 +1047,7 @@ async fn handle_child_start(
         mgr.db().get_start_text(me.id).await.unwrap_or_default()
     };
     let html = format_user_template(&tpl, user_id, first_name, username);
-    let kb = build_fsub_buttons(mgr, me, user_id, None).await;
+    let kb = build_fsub_buttons(mgr, me, user_id, None, &joined_channels).await;
     let _ = api.send_html(chat_id, &html, Some(kb), Some(msg_id), true, None).await;
 }
 

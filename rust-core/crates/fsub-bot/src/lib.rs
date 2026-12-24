@@ -19,6 +19,7 @@ use fsub_config::AppConfig;
 use fsub_db::{AppDatabase, ChildBotRecord};
 use serde::Serialize;
 use serde_json::json;
+use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::task::JoinHandle;
@@ -80,6 +81,20 @@ pub enum ConvState {
     AwaitFontText,
 }
 
+/// Bounded, TTL-expiring in-memory tracker for a user's latest Force-Subscribe prompt message
+/// so `chat_member` join events can live-edit the joined channel's button with `✓` in real time.
+#[derive(Debug, Clone)]
+pub struct ActiveFsubPrompt {
+    pub chat_id: i64,
+    pub message_id: i64,
+    pub retry_payload: Option<String>,
+    pub joined_channels: HashSet<i64>,
+    pub updated_at: Instant,
+}
+
+const FSUB_PROMPT_TTL: Duration = Duration::from_secs(900); // 15 minutes
+const FSUB_PROMPT_MAX_ENTRIES: usize = 10_000;
+
 /// Single-process Multi-Bot Engine managing 1 Main Deployer Bot + N Child FileSharing Bots
 /// over a single shared HTTP/2 `reqwest::Client` connection pool (~30-60 MiB RAM for 100+ bots!).
 #[derive(Clone)]
@@ -96,6 +111,8 @@ pub struct BotManager {
     usernames: Arc<DashMap<i64, String>>,
     /// Interactive conversation states keyed by `(bot_id, user_id)`
     conv_states: Arc<DashMap<(i64, i64), (ConvState, Instant)>>,
+    /// Active Force-Subscribe prompt messages keyed by `(bot_id, user_id)` (bounded & auto-expiring)
+    fsub_prompts: Arc<DashMap<(i64, i64), ActiveFsubPrompt>>,
     /// Root cancellation token
     root_cancel: CancellationToken,
 }
@@ -141,6 +158,7 @@ impl BotManager {
             child_bots: Arc::new(DashMap::new()),
             usernames,
             conv_states: Arc::new(DashMap::new()),
+            fsub_prompts: Arc::new(DashMap::new()),
             root_cancel,
         })
     }
@@ -238,6 +256,69 @@ impl BotManager {
             return None;
         }
         Some(entry.0.clone())
+    }
+
+    // ==================== LIVE FSUB PROMPT TRACKING (BOUNDED RAM) ====================
+
+    pub fn set_fsub_prompt(&self, bot_id: i64, user_id: i64, prompt: ActiveFsubPrompt) {
+        if self.fsub_prompts.len() >= 2000 {
+            self.fsub_prompts
+                .retain(|_, v| v.updated_at.elapsed() <= FSUB_PROMPT_TTL);
+        }
+        if self.fsub_prompts.len() >= FSUB_PROMPT_MAX_ENTRIES {
+            // Hard safety cap: drop oldest batch if still at max capacity
+            let mut removed = 0usize;
+            self.fsub_prompts.retain(|_, _| {
+                if removed < 1000 {
+                    removed += 1;
+                    false
+                } else {
+                    true
+                }
+            });
+        }
+        self.fsub_prompts.insert((bot_id, user_id), prompt);
+    }
+
+    pub fn clear_fsub_prompt(&self, bot_id: i64, user_id: i64) {
+        self.fsub_prompts.remove(&(bot_id, user_id));
+    }
+
+    /// Update a user's joined status for `channel_id` on their active Fsub prompt.
+    /// Returns `Some(updated_prompt)` ONLY if the user has a live prompt AND membership changed.
+    pub fn update_fsub_prompt_channel(
+        &self,
+        bot_id: i64,
+        user_id: i64,
+        channel_id: i64,
+        is_joined: bool,
+    ) -> Option<ActiveFsubPrompt> {
+        let key = (bot_id, user_id);
+        let mut expired = false;
+        let result = if let Some(mut entry) = self.fsub_prompts.get_mut(&key) {
+            if entry.updated_at.elapsed() > FSUB_PROMPT_TTL {
+                expired = true;
+                None
+            } else {
+                let changed = if is_joined {
+                    entry.joined_channels.insert(channel_id)
+                } else {
+                    entry.joined_channels.remove(&channel_id)
+                };
+                if changed {
+                    entry.updated_at = Instant::now();
+                    Some(entry.clone())
+                } else {
+                    None
+                }
+            }
+        } else {
+            None
+        };
+        if expired {
+            self.fsub_prompts.remove(&key);
+        }
+        result
     }
 
     // ==================== STARTUP & HOT LIFECYCLE ====================
@@ -338,6 +419,7 @@ impl BotManager {
     }
 
     pub fn stop_child_bot(&self, bot_id: i64) -> bool {
+        self.fsub_prompts.retain(|(bid, _), _| *bid != bot_id);
         if let Some((_, running)) = self.child_bots.remove(&bot_id) {
             running.stop();
             info!(bot_id, "Child Bot dihentikan");
