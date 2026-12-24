@@ -843,6 +843,10 @@ async fn finish_buatbot_deploy(
     let _ = mgr.db().add_expired(bot_me.id, exp).await;
     let _ = mgr.db().add_backup_bot(&bot_me.username, bot_me.id).await;
     let _ = mgr.db().set_owner(bot_me.id, user_id).await;
+    let _ = mgr
+        .db()
+        .attach_bot_id_to_latest_grant_tx(user_id, bot_me.id)
+        .await;
     let _ = mgr.db().remove_akses(user_id).await;
     let _ = mgr.db().remove_expired(user_id).await;
     let _ = mgr.db().remove_plan(user_id).await;
@@ -1168,6 +1172,7 @@ async fn cmd_seller_grant(
             seller_username,
             seller_name,
             target_uid,
+            None,
             &target_uname,
             "",
             plan_cmd,
@@ -1361,13 +1366,15 @@ async fn cmd_seller_extend(
         ""
     };
 
+    let buyer_owner_id = mgr.db().get_owner(bot_id).await.ok().flatten().unwrap_or(0);
     let tx_res = mgr
         .db()
         .record_sale_transaction(
             seller_id,
             seller_username,
             seller_name,
-            bot_id,
+            buyer_owner_id,
+            Some(bot_id),
             &uname,
             "",
             &plan,

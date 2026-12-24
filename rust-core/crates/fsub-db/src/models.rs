@@ -79,6 +79,7 @@ pub struct SellerTransaction {
     pub seller_name: String,
     pub seller_telegram_id: i64,
     pub target_user_id: i64,
+    pub bot_id: Option<i64>,
     pub target_username: String,
     pub target_name: String,
     pub plan: String, // "fsub" | "fsubpro"

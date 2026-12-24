@@ -271,6 +271,30 @@
     function fmtRp(n) { return 'Rp' + Number(n || 0).toLocaleString('id-ID'); }
     function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
     const SHORT_MONTHS = ['','Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+    const INDO_DAYS = ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
+    const INDO_MONTHS = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+    function fmtIndoDateTime(t) {
+        if (t && t.created_ts) {
+            const wib = new Date((Number(t.created_ts) + 7 * 3600) * 1000);
+            const day = INDO_DAYS[wib.getUTCDay()];
+            const dd = String(wib.getUTCDate()).padStart(2, '0');
+            const mon = INDO_MONTHS[wib.getUTCMonth()];
+            const yr = wib.getUTCFullYear();
+            const hh = String(wib.getUTCHours()).padStart(2, '0');
+            const mm = String(wib.getUTCMinutes()).padStart(2, '0');
+            return `${day}, ${dd} ${mon} ${yr} ${hh}:${mm}`;
+        }
+        if (t && t.date_wib) {
+            const p = String(t.date_wib).split('-').map(Number);
+            if (p.length === 3) {
+                const dt = new Date(Date.UTC(p[0], p[1] - 1, p[2]));
+                const day = INDO_DAYS[dt.getUTCDay()];
+                const hm = String(t.time_wib || '').slice(0, 5);
+                return `${day}, ${String(p[2]).padStart(2, '0')} ${INDO_MONTHS[p[1] - 1] || p[1]} ${p[0]} ${hm}`.trim();
+            }
+        }
+        return '-';
+    }
     function fmtDateShort(d) {
         if (!d) return '-';
         const p = String(d).split('-');
@@ -451,7 +475,11 @@
                 return `<div class="tx-item d-flex justify-content-between align-items-start gap-2">
                     <div>
                         <div class="fw-semibold small">${esc(t.transaction_id)} <span class="pill ${isPro ? 'pill-blue' : 'pill-sky'} ms-1">${isPro ? 'Fsub Pro' : 'Fsub'} ${t.months}bln</span></div>
-                        <div class="text-muted" style="font-size:11.5px;">Buyer: ${esc(t.target_name || t.target_user_id)} • ${esc(t.date_wib)} ${esc(t.time_wib)}</div>
+                        <div class="text-muted mt-1" style="font-size:11.5px;line-height:1.45;">
+                            <div>Buyer: <span class="font-monospace">${t.target_user_id > 0 ? t.target_user_id : '-'}</span></div>
+                            <div>Bot ID: <span class="font-monospace">${t.bot_id ? t.bot_id : 'Belum aktif'}</span></div>
+                            <div>${esc(fmtIndoDateTime(t))}</div>
+                        </div>
                     </div>
                     <div class="text-end">
                         <div class="fw-bold text-primary small">${fmtRp(t.price)}</div>

@@ -1308,10 +1308,23 @@
             `).join('') || '<div class="small text-muted">Belum ada pengajuan koreksi.</div>';
         }
         if (txs.success) {
+            const INDO_D = ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
+            const INDO_M = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+            const fmtTxTime = (t) => {
+                if (t && t.created_ts) {
+                    const w = new Date((Number(t.created_ts) + 7 * 3600) * 1000);
+                    return `${INDO_D[w.getUTCDay()]}, ${String(w.getUTCDate()).padStart(2, '0')} ${INDO_M[w.getUTCMonth()]} ${w.getUTCFullYear()} ${String(w.getUTCHours()).padStart(2, '0')}:${String(w.getUTCMinutes()).padStart(2, '0')}`;
+                }
+                return `${t.date_wib || '-'} ${t.time_wib || ''}`.trim();
+            };
             document.getElementById('txTableBody').innerHTML = (txs.transactions || []).map(t => `
                 <tr>
-                    <td><div class="font-monospace small fw-semibold">${esc(t.transaction_id)}</div><div class="small text-muted">${esc(t.date_wib)} ${esc(t.time_wib)}</div></td>
-                    <td>${esc(t.seller_name)}</td><td class="font-monospace">${esc(t.target_name || t.target_user_id)}</td>
+                    <td><div class="font-monospace small fw-semibold">${esc(t.transaction_id)}</div><div class="small text-muted">${esc(fmtTxTime(t))}</div></td>
+                    <td>${esc(t.seller_name)}</td>
+                    <td class="small" style="line-height:1.4;">
+                        <div>Buyer: <span class="font-monospace">${t.target_user_id > 0 ? t.target_user_id : '-'}</span></div>
+                        <div class="text-muted">Bot ID: <span class="font-monospace">${t.bot_id ? t.bot_id : 'Belum aktif'}</span></div>
+                    </td>
                     <td><span class="status-pill ${String(t.plan).includes('pro') ? 'pill-blue' : 'pill-sky'}">${esc(t.plan).toUpperCase()} (${t.months} bln)</span></td>
                     <td class="fw-bold text-primary">${fmtRp(t.price)}</td>
                     <td><span class="status-pill pill-gray">${esc(t.status)} / ${esc(t.settlement_status)}</span></td>

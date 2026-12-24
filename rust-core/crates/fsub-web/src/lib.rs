@@ -823,6 +823,10 @@ async fn api_bot_add(
     }
     let _ = st.db.add_backup_bot(&me.username, me.id).await;
     let _ = st.db.set_owner(me.id, form.owner_id).await;
+    let _ = st
+        .db
+        .attach_bot_id_to_latest_grant_tx(form.owner_id, me.id)
+        .await;
     let _ = st.db.add_plan(me.id, &plan).await;
     let _ = st.db.add_expired(me.id, exp).await;
 
@@ -1421,6 +1425,10 @@ async fn api_webapp_deploy(
     let _ = st.db.add_expired(bot_me.id, exp).await;
     let _ = st.db.add_backup_bot(&bot_me.username, bot_me.id).await;
     let _ = st.db.set_owner(bot_me.id, tg_user.id).await;
+    let _ = st
+        .db
+        .attach_bot_id_to_latest_grant_tx(tg_user.id, bot_me.id)
+        .await;
     let _ = st.db.remove_akses(tg_user.id).await;
     let _ = st.db.remove_expired(tg_user.id).await;
     let _ = st.db.remove_plan(tg_user.id).await;

@@ -272,7 +272,10 @@ impl AppDatabase {
         let d_opt = self
             .coll_transactions()
             .find_one(doc! {
-                "target_user_id": { "$in": targets },
+                "$or": [
+                    { "bot_id": bot_id },
+                    { "target_user_id": { "$in": targets } }
+                ],
                 "status": "Success"
             })
             .with_options(opts)
@@ -410,6 +413,7 @@ impl AppDatabase {
         seller_username: &str,
         seller_name: &str,
         target_user_id: i64,
+        bot_id: Option<i64>,
         target_username: &str,
         target_name: &str,
         plan: &str,
@@ -436,7 +440,12 @@ impl AppDatabase {
         let date_compact = now_wib.format("%Y%m%d").to_string();
         let seq = self.next_seq("tx_seq").await;
         let tx_id = format!("TRX-{date_compact}-{seq:05}");
-        let source_key = format!("{seller_tg_id}:{target_user_id}:{command}:{}", now.timestamp_millis());
+        let clean_bot_id = bot_id.filter(|&b| b > 0);
+        let source_key = format!(
+            "{seller_tg_id}:{}:{command}:{}",
+            clean_bot_id.unwrap_or(target_user_id),
+            now.timestamp_millis()
+        );
 
         let tx = SellerTransaction {
             transaction_id: tx_id.clone(),
@@ -445,6 +454,7 @@ impl AppDatabase {
             seller_name: seller.name.clone(),
             seller_telegram_id: seller_tg_id,
             target_user_id,
+            bot_id: clean_bot_id,
             target_username: target_username.trim().trim_start_matches('@').to_string(),
             target_name: target_name.trim().to_string(),
             plan: norm_plan.clone(),
@@ -488,6 +498,9 @@ impl AppDatabase {
             "settlement_status": &tx.settlement_status,
             "had_akses_before": tx.had_akses_before,
         };
+        if let Some(bid) = tx.bot_id {
+            tx_doc.insert("bot_id", bid);
+        }
         if let Some(prev) = tx.prev_date_end_ts {
             tx_doc.insert("prev_date_end_ts", prev);
         }
@@ -558,6 +571,149 @@ impl AppDatabase {
         Ok(d_opt.as_ref().map(parse_tx_doc))
     }
 
+    /// Automatically fills `bot_id` on the buyer's latest `/fsub` or `/fsubpro` transaction
+    /// as soon as their bot is deployed & goes live (via `/buatbot`, WebApp deploy, or Admin panel).
+    pub async fn attach_bot_id_to_latest_grant_tx(
+        &self,
+        buyer_user_id: i64,
+        bot_id: i64,
+    ) -> Result<bool> {
+        if buyer_user_id <= 0 || bot_id <= 0 {
+            return Ok(false);
+        }
+        let opts = mongodb::options::FindOneOptions::builder()
+            .sort(doc! { "created_ts": -1 })
+            .build();
+        let d_opt = self
+            .coll_transactions()
+            .find_one(doc! {
+                "target_user_id": buyer_user_id,
+                "command": { "$in": ["fsub", "fsubpro"] },
+                "status": "Success",
+                "$or": [
+                    { "bot_id": { "$exists": false } },
+                    { "bot_id": bson::Bson::Null },
+                    { "bot_id": 0_i64 }
+                ]
+            })
+            .with_options(opts)
+            .await?;
+        let Some(d) = d_opt else {
+            return Ok(false);
+        };
+        let tx_id = d.get_str("transaction_id").unwrap_or("");
+        if tx_id.is_empty() {
+            return Ok(false);
+        }
+        let res = self
+            .coll_transactions()
+            .update_one(
+                doc! { "transaction_id": tx_id },
+                doc! { "$set": { "bot_id": bot_id } },
+            )
+            .await?;
+        Ok(res.modified_count > 0)
+    }
+
+    /// Backfills missing `bot_id` (on deployed `/fsub`, `/fsubpro`) and missing buyer `target_user_id`
+    /// (on legacy `/exfsub`, `/upgrade` records where `bot_id` was stored in `target_user_id`)
+    /// using the `owner` collection in a single query.
+    async fn enrich_transactions_buyer_and_bot(&self, txs: &mut [SellerTransaction]) {
+        if txs.is_empty() {
+            return;
+        }
+        let needs_check = txs
+            .iter()
+            .any(|t| t.bot_id.unwrap_or(0) <= 0 || t.target_user_id <= 0);
+        if !needs_check {
+            return;
+        }
+        let owner_coll: Collection<Document> = self.db().collection("owner");
+        let Ok(mut cursor) = owner_coll.find(doc! {}).await else {
+            return;
+        };
+        let mut bot_to_owner: HashMap<i64, i64> = HashMap::new();
+        let mut owner_to_bots: HashMap<i64, Vec<i64>> = HashMap::new();
+        while let Ok(Some(d)) = cursor.try_next().await {
+            if let (Some(bid), Some(oid)) = (get_i64_flex(&d, "bot_id"), get_i64_flex(&d, "owner_id"))
+            {
+                if bid > 0 && oid > 0 {
+                    bot_to_owner.insert(bid, oid);
+                    owner_to_bots.entry(oid).or_default().push(bid);
+                }
+            }
+        }
+        for bots in owner_to_bots.values_mut() {
+            bots.sort_unstable();
+            bots.dedup();
+        }
+
+        // Track bots already assigned to grant transactions so we don't double-assign on multi-bot buyers
+        let mut assigned_grant_bots: std::collections::HashSet<i64> = txs
+            .iter()
+            .filter(|t| matches!(t.command.as_str(), "fsub" | "fsubpro"))
+            .filter_map(|t| t.bot_id.filter(|&b| b > 0))
+            .collect();
+
+        for tx in txs.iter_mut() {
+            let mut changed_db = false;
+            if matches!(tx.command.as_str(), "exfsub" | "upgrade") {
+                if tx.bot_id.unwrap_or(0) <= 0 && tx.target_user_id > 0 {
+                    // Legacy record: `target_user_id` held the `bot_id`
+                    let bid = tx.target_user_id;
+                    tx.bot_id = Some(bid);
+                    if let Some(&oid) = bot_to_owner.get(&bid) {
+                        tx.target_user_id = oid;
+                    } else {
+                        tx.target_user_id = 0;
+                    }
+                    changed_db = true;
+                } else if let Some(bid) = tx.bot_id.filter(|&b| b > 0) {
+                    if tx.target_user_id <= 0 {
+                        if let Some(&oid) = bot_to_owner.get(&bid) {
+                            tx.target_user_id = oid;
+                            changed_db = true;
+                        }
+                    }
+                }
+            } else if matches!(tx.command.as_str(), "fsub" | "fsubpro")
+                && tx.bot_id.unwrap_or(0) <= 0
+                && tx.target_user_id > 0
+                && tx.status == "Success"
+            {
+                if let Some(bots) = owner_to_bots.get(&tx.target_user_id) {
+                    // Prefer an unassigned bot owned by this buyer; if only 1 bot exists & user has no pending akses, attach it
+                    let pick = bots
+                        .iter()
+                        .rev()
+                        .copied()
+                        .find(|b| !assigned_grant_bots.contains(b));
+                    if let Some(bid) = pick {
+                        if !self.has_akses(tx.target_user_id).await.unwrap_or(false) {
+                            tx.bot_id = Some(bid);
+                            assigned_grant_bots.insert(bid);
+                            changed_db = true;
+                        }
+                    }
+                }
+            }
+
+            if changed_db && !tx.transaction_id.is_empty() {
+                let mut set_doc = doc! { "target_user_id": tx.target_user_id };
+                if let Some(bid) = tx.bot_id.filter(|&b| b > 0) {
+                    set_doc.insert("bot_id", bid);
+                }
+                let _ = self
+                    .coll_transactions()
+                    .update_one(
+                        doc! { "transaction_id": &tx.transaction_id },
+                        doc! { "$set": set_doc },
+                    )
+                    .await;
+            }
+        }
+    }
+
     pub async fn list_transactions(&self, limit: i64) -> Result<Vec<SellerTransaction>> {
         let opts = FindOptions::builder()
             .sort(doc! { "created_ts": -1 })
@@ -568,6 +724,7 @@ impl AppDatabase {
         while let Some(d) = cursor.try_next().await? {
             out.push(parse_tx_doc(&d));
         }
+        self.enrich_transactions_buyer_and_bot(&mut out).await;
         Ok(out)
     }
 
@@ -614,14 +771,17 @@ impl AppDatabase {
         tx.months = clamped;
         tx.price = new_price;
 
-        // Also update the target's expiry proportionally!
+        // Also update the target's expiry proportionally (prefer live `bot_id` if deployed/extended)!
+        let exp_target = tx.bot_id.filter(|&b| b > 0).unwrap_or(tx.target_user_id);
         let base_ts = tx.prev_date_end_ts.unwrap_or(tx.created_ts);
         let new_exp = Utc
             .timestamp_opt(base_ts, 0)
             .single()
             .unwrap_or_else(Utc::now)
             + Duration::days(clamped * 30);
-        let _ = self.add_expired(tx.target_user_id, new_exp).await;
+        if exp_target > 0 {
+            let _ = self.add_expired(exp_target, new_exp).await;
+        }
         let _ = self.recompute_seller_totals(tx.seller_telegram_id).await;
         Ok(tx)
     }
@@ -901,13 +1061,16 @@ impl AppDatabase {
             if let Some(tx) = self.get_transaction(&adj.transaction_id).await? {
                 if adj.kind == "cancel" {
                     let _ = self.set_transaction_status(&tx.transaction_id, "Cancelled").await;
+                    let exp_target = tx.bot_id.filter(|&b| b > 0).unwrap_or(tx.target_user_id);
                     // Rollback target expiry / akses
-                    if let Some(prev_ts) = tx.prev_date_end_ts {
-                        if let Some(dt) = Utc.timestamp_opt(prev_ts, 0).single() {
-                            let _ = self.add_expired(tx.target_user_id, dt).await;
+                    if exp_target > 0 {
+                        if let Some(prev_ts) = tx.prev_date_end_ts {
+                            if let Some(dt) = Utc.timestamp_opt(prev_ts, 0).single() {
+                                let _ = self.add_expired(exp_target, dt).await;
+                            }
+                        } else {
+                            let _ = self.remove_expired(exp_target).await;
                         }
-                    } else {
-                        let _ = self.remove_expired(tx.target_user_id).await;
                     }
                     if !tx.had_akses_before && (tx.command == "fsub" || tx.command == "fsubpro") {
                         let _ = self.remove_akses(tx.target_user_id).await;
@@ -1315,6 +1478,7 @@ impl AppDatabase {
         while let Some(d) = tx_cursor.try_next().await? {
             transactions.push(parse_tx_doc(&d));
         }
+        self.enrich_transactions_buyer_and_bot(&mut transactions).await;
 
         let mut act_cursor = self
             .coll_activities()
@@ -1494,6 +1658,7 @@ fn parse_tx_doc(d: &Document) -> SellerTransaction {
         seller_name: d.get_str("seller_name").unwrap_or("").to_string(),
         seller_telegram_id: get_i64_flex(d, "seller_telegram_id").unwrap_or(0),
         target_user_id: get_i64_flex(d, "target_user_id").unwrap_or(0),
+        bot_id: get_i64_flex(d, "bot_id").filter(|&b| b > 0),
         target_username: d.get_str("target_username").unwrap_or("").to_string(),
         target_name: d.get_str("target_name").unwrap_or("").to_string(),
         plan: d.get_str("plan").unwrap_or("fsub").to_string(),
